@@ -195,6 +195,40 @@ describe('CastCrewScreen', () => {
     expect(capturedFlashListProps.removeClippedSubviews).toBe(true);
   });
 
+  it("lists an episode's guest stars under a Guest Stars tab", () => {
+    mockUseQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        cast: [{ id: 101, name: 'Regular One', character: 'Lead', profile_path: null, order: 0 }],
+        guest_stars: [
+          { id: 201, name: 'Guest One', character: 'Visitor', profile_path: null, order: 0 },
+        ],
+        crew: [],
+      },
+      error: null,
+      refetch: jest.fn(),
+    });
+
+    const { getByText, queryByText } = render(
+      <CastCrewScreen
+        id={100}
+        type="tv"
+        mediaTitle="Sample · S1E2"
+        episode={{ seasonNumber: 1, episodeNumber: 2 }}
+      />
+    );
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: ['tv', 100, 'season', 1, 'episode', 2, 'credits'],
+      })
+    );
+    expect(getByText('Guest Stars')).toBeTruthy();
+    expect(getByText('Guest One')).toBeTruthy();
+    expect(queryByText('Regular One')).toBeNull();
+  });
+
   it('uses shared three-column grid metrics in grid mode', () => {
     mockViewMode = 'grid';
 

@@ -312,6 +312,14 @@ export default function EpisodeDetailScreen() {
     [navigateTo]
   );
 
+  const handleGuestStarsViewAll = useCallback(() => {
+    const code = t('media.seasonEpisode', { season: seasonNumber, episode: episodeNumber });
+    const subtitle = displayShowTitle ? `${displayShowTitle} · ${code}` : code;
+    navigateTo(
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/cast?title=${encodeURIComponent(subtitle)}`
+    );
+  }, [displayShowTitle, episodeNumber, navigateTo, seasonNumber, t, tvId]);
+
   const handleRelatedEpisodePress = useCallback(
     (episodeNum: number) => {
       navigateTo(`/tv/${tvId}/season/${seasonNumber}/episode/${episodeNum}`);
@@ -872,6 +880,7 @@ export default function EpisodeDetailScreen() {
                 cast={credits.guest_stars}
                 onCastPress={handlePersonPress}
                 onCastLongPress={handlePersonLongPress}
+                onViewAll={handleGuestStarsViewAll}
                 title={t('media.guestStars')}
               />
               <SectionSeparator />

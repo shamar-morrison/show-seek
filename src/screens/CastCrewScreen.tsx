@@ -1,4 +1,4 @@
-import { CastMember, tmdbApi } from '@/src/api/tmdb';
+import { CastMember, CrewMember, tmdbApi } from '@/src/api/tmdb';
 import { PersonCard } from '@/src/components/library/PersonCard';
 import { PersonListCard } from '@/src/components/library/PersonListCard';
 import { SearchEmptyState } from '@/src/components/library/SearchEmptyState';
@@ -50,6 +50,18 @@ interface CastCrewScreenProps {
   id: number;
   type: 'movie' | 'tv';
   mediaTitle?: string;
+  /**
+   * Shows one episode's credits instead of the whole show's: the first tab lists the
+   * episode's guest stars, matching the Guest Stars row on the episode screen.
+   */
+  episode?: { seasonNumber: number; episodeNumber: number };
+}
+
+// Episode credits also carry guest_stars; movie and show credits don't.
+interface CreditsData {
+  cast: CastMember[];
+  crew: CrewMember[];
+  guest_stars?: CastMember[];
 }
 
 interface DisplayCreditItem {
@@ -78,7 +90,7 @@ const displayItemToPerson = (item: DisplayCreditItem) => ({
   known_for_department: '',
 });
 
-export default function CastCrewScreen({ id, type, mediaTitle }: CastCrewScreenProps) {
+export default function CastCrewScreen({ id, type, mediaTitle, episode }: CastCrewScreenProps) {
   const router = useRouter();
   const segments = useSegments();
   const { width: windowWidth } = useWindowDimensions();
@@ -96,11 +108,27 @@ export default function CastCrewScreen({ id, type, mediaTitle }: CastCrewScreenP
     manageHeader: false,
   });
 
+  const seasonNumber = episode?.seasonNumber;
+  const episodeNumber = episode?.episodeNumber;
+  const isEpisode = seasonNumber !== undefined && episodeNumber !== undefined;
+
+  // The episode key matches EpisodeDetailScreen's, so opening from there is a cache hit.
   const creditsQuery = useQuery({
-    queryKey: [type, id, 'credits'],
-    queryFn: () => (type === 'movie' ? tmdbApi.getMovieCredits(id) : tmdbApi.getTVCredits(id)),
+    queryKey: isEpisode
+      ? ['tv', id, 'season', seasonNumber, 'episode', episodeNumber, 'credits']
+      : [type, id, 'credits'],
+    queryFn: (): Promise<CreditsData> => {
+      if (isEpisode) return tmdbApi.getEpisodeCredits(id, seasonNumber, episodeNumber);
+      return type === 'movie' ? tmdbApi.getMovieCredits(id) : tmdbApi.getTVCredits(id);
+    },
     enabled: !!id,
   });
+
+  const castMembers = useMemo<CastMember[] | undefined>(() => {
+    const data = creditsQuery.data;
+    if (!data) return undefined;
+    return isEpisode ? data.guest_stars : data.cast;
+  }, [creditsQuery.data, isEpisode]);
 
   const handlePersonPress = useCallback(
     (personId: number) => {
@@ -128,18 +156,18 @@ export default function CastCrewScreen({ id, type, mediaTitle }: CastCrewScreenP
   );
 
   const castItems = useMemo<DisplayCreditItem[]>(() => {
-    if (!creditsQuery.data?.cast) {
+    if (!castMembers) {
       return [];
     }
 
-    return creditsQuery.data.cast.map((member: CastMember) => ({
+    return castMembers.map((member: CastMember) => ({
       key: `${member.id}-${member.order}-${member.character}`,
       id: member.id,
       name: member.name,
       role: member.character,
       profilePath: member.profile_path,
     }));
-  }, [creditsQuery.data?.cast]);
+  }, [castMembers]);
 
   const crewItems = useMemo<DisplayCreditItem[]>(() => {
     if (!creditsQuery.data?.crew) {
@@ -321,7 +349,7 @@ export default function CastCrewScreen({ id, type, mediaTitle }: CastCrewScreenP
           activeOpacity={ACTIVE_OPACITY}
         >
           <Text style={[styles.tabText, activeTab === 'cast' && styles.activeTabText]}>
-            {getTabLabel(t('media.cast'), filteredCast.length)}
+            {getTabLabel(isEpisode ? t('media.guestStars') : t('media.cast'), filteredCast.length)}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity

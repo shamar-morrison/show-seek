@@ -95,6 +95,15 @@ export const CommonDetailScreens = () => (
       options={{ title: '', headerTransparent: true, headerBackTitle: 'Season', headerShown: true }}
     />
     <Stack.Screen
+      name="tv/[id]/season/[seasonNum]/episode/[episodeNum]/cast"
+      options={{
+        title: 'Cast & Crew',
+        presentation: 'modal',
+        gestureEnabled: true,
+        headerShown: true,
+      }}
+    />
+    <Stack.Screen
       name="person/[id]/index"
       options={{ title: '', headerTransparent: true, headerShown: true }}
     />
