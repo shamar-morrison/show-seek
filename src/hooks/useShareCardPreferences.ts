@@ -1,5 +1,6 @@
 import {
   SHARE_CARD_FORMAT_KEYS,
+  SHARE_CARD_LIST_STYLE_KEYS,
   SHARE_CARD_STYLE_KEYS,
   ShareCardFormat,
   ShareCardStyle,
@@ -12,13 +13,20 @@ const STORAGE_KEY = 'shareCardPreferences';
 export interface ShareCardPreferences {
   format: ShareCardFormat;
   showIdentity: boolean;
+  /** The style of title, episode, progress and collection cards. */
   style: ShareCardStyle;
+  /** List cards remember their own style, since only they offer Grid. */
+  listStyle: ShareCardStyle;
+  /** Rank numbers on Grid list cards. */
+  showRankNumbers: boolean;
 }
 
 const DEFAULT_PREFERENCES: ShareCardPreferences = {
   format: 'portrait',
   showIdentity: true,
   style: 'classic',
+  listStyle: 'grid',
+  showRankNumbers: true,
 };
 
 function parsePreferences(raw: string | null): ShareCardPreferences {
@@ -37,13 +45,20 @@ function parsePreferences(raw: string | null): ShareCardPreferences {
       style: SHARE_CARD_STYLE_KEYS.includes(parsed?.style)
         ? parsed.style
         : DEFAULT_PREFERENCES.style,
+      listStyle: SHARE_CARD_LIST_STYLE_KEYS.includes(parsed?.listStyle)
+        ? parsed.listStyle
+        : DEFAULT_PREFERENCES.listStyle,
+      showRankNumbers:
+        typeof parsed?.showRankNumbers === 'boolean'
+          ? parsed.showRankNumbers
+          : DEFAULT_PREFERENCES.showRankNumbers,
     };
   } catch {
     return DEFAULT_PREFERENCES;
   }
 }
 
-/** Remembers the editor's size and name/photo choices on this device. */
+/** Remembers the editor's size, style, numbers and name/photo choices on this device. */
 export function useShareCardPreferences() {
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
   const [isLoaded, setIsLoaded] = useState(false);

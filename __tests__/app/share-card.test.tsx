@@ -23,7 +23,7 @@ jest.mock('@/src/components/shareCard/ShareCardEditor', () => ({
 }));
 
 const cards: ShareCardData[] = [
-  { kind: 'list', listName: '100% Wolf & "Friends"', itemCount: 2, posterPaths: [] },
+  { kind: 'list', listName: '100% Wolf & "Friends"', itemCount: 2, posterPaths: [], items: [] },
 ];
 
 describe('share card navigation', () => {

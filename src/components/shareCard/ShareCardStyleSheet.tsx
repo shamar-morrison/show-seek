@@ -9,8 +9,8 @@ import { GestureHandlerRootView, Pressable } from 'react-native-gesture-handler'
 
 import { ShareCard } from './ShareCard';
 import {
+  getShareCardStyleKeys,
   SHARE_CARD_DIMENSIONS,
-  SHARE_CARD_STYLE_KEYS,
   ShareCardData,
   ShareCardFormat,
   ShareCardIdentity,
@@ -18,7 +18,6 @@ import {
 } from './shareCardTypes';
 
 const THUMBNAIL_GAP = SPACING.m;
-const THUMBNAIL_COUNT = SHARE_CARD_STYLE_KEYS.length;
 
 export interface ShareCardStyleSheetRef {
   present: () => void;
@@ -30,12 +29,14 @@ interface ShareCardStyleSheetProps {
   identity: ShareCardIdentity | null;
   note: string | null;
   activeStyle: ShareCardStyle;
+  /** Rank numbers on the Grid preview, as on the card. */
+  showRankNumbers?: boolean;
   onSelect: (style: ShareCardStyle) => void;
 }
 
 /** Previews the user's actual card in each style. */
 export const ShareCardStyleSheet = forwardRef<ShareCardStyleSheetRef, ShareCardStyleSheetProps>(
-  ({ data, format, identity, note, activeStyle, onSelect }, ref) => {
+  ({ data, format, identity, note, activeStyle, showRankNumbers = true, onSelect }, ref) => {
     const { t } = useTranslation();
     const { accentColor } = useAccentColor();
     const { width } = useWindowDimensions();
@@ -56,8 +57,11 @@ export const ShareCardStyleSheet = forwardRef<ShareCardStyleSheetRef, ShareCardS
       void sheetRef.current?.dismiss();
     };
 
+    // Lists also offer Grid, so they show one more preview.
+    const styleKeys = getShareCardStyleKeys(data.kind);
+    const thumbnailCount = styleKeys.length;
     const boxWidth =
-      (width - SPACING.l * 2 - THUMBNAIL_GAP * (THUMBNAIL_COUNT - 1)) / THUMBNAIL_COUNT;
+      (width - SPACING.l * 2 - THUMBNAIL_GAP * (thumbnailCount - 1)) / thumbnailCount;
     const boxHeight = (boxWidth * 16) / 9;
     const dimensions = SHARE_CARD_DIMENSIONS[format];
     const scale = Math.min(boxWidth / dimensions.width, boxHeight / dimensions.height);
@@ -75,7 +79,7 @@ export const ShareCardStyleSheet = forwardRef<ShareCardStyleSheetRef, ShareCardS
           <Text style={styles.title}>{t('shareCard.styleSheetTitle')}</Text>
           {isOpen && (
             <View style={styles.options}>
-              {SHARE_CARD_STYLE_KEYS.map((style) => {
+              {styleKeys.map((style) => {
                 const isActive = style === activeStyle;
 
                 return (
@@ -113,6 +117,7 @@ export const ShareCardStyleSheet = forwardRef<ShareCardStyleSheetRef, ShareCardS
                             identity={identity}
                             note={note}
                             cardStyle={style}
+                            showRankNumbers={showRankNumbers}
                           />
                         </View>
                       </View>

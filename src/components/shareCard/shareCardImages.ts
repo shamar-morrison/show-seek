@@ -1,4 +1,5 @@
 import { getImageUrl, TMDB_IMAGE_SIZES } from '@/src/api/tmdb';
+import { getGridPosterUrl, getGridTiles } from './listGrid';
 import {
   ShareCardData,
   ShareCardFormat,
@@ -26,6 +27,8 @@ export interface ShareCardImages {
   fanUrls: string[];
   /** Sharp, full-width art behind the cinematic style. It replaces the other images. */
   heroUrl: string | null;
+  /** The posters of a list's Grid style, in order (entries without one have no URL here). */
+  gridUrls: string[];
 }
 
 /** Portrait stretches its art across the card, so it needs more detail than a framed poster. */
@@ -54,6 +57,19 @@ export function resolveShareCardImages(
   format: ShareCardFormat,
   style: ShareCardStyle = 'classic'
 ): ShareCardImages {
+  if (style === 'grid' && data.kind === 'list') {
+    return {
+      backgroundUrl: getImageUrl(data.posterPaths[0] ?? null, TMDB_IMAGE_SIZES.poster.large),
+      foregroundUrl: null,
+      foregroundIsPosterFallback: false,
+      fanUrls: [],
+      heroUrl: null,
+      gridUrls: getGridTiles(data, format)
+        .tiles.map(getGridPosterUrl)
+        .filter((url): url is string => !!url),
+    };
+  }
+
   if (style === 'cinematic') {
     return {
       backgroundUrl: null,
@@ -61,6 +77,7 @@ export function resolveShareCardImages(
       foregroundIsPosterFallback: false,
       fanUrls: [],
       heroUrl: resolveHeroUrl(data, format),
+      gridUrls: [],
     };
   }
 
@@ -77,6 +94,7 @@ export function resolveShareCardImages(
       foregroundIsPosterFallback: false,
       fanUrls: urls.length > 1 ? urls : [],
       heroUrl: null,
+      gridUrls: [],
     };
   }
 
@@ -91,6 +109,7 @@ export function resolveShareCardImages(
       foregroundIsPosterFallback: false,
       fanUrls: urls.length > 1 ? urls : [],
       heroUrl: null,
+      gridUrls: [],
     };
   }
 
@@ -109,6 +128,7 @@ export function resolveShareCardImages(
         foregroundIsPosterFallback: false,
         fanUrls: [],
         heroUrl: null,
+        gridUrls: [],
       };
     case 'square':
       return {
@@ -117,6 +137,7 @@ export function resolveShareCardImages(
         foregroundIsPosterFallback: !backdrop && !!poster,
         fanUrls: [],
         heroUrl: null,
+        gridUrls: [],
       };
     case 'landscape':
       return {
@@ -125,6 +146,7 @@ export function resolveShareCardImages(
         foregroundIsPosterFallback: false,
         fanUrls: [],
         heroUrl: null,
+        gridUrls: [],
       };
   }
 }
@@ -136,7 +158,7 @@ export function getShareCardImageKeys(
   identity: ShareCardIdentity | null,
   style: ShareCardStyle = 'classic'
 ): string[] {
-  const { backgroundUrl, foregroundUrl, fanUrls, heroUrl } = resolveShareCardImages(
+  const { backgroundUrl, foregroundUrl, fanUrls, heroUrl, gridUrls } = resolveShareCardImages(
     data,
     format,
     style
@@ -150,6 +172,7 @@ export function getShareCardImageKeys(
         foregroundUrl,
         heroUrl,
         ...fanUrls,
+        ...gridUrls,
         identity?.photoUrl,
       ].filter((key): key is string => !!key)
     ),

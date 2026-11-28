@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { ShareCardData } from './shareCardTypes';
+import { ListShareCardData, ShareCardData } from './shareCardTypes';
 
 /** What a card says, independent of how each size lays it out. */
 export interface ShareCardContent {
@@ -75,4 +75,21 @@ export function getShareCardContent(data: ShareCardData, t: TFunction): ShareCar
     meta: [data.releaseYear, data.genres.slice(0, 2).join(', ')].filter(Boolean).join(' • '),
     userRating: data.userRating,
   };
+}
+
+/**
+ * A list as text for Share as text: its name, the numbered entries the card carries (at most
+ * LIST_SHARE_CARD_MAX_ITEMS), how many more there are, and a ShowSeek line.
+ */
+export function buildListShareText(data: ListShareCardData, t: TFunction): string {
+  const lines = data.items.map((item, index) => `${index + 1}. ${item.textLine}`);
+  const remaining = data.itemCount - data.items.length;
+  return [
+    data.listName,
+    '',
+    ...lines,
+    ...(remaining > 0 ? [t('shareCard.andMore', { count: remaining })] : []),
+    '',
+    t('shareCard.caption'),
+  ].join('\n');
 }

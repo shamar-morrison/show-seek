@@ -86,6 +86,9 @@ module.exports = {
   ActivityIndicator: 'ActivityIndicator',
   Modal: 'Modal',
   Switch: 'Switch',
+  Share: {
+    share: jest.fn(() => Promise.resolve({ action: 'sharedAction' })),
+  },
   Alert: {
     alert: jest.fn(),
   },

@@ -6,13 +6,27 @@ export const SHARE_CARD_FORMAT_KEYS: readonly ShareCardFormat[] = [
   'landscape',
 ];
 
-export type ShareCardStyle = 'classic' | 'profileTop' | 'cinematic';
+export type ShareCardStyle = 'classic' | 'profileTop' | 'cinematic' | 'grid';
 
+/** The styles every card offers. */
 export const SHARE_CARD_STYLE_KEYS: readonly ShareCardStyle[] = [
   'classic',
   'profileTop',
   'cinematic',
 ];
+
+/** List cards also offer Grid (posters in order), first. */
+export const SHARE_CARD_LIST_STYLE_KEYS: readonly ShareCardStyle[] = [
+  'grid',
+  ...SHARE_CARD_STYLE_KEYS,
+];
+
+/** The styles a card of this kind offers. */
+export const getShareCardStyleKeys = (kind: ShareCardData['kind']): readonly ShareCardStyle[] =>
+  kind === 'list' ? SHARE_CARD_LIST_STYLE_KEYS : SHARE_CARD_STYLE_KEYS;
+
+/** Entries a list card carries: enough for Share as text; the grid shows the first few. */
+export const LIST_SHARE_CARD_MAX_ITEMS = 100;
 
 /** Exported image size in pixels. Each card lays itself out at these dimensions. */
 export const SHARE_CARD_DIMENSIONS: Record<ShareCardFormat, { width: number; height: number }> = {
@@ -65,12 +79,25 @@ export interface ProgressShareCardData {
   backdropPath: string | null;
 }
 
+/** One entry of a shared list. */
+export interface ListShareCardItem {
+  /** The title, or the show's name for a season or episode. */
+  title: string;
+  posterPath: string | null;
+  /** Which part of a show: "S2E5" or "Season 2". */
+  label?: string;
+  /** The line Share as text uses: "Alien (1979)", "S2E5 · Severance". */
+  textLine: string;
+}
+
 export interface ListShareCardData {
   kind: 'list';
   listName: string;
   itemCount: number;
   /** The posters to show, first one in front. */
   posterPaths: string[];
+  /** The entries in the order shown, at most LIST_SHARE_CARD_MAX_ITEMS. */
+  items: ListShareCardItem[];
 }
 
 export interface CollectionShareCardData {

@@ -38,6 +38,7 @@ describe('useListShareCardAction', () => {
       listName: 'My List',
       itemCount: 1,
       posterPaths: ['/a.jpg'],
+      items: [{ title: 'Item 1', posterPath: '/a.jpg', textLine: 'Item 1 (2020)' }],
     });
   });
 
@@ -73,5 +74,52 @@ describe('useListShareCardAction', () => {
 
   it('respects custom posters', () => {
     expect(pressAction([item(99, '/original.jpg')]).posterPaths).toEqual(['/custom.jpg']);
+  });
+
+  describe('entries', () => {
+    it('keeps every entry in order, even ones sharing a custom poster', () => {
+      const card = pressAction([item(99, '/a.jpg'), item(2, '/b.jpg'), item(99, '/c.jpg')]);
+
+      expect(card.items.map((entry: { posterPath: string }) => entry.posterPath)).toEqual([
+        '/custom.jpg',
+        '/b.jpg',
+        '/custom.jpg',
+      ]);
+      expect(card.posterPaths).toEqual(['/custom.jpg', '/b.jpg']);
+    });
+
+    it('names seasons and episodes by their show, with a short label', () => {
+      const episode = {
+        ...item(5, '/show.jpg'),
+        media_type: 'episode',
+        show_name: 'Severance',
+        name: 'Severance · S2E5',
+        season_number: 2,
+        episode_number: 5,
+        episode_name: 'Trojan',
+      } as ListMediaItem;
+      const season = {
+        ...item(6, '/season.jpg'),
+        media_type: 'season',
+        show_name: 'Severance',
+        name: 'Severance · Season 2',
+        season_number: 2,
+      } as ListMediaItem;
+
+      const [episodeEntry, seasonEntry] = pressAction([episode, season]).items;
+
+      expect(episodeEntry).toMatchObject({ title: 'Severance', label: 'S2E5' });
+      expect(episodeEntry.textLine).toContain('Severance');
+      expect(seasonEntry).toMatchObject({ title: 'Severance', label: 'Season 2' });
+    });
+
+    it('carries at most 100 entries but counts all of them', () => {
+      const many = Array.from({ length: 130 }, (_, index) => item(index + 1, null));
+
+      const card = pressAction(many);
+
+      expect(card.items).toHaveLength(100);
+      expect(card.itemCount).toBe(130);
+    });
   });
 });

@@ -27,6 +27,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -36,6 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
 import { ShareCard } from './ShareCard';
+import { buildListShareText } from './shareCardContent';
 import { ShareCardStyleSheet, ShareCardStyleSheetRef } from './ShareCardStyleSheet';
 import { getShareCardImageKeys } from './shareCardImages';
 import {
@@ -45,6 +47,7 @@ import {
   ShareCardData,
   ShareCardFormat,
   ShareCardIdentity,
+  ShareCardStyle,
 } from './shareCardTypes';
 
 type BusyAction = 'sharing' | 'saving' | null;
@@ -59,16 +62,19 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
   const { accentColor } = useAccentColor();
   const { user, isGuest } = useAuth();
   const insets = useSafeAreaInsets();
-  const {
-    format,
-    showIdentity,
-    style: cardStyle,
-    isLoaded,
-    updatePreferences,
-  } = useShareCardPreferences();
+  const { format, showIdentity, style, listStyle, showRankNumbers, isLoaded, updatePreferences } =
+    useShareCardPreferences();
 
   const [activeKind, setActiveKind] = useState(cards[0].kind);
   const data = cards.find((card) => card.kind === activeKind) ?? cards[0];
+  // Lists remember their own style, since only they offer Grid.
+  const isList = data.kind === 'list';
+  const cardStyle = isList ? listStyle : style;
+  const handleSelectStyle = useCallback(
+    (selected: ShareCardStyle) =>
+      updatePreferences(isList ? { listStyle: selected } : { style: selected }),
+    [isList, updatePreferences]
+  );
 
   const cardRef = useRef<View>(null);
   const toastRef = useRef<ToastRef>(null);
@@ -160,6 +166,16 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
       setBusyAction(null);
     }
   }, [capture, t]);
+
+  const handleShareText = useCallback(async () => {
+    if (data.kind !== 'list') return;
+    try {
+      await Share.share({ message: buildListShareText(data, t) });
+    } catch (error) {
+      console.error('[ShareCardEditor] Failed to share text:', error);
+      toastRef.current?.show(t('shareCard.failedToShare'));
+    }
+  }, [data, t]);
 
   const handleSave = useCallback(async () => {
     setBusyAction('saving');
@@ -258,6 +274,7 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
                 identity={identity}
                 note={cardNote}
                 cardStyle={cardStyle}
+                showRankNumbers={showRankNumbers}
               />
             </View>
           </View>
@@ -332,6 +349,14 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
               </View>
             </Pressable>
 
+            {isList && cardStyle === 'grid' && (
+              <PreferenceItem
+                label={t('shareCard.rankNumbers')}
+                value={showRankNumbers}
+                onValueChange={(value) => updatePreferences({ showRankNumbers: value })}
+              />
+            )}
+
             {availableIdentity && (
               <PreferenceItem
                 label={t('shareCard.showIdentity')}
@@ -388,6 +413,24 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
                 )}
               </Pressable>
             </View>
+
+            {isList && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.textShareButton,
+                  isBusy && styles.disabledButton,
+                  pressed && { opacity: ACTIVE_OPACITY },
+                ]}
+                onPress={handleShareText}
+                disabled={isBusy}
+                accessibilityRole="button"
+                testID="share-card-share-text"
+              >
+                <Text style={[styles.textShareLabel, { color: accentColor }]}>
+                  {t('shareCard.shareAsText')}
+                </Text>
+              </Pressable>
+            )}
           </>
         )}
       </View>
@@ -410,6 +453,7 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
           identity={identity}
           note={cardNote}
           cardStyle={cardStyle}
+          showRankNumbers={showRankNumbers}
           onImageSettled={markSettled}
         />
       </View>
@@ -421,13 +465,23 @@ export default function ShareCardEditor({ cards }: ShareCardEditorProps) {
         identity={identity}
         note={cardNote}
         activeStyle={cardStyle}
-        onSelect={(style) => updatePreferences({ style })}
+        showRankNumbers={showRankNumbers}
+        onSelect={handleSelectStyle}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  textShareButton: {
+    alignSelf: 'center',
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.m,
+  },
+  textShareLabel: {
+    fontSize: FONT_SIZE.s,
+    fontFamily: FONT_FAMILY.semiBold,
+  },
   screen: {
     flex: 1,
     backgroundColor: COLORS.background,

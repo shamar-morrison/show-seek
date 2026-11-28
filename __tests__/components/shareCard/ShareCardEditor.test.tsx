@@ -12,7 +12,7 @@ import { act, configure, fireEvent, render, waitFor, within } from '@testing-lib
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import React from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { Keyboard, Platform, Share } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 jest.mock('@hugeicons/react-native', () => ({ HugeiconsIcon: () => null }));
@@ -833,7 +833,13 @@ describe('ShareCardEditor', () => {
       listName: 'Comfort Shows',
       itemCount: 24,
       posterPaths: ['/one.jpg', '/two.jpg', '/three.jpg'],
+      items: [],
     };
+
+    // These cover the classic list card; Grid has its own tests below.
+    beforeEach(async () => {
+      await AsyncStorage.setItem('shareCardPreferences', JSON.stringify({ listStyle: 'classic' }));
+    });
 
     const selectFormat = (utils: ReturnType<typeof render>, format: string) =>
       fireEvent.press(utils.getByTestId(`share-card-format-tab-${format}`));
@@ -921,6 +927,85 @@ describe('ShareCardEditor', () => {
         '\u201CMy favorites\u201D'
       );
       expect(capturedCard(utils).queryByTestId('share-card-identity')).toBeNull();
+    });
+  });
+
+  describe('list card in Grid', () => {
+    const gridList: ListShareCardData = {
+      kind: 'list',
+      listName: 'Top Horror',
+      itemCount: 12,
+      posterPaths: ['/one.jpg'],
+      items: [
+        { title: 'Alien', posterPath: '/one.jpg', textLine: 'Alien (1979)' },
+        { title: 'Severance', posterPath: null, label: 'S2E5', textLine: 'S2E5 · Severance' },
+      ],
+    };
+    const openStyles = (utils: ReturnType<typeof render>) =>
+      fireEvent.press(utils.getByTestId('share-card-style-button'));
+    const storedPreferences = async () =>
+      JSON.parse((await AsyncStorage.getItem('shareCardPreferences')) ?? '{}');
+
+    it('opens lists in Grid with numbers, and offers Grid first', async () => {
+      const utils = await renderEditor(gridList);
+
+      expect(utils.getByText('Grid')).toBeTruthy();
+      expect(capturedCard(utils).getByTestId('share-card-grid-layout')).toBeTruthy();
+      openStyles(utils);
+      expect(utils.getByTestId('share-card-style-option-grid')).toBeTruthy();
+    });
+
+    it('offers Grid only for lists', async () => {
+      const utils = await renderEditor();
+
+      openStyles(utils);
+
+      expect(utils.queryByTestId('share-card-style-option-grid')).toBeNull();
+      expect(utils.queryByText('Numbers')).toBeNull();
+      expect(utils.queryByTestId('share-card-share-text')).toBeNull();
+    });
+
+    it('remembers the numbers switch', async () => {
+      const utils = await renderEditor(gridList);
+
+      // The numbers switch comes before the profile one.
+      expect(utils.getByText('Numbers')).toBeTruthy();
+      fireEvent(utils.getAllByTestId('preference-switch')[0], 'valueChange', false);
+
+      await waitFor(async () =>
+        expect(await storedPreferences()).toEqual(
+          expect.objectContaining({ showRankNumbers: false })
+        )
+      );
+    });
+
+    it('keeps the list style apart from other cards', async () => {
+      const utils = await renderEditor(gridList);
+
+      openStyles(utils);
+      fireEvent.press(utils.getByTestId('share-card-style-option-cinematic'));
+
+      await waitFor(async () =>
+        expect(await storedPreferences()).toEqual(
+          expect.objectContaining({ listStyle: 'cinematic', style: 'classic' })
+        )
+      );
+    });
+
+    it('shares the list as numbered text', async () => {
+      const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+      const utils = await renderEditor(gridList);
+
+      await act(async () => {
+        fireEvent.press(utils.getByTestId('share-card-share-text'));
+      });
+
+      const { message } = shareSpy.mock.calls[0][0] as { message: string };
+      expect(message).toContain('Top Horror');
+      expect(message).toContain('1. Alien (1979)');
+      expect(message).toContain('2. S2E5 · Severance');
+      expect(message).toContain('…and 10 more');
+      shareSpy.mockRestore();
     });
   });
 
@@ -1020,6 +1105,7 @@ describe('ShareCardEditor', () => {
         listName: 'Comfort Shows',
         itemCount: 3,
         posterPaths: ['/one.jpg', '/two.jpg', '/three.jpg'],
+        items: [],
       };
       const utils = await renderEditor(list);
 
