@@ -124,7 +124,7 @@ export const EpisodeItem = memo<EpisodeItemProps>(
                     accessibilityLabel={t('watched.episodeWatchedTimes', { count: watchCount })}
                     testID={`episode-rewatch-badge-${episode.season_number}-${episode.episode_number}`}
                   >
-                    <AppIcon icon={RepeatIcon} size={10} color={COLORS.success} />
+                    <AppIcon icon={RepeatIcon} size={12} color={COLORS.textSecondary} />
                     <Text style={localStyles.rewatchBadgeText}>
                       {t('watched.watchCountShort', { count: watchCount })}
                     </Text>
@@ -230,22 +230,18 @@ const localStyles = StyleSheet.create({
   episodeNumberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.xs,
+    gap: SPACING.s,
     flexShrink: 1,
   },
+  // Plain icon and count, like the ratings on the same line.
   rewatchBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: SPACING.xs,
-    paddingVertical: 1,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: COLORS.success,
   },
   rewatchBadgeText: {
     fontSize: FONT_SIZE.xs,
     fontFamily: FONT_FAMILY.semiBold,
-    color: COLORS.success,
+    color: COLORS.textSecondary,
   },
 });
