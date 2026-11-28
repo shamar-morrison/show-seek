@@ -5,6 +5,10 @@ import { Alert } from 'react-native';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+let mockNavigationState: { index: number; routes: { name: string; params?: object }[] } = {
+  index: 0,
+  routes: [],
+};
 const mockUseQuery = jest.fn();
 const mockIsAccountRequired = jest.fn(() => false);
 const mockMarkEpisodeWatchedMutate = jest.fn();
@@ -157,6 +161,7 @@ jest.mock('expo-router', () => {
       push: mockPush,
       back: mockBack,
     }),
+    useNavigation: () => ({ getState: () => mockNavigationState }),
   };
 });
 
@@ -430,6 +435,7 @@ jest.mock('@/src/components/detail/VideosSection', () => ({ VideosSection: () =>
 describe('EpisodeDetailScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNavigationState = { index: 0, routes: [] };
     mockIsWatched = false;
     mockSeasonProgress = null;
     mockLists = [{ id: 'currently-watching', items: {} }];
@@ -569,6 +575,38 @@ describe('EpisodeDetailScreen', () => {
     expect(queryByText('Failed to load episode details')).toBeNull();
     fireEvent.press(getByTestId('episode-missing-go-to-show'));
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/discover/tv/10');
+  });
+
+  it('opens the seasons list on this season from the breadcrumb when not opened from it', () => {
+    mockNavigationState = {
+      index: 1,
+      routes: [
+        { name: 'calendar' },
+        { name: 'tv/[id]/season/[seasonNum]/episode/[episodeNum]/index' },
+      ],
+    };
+
+    const { getByTestId } = render(<EpisodeDetailScreen />);
+    fireEvent.press(getByTestId('episode-breadcrumb-season'));
+
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/discover/tv/10/seasons?season=1');
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it("goes back from the breadcrumb when the previous screen is this show's seasons list", () => {
+    mockNavigationState = {
+      index: 1,
+      routes: [
+        { name: 'tv/[id]/seasons', params: { id: '10' } },
+        { name: 'tv/[id]/season/[seasonNum]/episode/[episodeNum]/index' },
+      ],
+    };
+
+    const { getByTestId } = render(<EpisodeDetailScreen />);
+    fireEvent.press(getByTestId('episode-breadcrumb-season'));
+
+    expect(mockBack).toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('keeps the usual retry for other errors', () => {

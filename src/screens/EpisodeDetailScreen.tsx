@@ -65,7 +65,7 @@ import { getDisplayMediaTitle } from '@/src/utils/mediaTitle';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import {
   ArrowLeft01Icon,
@@ -100,6 +100,7 @@ export default function EpisodeDetailScreen() {
   const detailStyles = useDetailStyles();
   const params = useLocalSearchParams();
   const router = useRouter();
+  const navigation = useNavigation();
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
   const {
@@ -300,6 +301,22 @@ export default function EpisodeDetailScreen() {
   const handleBack = useCallback(() => {
     router.back();
   }, [router]);
+
+  // Going back only lands on the seasons list when that's where the episode was opened
+  // from; from anywhere else (the calendar, Up Next, a notification) open it fresh.
+  const handleSeasonPress = useCallback(() => {
+    const state = navigation.getState();
+    const previousRoute = state ? state.routes[state.index - 1] : undefined;
+    const previousParams = previousRoute?.params as { id?: string } | undefined;
+    const cameFromSeasonsList =
+      previousRoute?.name === 'tv/[id]/seasons' && Number(previousParams?.id) === tvId;
+
+    if (cameFromSeasonsList) {
+      router.back();
+      return;
+    }
+    navigateTo(`/tv/${tvId}/seasons?season=${seasonNumber}`);
+  }, [navigateTo, navigation, router, seasonNumber, tvId]);
 
   const handleTVShowPress = useCallback(() => {
     navigateTo(`/tv/${tvId}`);
@@ -660,7 +677,11 @@ export default function EpisodeDetailScreen() {
               <Text style={detailStyles.episodeBreadcrumbLink}>{displayShowTitle}</Text>
             </TouchableOpacity>
             <AppIcon icon={ArrowRight01Icon} size={14} color={COLORS.textSecondary} />
-            <TouchableOpacity onPress={handleBack} activeOpacity={ACTIVE_OPACITY}>
+            <TouchableOpacity
+              onPress={handleSeasonPress}
+              activeOpacity={ACTIVE_OPACITY}
+              testID="episode-breadcrumb-season"
+            >
               <Text style={detailStyles.episodeBreadcrumbLink}>
                 {season?.name || t('media.seasonNumber', { number: seasonNumber })}
               </Text>
