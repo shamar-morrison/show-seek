@@ -846,7 +846,7 @@
     "autoRemoveFromShouldWatch": "Quitar auto de Pendientes",
     "autoRemoveFromShouldWatchDescription": "Quitar automáticamente las películas de tu lista Pendientes cuando las califiques o marques como vistas, y los episodios cuando los marques como vistos",
     "quickMarkAsWatched": "Marcar rápido como visto",
-    "quickMarkAsWatchedDescription": "Omitir la selección de fecha y usar la hora actual al marcar películas como vistas o volver a ver un episodio",
+    "quickMarkAsWatchedDescription": "Omitir la selección de fecha y usar la hora actual al marcar películas y episodios como vistos",
     "markPreviousEpisodes": "Marcar episodios anteriores",
     "markPreviousEpisodesDescription": "Marcar automáticamente los episodios anteriores de una temporada como vistos al marcar un episodio",
     "allowUnreleasedEpisodeWatches": "Permitir episodios no estrenados",

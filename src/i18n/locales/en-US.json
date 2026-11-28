@@ -846,7 +846,7 @@
     "autoRemoveFromShouldWatch": "Auto-remove from Should Watch",
     "autoRemoveFromShouldWatchDescription": "Automatically remove movies from your Should Watch list when you rate or mark them as watched, and episodes when you mark them as watched",
     "quickMarkAsWatched": "Quick Mark as Watched",
-    "quickMarkAsWatchedDescription": "Skip the date selection modal and use the current time when marking movies as watched or watching an episode again",
+    "quickMarkAsWatchedDescription": "Skip the date selection modal and use the current time when marking movies and episodes as watched",
     "showListIndicators": "Show list indicators",
     "showListIndicatorsDescription": "Display a badge on cards when an item is in any of your lists",
     "copyInsteadOfMove": "Copy instead of move",

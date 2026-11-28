@@ -206,11 +206,41 @@ describe('useMarkEpisodeWatched', () => {
       1,
       5,
       expect.any(Object),
-      mockShowMetadata
+      mockShowMetadata,
+      undefined
     );
 
     // Should NOT mark previous episodes
     expect(episodeTrackingService.markAllEpisodesWatched).not.toHaveBeenCalled();
+  });
+
+  it('passes the chosen watch date through to the service', async () => {
+    const { result } = renderHook(() => useMarkEpisodeWatched());
+    const watchedAt = new Date('2025-06-02T20:00:00Z').getTime();
+
+    await act(async () => {
+      result.current.mutate({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 5,
+        episodeData: {
+          episodeId: 5,
+          episodeName: 'Episode 5',
+          episodeAirDate: '2024-01-29',
+        },
+        showMetadata: mockShowMetadata,
+        watchedAt,
+      });
+    });
+
+    expect(episodeTrackingService.markEpisodeWatched).toHaveBeenCalledWith(
+      123,
+      1,
+      5,
+      expect.any(Object),
+      mockShowMetadata,
+      watchedAt
+    );
   });
 
   it('should mark previous episodes when shouldMarkPrevious is true', async () => {
@@ -240,7 +270,8 @@ describe('useMarkEpisodeWatched', () => {
       1,
       5,
       expect.any(Object),
-      mockShowMetadata
+      mockShowMetadata,
+      undefined
     );
 
     // Should mark previous episodes (1-4)
@@ -437,7 +468,8 @@ describe('useMarkEpisodeWatched', () => {
       1,
       5,
       expect.any(Object),
-      mockShowMetadata
+      mockShowMetadata,
+      undefined
     );
 
     // markAllEpisodesWatched was called (and failed)

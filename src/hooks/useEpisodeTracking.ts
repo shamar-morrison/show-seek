@@ -59,6 +59,8 @@ export interface MarkEpisodeWatchedParams {
     tvShowName: string;
     posterPath: string | null;
   };
+  /** When the episode was watched (epoch ms); defaults to now. Previous episodes use now. */
+  watchedAt?: number;
   /**
    * Optional auto-add configuration for adding show to Watching list
    */
@@ -354,7 +356,8 @@ export const useMarkEpisodeWatched = () => {
         params.seasonNumber,
         params.episodeNumber,
         params.episodeData,
-        params.showMetadata
+        params.showMetadata,
+        params.watchedAt
       );
 
       // Then, handle auto-add to Watching list (non-blocking)

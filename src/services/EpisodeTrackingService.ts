@@ -519,7 +519,9 @@ class EpisodeTrackingService {
     showMetadata: {
       tvShowName: string;
       posterPath: string | null;
-    }
+    },
+    /** When it was watched (epoch ms); defaults to now. */
+    watchedAt?: number
   ): Promise<void> {
     try {
       const user = auth.currentUser;
@@ -532,7 +534,7 @@ class EpisodeTrackingService {
         tvShowId,
         seasonNumber,
         episodeNumber,
-        watchedAt: Date.now(),
+        watchedAt: watchedAt ?? Date.now(),
         episodeName: episodeData.episodeName,
         episodeAirDate: episodeData.episodeAirDate,
         ...(episodeData.runtimeMinutes !== undefined && episodeData.runtimeMinutes > 0

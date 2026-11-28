@@ -49,6 +49,7 @@ import {
   useEpisodeWatches,
 } from '@/src/hooks/useEpisodeRewatches';
 import {
+  type MarkEpisodeWatchedParams,
   useIsEpisodeWatched,
   useMarkEpisodeUnwatched,
   useMarkEpisodeWatched,
@@ -180,7 +181,8 @@ export default function EpisodeDetailScreen() {
     seasonNumber,
     episodeNumber
   );
-  const [watchAgainModalVisible, setWatchAgainModalVisible] = useState(false);
+  // The "When did you watch?" sheet, for the first watch or a rewatch.
+  const [watchDateSheet, setWatchDateSheet] = useState<'first' | 'rewatch' | null>(null);
 
   const { preferences } = usePreferences();
   const { resolvePosterPath } = usePosterOverrides();
@@ -388,6 +390,55 @@ export default function EpisodeDetailScreen() {
   const canToggleWatched = isWatched || hasAired || !!preferences?.allowUnreleasedEpisodeWatches;
   const isPending = markWatched.isPending || markUnwatched.isPending;
 
+  const buildMarkWatchedParams = useCallback(
+    (watchedAt?: number): MarkEpisodeWatchedParams | null => {
+      if (!episode || !tvShow) return null;
+      return {
+        tvShowId: tvId,
+        seasonNumber,
+        episodeNumber,
+        episodeData: {
+          episodeId: episode.id,
+          episodeName: episode.name,
+          episodeAirDate: episode.air_date,
+          runtimeMinutes: episode.runtime ?? undefined,
+        },
+        showMetadata: {
+          tvShowName: tvShow.name,
+          posterPath: tvShow.poster_path,
+        },
+        ...(watchedAt !== undefined ? { watchedAt } : {}),
+        autoAddOptions: {
+          showStatus: tvShow.status,
+          shouldAutoAdd: !!preferences?.autoAddToWatching,
+          listMembership,
+          firstAirDate: tvShow.first_air_date,
+          voteAverage: tvShow.vote_average,
+          genreIds: tvShow.genres?.map((g) => g.id) || [],
+          isPremium,
+          currentListCount,
+        },
+        previousEpisodesOptions: {
+          seasonEpisodes: season?.episodes || [],
+          shouldMarkPrevious: !!preferences?.markPreviousEpisodesWatched,
+        },
+      };
+    },
+    [
+      episode,
+      tvShow,
+      tvId,
+      seasonNumber,
+      episodeNumber,
+      preferences?.autoAddToWatching,
+      preferences?.markPreviousEpisodesWatched,
+      listMembership,
+      isPremium,
+      currentListCount,
+      season,
+    ]
+  );
+
   const handleMarkWatched = useCallback(() => {
     if (isAccountRequired()) return;
     if (!episode || !tvShow) return;
@@ -415,36 +466,12 @@ export default function EpisodeDetailScreen() {
       } else {
         unwatch();
       }
+    } else if (preferences?.quickMarkAsWatched) {
+      const params = buildMarkWatchedParams();
+      if (params) markWatched.mutate(params);
     } else {
-      markWatched.mutate({
-        tvShowId: tvId,
-        seasonNumber,
-        episodeNumber,
-        episodeData: {
-          episodeId: episode.id,
-          episodeName: episode.name,
-          episodeAirDate: episode.air_date,
-          runtimeMinutes: episode.runtime ?? undefined,
-        },
-        showMetadata: {
-          tvShowName: tvShow.name,
-          posterPath: tvShow.poster_path,
-        },
-        autoAddOptions: {
-          showStatus: tvShow.status,
-          shouldAutoAdd: !!preferences?.autoAddToWatching,
-          listMembership,
-          firstAirDate: tvShow.first_air_date,
-          voteAverage: tvShow.vote_average,
-          genreIds: tvShow.genres?.map((g) => g.id) || [],
-          isPremium,
-          currentListCount,
-        },
-        previousEpisodesOptions: {
-          seasonEpisodes: season?.episodes || [],
-          shouldMarkPrevious: !!preferences?.markPreviousEpisodesWatched,
-        },
-      });
+      // Like a movie: ask when it was watched.
+      setWatchDateSheet('first');
     }
   }, [
     isAccountRequired,
@@ -453,19 +480,25 @@ export default function EpisodeDetailScreen() {
     isWatched,
     markWatched,
     markUnwatched,
+    buildMarkWatchedParams,
     tvId,
     seasonNumber,
     episodeNumber,
-    preferences,
-    listMembership,
-    season,
-    isPremium,
-    currentListCount,
+    preferences?.quickMarkAsWatched,
     isPending,
     canToggleWatched,
     watchCount,
     t,
   ]);
+
+  /** Marks the episode watched at the date picked in the sheet. */
+  const saveFirstWatch = useCallback(
+    async (watchedAt: Date) => {
+      const params = buildMarkWatchedParams(watchedAt.getTime());
+      if (params) await markWatched.mutateAsync(params);
+    },
+    [buildMarkWatchedParams, markWatched]
+  );
 
   /** Saves a rewatch, in words the user can read if the episode is full. */
   const saveRewatch = useCallback(
@@ -487,7 +520,7 @@ export default function EpisodeDetailScreen() {
     if (!isWatched || isAddingWatch) return;
 
     if (!preferences?.quickMarkAsWatched) {
-      setWatchAgainModalVisible(true);
+      setWatchDateSheet('rewatch');
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1177,17 +1210,17 @@ export default function EpisodeDetailScreen() {
           onShowToast={(message) => toastRef.current?.show(message)}
         />
       )}
-      {/* Watch again: when the rewatch happened (skipped with Quick Mark as Watched) */}
+      {/* When the first watch or a rewatch happened (skipped with Quick Mark as Watched) */}
       {episode && (
         <MarkAsWatchedModal
-          visible={watchAgainModalVisible}
-          onClose={() => setWatchAgainModalVisible(false)}
+          visible={watchDateSheet !== null}
+          onClose={() => setWatchDateSheet(null)}
           movieTitle={episodeSubtitle}
           releaseDate={episode.air_date}
           releaseDateLabel={t('watched.airDate')}
           watchCount={watchCount}
-          onMarkAsWatched={saveRewatch}
-          successMessage={t('watched.rewatchAdded')}
+          onMarkAsWatched={watchDateSheet === 'rewatch' ? saveRewatch : saveFirstWatch}
+          successMessage={watchDateSheet === 'rewatch' ? t('watched.rewatchAdded') : undefined}
           onShowToast={(message) => toastRef.current?.show(message)}
         />
       )}

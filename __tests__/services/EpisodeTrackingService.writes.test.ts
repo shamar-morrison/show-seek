@@ -96,6 +96,25 @@ describe('EpisodeTrackingService write operations', () => {
     );
   });
 
+  it('records the chosen watch date, keeping lastUpdated at now', async () => {
+    const { episodeTrackingService } = loadService();
+    const { setDoc } = loadFirestore();
+    const watchedAt = new Date('2025-06-02T20:00:00.000Z').getTime();
+
+    await episodeTrackingService.markEpisodeWatched(
+      321,
+      2,
+      5,
+      { episodeId: 5005, episodeName: 'The Long Night', episodeAirDate: '2026-04-30' },
+      { tvShowName: 'Tracked Show', posterPath: '/show.jpg' },
+      watchedAt
+    );
+
+    const payload = (setDoc as jest.Mock).mock.calls[0][1];
+    expect(payload.episodes['2_5'].watchedAt).toBe(watchedAt);
+    expect(payload.metadata.lastUpdated).toBe(new Date('2026-05-01T10:00:00.000Z').getTime());
+  });
+
   // Verifies markEpisodeWatched uses a merge write with only the targeted episode key so unrelated episode data is preserved.
   it('uses merge behavior without overwriting unrelated episode entries', async () => {
     const { episodeTrackingService } = loadService();

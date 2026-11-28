@@ -1,5 +1,5 @@
 import EpisodeDetailScreen from '@/src/screens/EpisodeDetailScreen';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { Alert } from 'react-native';
 
@@ -12,6 +12,7 @@ let mockNavigationState: { index: number; routes: { name: string; params?: objec
 const mockUseQuery = jest.fn();
 const mockIsAccountRequired = jest.fn(() => false);
 const mockMarkEpisodeWatchedMutate = jest.fn();
+const mockMarkEpisodeWatchedMutateAsync = jest.fn();
 const mockMarkEpisodeUnwatchedMutate = jest.fn();
 const mockEnsureNoteLoadedForEdit = jest.fn();
 const mockNoteModalPresent = jest.fn();
@@ -260,7 +261,11 @@ jest.mock('@/src/hooks/useEpisodeTracking', () => ({
   useShowEpisodeTracking: () => ({ data: null }),
   useIsEpisodeWatched: () => ({ isWatched: mockIsWatched }),
   useSeasonProgress: () => ({ progress: mockSeasonProgress }),
-  useMarkEpisodeWatched: () => ({ mutate: mockMarkEpisodeWatchedMutate, isPending: false }),
+  useMarkEpisodeWatched: () => ({
+    mutate: mockMarkEpisodeWatchedMutate,
+    mutateAsync: mockMarkEpisodeWatchedMutateAsync,
+    isPending: false,
+  }),
   useMarkEpisodeUnwatched: () => ({ mutate: mockMarkEpisodeUnwatchedMutate, isPending: false }),
 }));
 
@@ -723,6 +728,7 @@ describe('EpisodeDetailScreen', () => {
     mockPreferences = {
       showOriginalTitles: false,
       allowUnreleasedEpisodeWatches: true,
+      quickMarkAsWatched: true,
     };
     setMockQueries({ air_date: '2999-01-01' });
 
@@ -740,6 +746,43 @@ describe('EpisodeDetailScreen', () => {
 
     fireEvent.press(getByText('Mark as Unwatched'));
     expect(mockMarkEpisodeUnwatchedMutate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('first watch date', () => {
+    it('asks when the episode was watched, offering the air date', async () => {
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Watched'));
+
+      expect(mockMarkEpisodeWatchedMutate).not.toHaveBeenCalled();
+      expect(mockMarkAsWatchedModalProps.visible).toBe(true);
+      expect(mockMarkAsWatchedModalProps.releaseDateLabel).toBe('Air date');
+      expect(mockMarkAsWatchedModalProps.successMessage).toBeUndefined();
+
+      const date = new Date('2025-06-02T20:00:00Z');
+      await act(async () => {
+        await mockMarkAsWatchedModalProps.onMarkAsWatched(date);
+      });
+      expect(mockMarkEpisodeWatchedMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tvShowId: 10,
+          seasonNumber: 1,
+          episodeNumber: 2,
+          watchedAt: date.getTime(),
+        })
+      );
+    });
+
+    it('marks it watched now, without asking, with Quick Mark as Watched', () => {
+      mockPreferences = { ...mockPreferences, quickMarkAsWatched: true };
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Watched'));
+
+      expect(mockMarkAsWatchedModalProps.visible).toBe(false);
+      expect(mockMarkEpisodeWatchedMutate).toHaveBeenCalledTimes(1);
+      expect(mockMarkEpisodeWatchedMutate.mock.calls[0][0]).not.toHaveProperty('watchedAt');
+    });
   });
 
   describe('rewatches', () => {
