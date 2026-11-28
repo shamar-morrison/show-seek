@@ -8,6 +8,7 @@ import {
   TVShow,
 } from '@/src/api/tmdb';
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { LibrarySortModal } from '@/src/components/library/LibrarySortModal';
 import { MediaListCard } from '@/src/components/library/MediaListCard';
 import ListActionsModal, {
@@ -214,6 +215,10 @@ export default function PersonCreditsScreen() {
   );
   const listActionsModalRef = useRef<ListActionsModalRef>(null);
   const addToListModalRef = useRef<AddToListModalRef>(null);
+  const toastRef = useRef<ToastRef>(null);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
+  }, []);
   const [selectedMediaItem, setSelectedMediaItem] = useState<Omit<ListMediaItem, 'addedAt'> | null>(
     null
   );
@@ -564,8 +569,11 @@ export default function PersonCreditsScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onDismiss={() => setSelectedMediaItem(null)}
+          onShowToast={handleShowToast}
+          showNotInterested
         />
       )}
+      <Toast ref={toastRef} />
     </>
   );
 }

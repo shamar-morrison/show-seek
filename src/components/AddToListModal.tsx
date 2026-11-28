@@ -12,6 +12,14 @@ import { useTrakt } from '@/src/context/TraktContext';
 import { modalHeaderStyles, modalSheetStyles } from '@/src/styles/modalStyles';
 import { useAddToList, useDeleteList, useLists, useRemoveFromList } from '@/src/hooks/useLists';
 import { useSheetListHeight } from '@/src/hooks/useSheetListHeight';
+import {
+  NotInterestedLimitError,
+  useHideTitle,
+  useNotInterested,
+  useUnhideTitle,
+} from '@/src/hooks/useNotInterested';
+import type { ToastAction } from '@/src/components/ui/Toast';
+import { NOT_INTERESTED_MAX_ENTRIES } from '@/src/types/notInterested';
 import { ListMediaItem, UserList } from '@/src/services/ListService';
 import { getListEntrySummary } from '@/src/utils/listEntryDisplay';
 import { getListIconComponent } from '@/src/utils/listIcons';
@@ -26,6 +34,8 @@ import {
   Search01Icon,
   Settings02Icon,
   Tick02Icon,
+  ViewIcon,
+  ViewOffSlashIcon,
 } from '@hugeicons/core-free-icons';
 import React, {
   forwardRef,
@@ -60,9 +70,15 @@ interface AddToListModalProps {
   mediaItems?: Omit<ListMediaItem, 'addedAt'>[];
   sourceListId?: string;
   bulkAddMode?: 'move' | 'copy';
-  onShowToast?: (message: string) => void;
+  /** A screen that shows toasts with a button (such as Undo) passes the action through. */
+  onShowToast?: (message: string, action?: ToastAction) => void;
   onDismiss?: () => void;
   onComplete?: () => void;
+  /**
+   * Offer "Not interested" for a single movie or show. Browse screens turn this on; library
+   * screens leave it off, since the title is already saved there.
+   */
+  showNotInterested?: boolean;
 }
 
 // Pre-computed list item with cached item count
@@ -147,6 +163,7 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
       onShowToast,
       onDismiss,
       onComplete,
+      showNotInterested = false,
     },
     ref
   ) => {
@@ -212,6 +229,26 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
     }, [successMessage]);
 
     const { data: lists, isLoading: isLoadingLists, error: listsError } = useLists();
+
+    // Not interested: only for one movie or show, and only for a signed-in user.
+    const notInterestedTarget = useMemo(
+      () =>
+        showNotInterested &&
+        !isBulkMode &&
+        !!user &&
+        !isGuest &&
+        mediaItem &&
+        (mediaItem.media_type === 'movie' || mediaItem.media_type === 'tv')
+          ? { ...mediaItem, media_type: mediaItem.media_type }
+          : null,
+      [isBulkMode, isGuest, mediaItem, showNotInterested, user]
+    );
+    const { isHidden } = useNotInterested();
+    const hideTitle = useHideTitle();
+    const unhideTitle = useUnhideTitle();
+    const isTargetHidden = notInterestedTarget
+      ? isHidden(notInterestedTarget.media_type, notInterestedTarget.id)
+      : false;
 
     const addMutation = useAddToList();
     const removeMutation = useRemoveFromList();
@@ -311,6 +348,51 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
         await sheetRef.current?.dismiss();
       },
     }));
+
+    const handleNotInterestedPress = useCallback(() => {
+      if (!notInterestedTarget) return;
+
+      const mediaType = notInterestedTarget.media_type;
+      const mediaId = notInterestedTarget.id;
+      const entry = {
+        id: mediaId,
+        media_type: mediaType,
+        title: notInterestedTarget.title || notInterestedTarget.name || '',
+        poster_path: notInterestedTarget.poster_path ?? null,
+        release_date: notInterestedTarget.release_date || notInterestedTarget.first_air_date || '',
+      };
+      const showError = (error: Error) =>
+        onShowToast?.(
+          error instanceof NotInterestedLimitError
+            ? t('notInterested.limitReached', { count: NOT_INTERESTED_MAX_ENTRIES })
+            : t('notInterested.saveFailed')
+        );
+      // Screens may unmount the sheet once it closes, and React Query skips per-call callbacks
+      // after unmount, so catch the promise to always report a failure.
+      const hide = () => {
+        hideTitle.mutateAsync(entry).catch(showError);
+      };
+      const unhide = () => {
+        unhideTitle.mutateAsync({ mediaType, mediaId }).catch(showError);
+      };
+
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void sheetRef.current?.dismiss();
+
+      if (isTargetHidden) {
+        unhide();
+        onShowToast?.(t('notInterested.unhiddenToast'), {
+          label: t('notInterested.undo'),
+          onPress: hide,
+        });
+      } else {
+        hide();
+        onShowToast?.(t('notInterested.hiddenToast'), {
+          label: t('notInterested.undo'),
+          onPress: unhide,
+        });
+      }
+    }, [hideTitle, isTargetHidden, notInterestedTarget, onShowToast, t, unhideTitle]);
 
     const handleDismiss = useCallback(() => {
       // Don't reset state if we're transitioning to the create list modal
@@ -882,6 +964,35 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
               <AppIcon icon={Settings02Icon} size={20} color={COLORS.textSecondary} />
               <Text style={styles.manageListsText}>{t('library.manageLists')}</Text>
             </Pressable>
+
+            {notInterestedTarget && (
+              <Pressable
+                style={[styles.notInterestedRow, isSaving && styles.buttonDisabled]}
+                onPress={handleNotInterestedPress}
+                disabled={isSaving}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isTargetHidden ? t('notInterested.unhideAction') : t('notInterested.action')
+                }
+                testID="add-to-list-not-interested-button"
+              >
+                <View style={styles.notInterestedIcon}>
+                  <AppIcon
+                    icon={isTargetHidden ? ViewIcon : ViewOffSlashIcon}
+                    size={20}
+                    color={COLORS.text}
+                  />
+                </View>
+                <View style={styles.notInterestedText}>
+                  <Text style={styles.notInterestedLabel}>
+                    {isTargetHidden ? t('notInterested.unhideAction') : t('notInterested.action')}
+                  </Text>
+                  <Text style={styles.notInterestedHint}>
+                    {isTargetHidden ? t('notInterested.unhideHint') : t('notInterested.actionHint')}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
           </GestureHandlerRootView>
         </TrueSheet>
 
@@ -1010,6 +1121,37 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: FONT_SIZE.m,
     fontFamily: FONT_FAMILY.semiBold,
+  },
+  notInterestedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.m,
+    marginTop: SPACING.m,
+    paddingTop: SPACING.m,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.surfaceLight,
+  },
+  notInterestedIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.surfaceLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notInterestedText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  notInterestedLabel: {
+    fontSize: FONT_SIZE.m,
+    fontFamily: FONT_FAMILY.medium,
+    color: COLORS.text,
+    marginBottom: 2,
+  },
+  notInterestedHint: {
+    fontSize: FONT_SIZE.s,
+    color: COLORS.textSecondary,
   },
   errorBanner: {
     backgroundColor: COLORS.error,

@@ -25,6 +25,7 @@ import { useLanguage } from '@/src/context/LanguageProvider';
 import { useRegion } from '@/src/context/RegionProvider';
 import { useTrakt } from '@/src/context/TraktContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
+import { useNotInterested } from '@/src/hooks/useNotInterested';
 import { usePreferences, useUpdatePreference } from '@/src/hooks/usePreferences';
 import { useProfileLogic } from '@/src/hooks/useProfileLogic';
 import { useProfileSearchScroll } from '@/src/hooks/useProfileSearchScroll';
@@ -100,6 +101,7 @@ export default function ProfileScreen() {
     handleLaunchScreenPress,
     handleActionButtonsPress,
     handleContinueWatchingFromPress,
+    handleHiddenTitlesPress,
     handleTipsPress,
     handleTraktPress,
     handleStremioPress,
@@ -108,6 +110,8 @@ export default function ProfileScreen() {
   } = useProfileLogic();
 
   const { isConnected: isTraktConnected, isLoading: isTraktLoading } = useTrakt();
+  const { hiddenKeys: notInterestedKeys } = useNotInterested();
+  const hiddenTitlesCount = notInterestedKeys.size;
   const { language } = useLanguage();
   const { region } = useRegion();
   const {
@@ -344,6 +348,8 @@ export default function ProfileScreen() {
             onContinueWatchingFromPress={() =>
               handleGuardedContentAction(handleContinueWatchingFromPress)
             }
+            onHiddenTitlesPress={() => handleGuardedContentAction(handleHiddenTitlesPress)}
+            hiddenTitlesCount={hiddenTitlesCount}
             showTitle={false}
             highlightedId={highlightedId}
             registerItemLayout={registerItemLayout}

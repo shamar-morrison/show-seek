@@ -34,7 +34,7 @@ import { ExpandableText } from '@/src/components/ui/ExpandableText';
 import { HeaderIconButton } from '@/src/components/ui/HeaderIconButton';
 import { SectionSeparator } from '@/src/components/ui/SectionSeparator';
 import AppErrorState from '@/src/components/ui/AppErrorState';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import UserRating from '@/src/components/UserRating';
 import TrailerPlayer from '@/src/components/VideoPlayerModal';
 import { COLORS } from '@/src/constants/theme';
@@ -107,6 +107,9 @@ export default function TVDetailScreen() {
   const [openWithDrawerVisible, setOpenWithDrawerVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const toastRef = React.useRef<ToastRef>(null);
+  const showToastWithAction = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
+  }, []);
   const { scrollY, scrollViewProps } = useAnimatedScrollHeader();
   const isAccountRequired = useAccountRequired();
   const queryClient = useQueryClient();
@@ -839,7 +842,8 @@ export default function TVDetailScreen() {
                 ? { runtimeMinutes: show.episode_run_time[0] }
                 : {}),
             }}
-            onShowToast={(message) => toastRef.current?.show(message)}
+            onShowToast={showToastWithAction}
+            showNotInterested
           />
           <RatingModal
             visible={ratingModalVisible}
@@ -898,7 +902,8 @@ export default function TVDetailScreen() {
         <AddToListModal
           ref={similarMediaModalRef}
           mediaItem={selectedSimilarMediaItem}
-          onShowToast={(message) => toastRef.current?.show(message)}
+          onShowToast={showToastWithAction}
+          showNotInterested
         />
       )}
     </View>

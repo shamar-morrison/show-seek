@@ -20,6 +20,7 @@ import {
   NextIcon,
   PaintBoardIcon,
   TranslateIcon,
+  ViewOffSlashIcon,
 } from '@hugeicons/core-free-icons';
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +36,8 @@ export type ContentItemId =
   | 'accentColor'
   | 'defaultLaunchScreen'
   | 'actionButtons'
-  | 'continueWatchingFrom';
+  | 'continueWatchingFrom'
+  | 'hiddenTitles';
 
 export interface ContentConfigItem {
   /** Stable id (also used as the search/scroll id) */
@@ -84,6 +86,12 @@ export const CONTENT_ITEMS: ContentConfigItem[] = [
     descKey: 'continueWatchingFrom.description',
     category: 'listAndWatchBehavior',
   },
+  {
+    id: 'hiddenTitles',
+    titleKey: 'notInterested.hiddenTitles',
+    descKey: 'notInterested.hiddenTitlesDescription',
+    category: 'listAndWatchBehavior',
+  },
 ];
 
 export interface ContentSettingsSectionProps {
@@ -105,6 +113,10 @@ export interface ContentSettingsSectionProps {
   onActionButtonsPress: () => void;
   /** Handler for the Continue Watching From button press */
   onContinueWatchingFromPress: () => void;
+  /** Handler for the Hidden titles button press */
+  onHiddenTitlesPress: () => void;
+  /** How many titles are marked Not interested; shown as a badge when above zero */
+  hiddenTitlesCount?: number;
   /** Whether to show section title (default: true) */
   showTitle?: boolean;
   /** Id of the item to briefly highlight (e.g. from profile search) */
@@ -126,6 +138,8 @@ export function ContentSettingsSection({
   onLaunchScreenPress,
   onActionButtonsPress,
   onContinueWatchingFromPress,
+  onHiddenTitlesPress,
+  hiddenTitlesCount = 0,
   showTitle = true,
   highlightedId = null,
   registerItemLayout,
@@ -309,6 +323,25 @@ export function ContentSettingsSection({
                     : t('continueWatchingFrom.firstUnwatched.short')}
                 </Text>
               </View>
+            }
+          />
+        );
+      case 'hiddenTitles':
+        return (
+          <ActionButton
+            icon={ViewOffSlashIcon}
+            label={t('notInterested.hiddenTitles')}
+            description={t('notInterested.hiddenTitlesDescription')}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onHiddenTitlesPress();
+            }}
+            badge={
+              hiddenTitlesCount > 0 ? (
+                <View style={styles.languageBadge}>
+                  <Text style={styles.languageBadgeText}>{hiddenTitlesCount}</Text>
+                </View>
+              ) : undefined
             }
           />
         );

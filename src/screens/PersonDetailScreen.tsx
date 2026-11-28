@@ -1,5 +1,6 @@
 import { getImageUrl, TMDB_IMAGE_SIZES, tmdbApi } from '@/src/api/tmdb';
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { PhotosSection } from '@/src/components/detail/PhotosSection';
 import { SectionViewAllButton } from '@/src/components/ui/SectionViewAllButton';
 import ImageLightbox from '@/src/components/ImageLightbox';
@@ -108,6 +109,10 @@ export default function PersonDetailScreen() {
   const personId = Number(id);
   const [refreshing, setRefreshing] = useState(false);
   const addToListModalRef = useRef<AddToListModalRef>(null);
+  const toastRef = useRef<ToastRef>(null);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
+  }, []);
   const [selectedMediaItem, setSelectedMediaItem] = useState<Omit<ListMediaItem, 'addedAt'> | null>(
     null
   );
@@ -678,8 +683,11 @@ export default function PersonDetailScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onDismiss={() => setSelectedMediaItem(null)}
+          onShowToast={handleShowToast}
+          showNotInterested
         />
       )}
+      <Toast ref={toastRef} />
     </View>
   );
 }

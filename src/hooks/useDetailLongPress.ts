@@ -2,7 +2,7 @@ import { AddToListModalRef } from '@/src/components/AddToListModal';
 import { SimilarMediaItem } from '@/src/components/detail/types';
 import { useAuth } from '@/src/context/auth';
 import { useGuestAccess } from '@/src/context/GuestAccessContext';
-import { ToastRef } from '@/src/components/ui/Toast';
+import { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { ListMediaItem } from '@/src/services/ListService';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -61,8 +61,8 @@ export function useDetailLongPress(mediaType: 'movie' | 'tv') {
     }
   }, [selectedMediaItem]);
 
-  const handleShowToast = useCallback((message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   }, []);
 
   return {

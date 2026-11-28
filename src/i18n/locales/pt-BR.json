@@ -951,7 +951,9 @@
       "notesTitle": "Notas",
       "notesDescription": "O texto completo das suas notas sobre filmes, séries, temporadas e episódios.",
       "favoritePeopleTitle": "Pessoas favoritas",
-      "favoritePeopleDescription": "Atores e membros da equipe que você adicionou aos favoritos."
+      "favoritePeopleDescription": "Atores e membros da equipe que você adicionou aos favoritos.",
+      "notInterestedTitle": "Não tenho interesse",
+      "notInterestedDescription": "Títulos que você marcou como Não tenho interesse e quando os ocultou."
     },
     "notIncludedTitle": "O que não está incluído",
     "notIncluded": {
@@ -2580,5 +2582,21 @@
     },
     "note": "O progresso e o tempo restante sempre contam todos os episódios que você não assistiu, seja qual for a sua escolha.",
     "updateError": "Falha ao atualizar esta configuração. Tente novamente."
+  },
+  "notInterested": {
+    "action": "Não tenho interesse",
+    "actionHint": "Parar de mostrar isto em Descobrir e nas recomendações",
+    "unhideAction": "Mostrar nas recomendações de novo",
+    "unhideHint": "Você marcou que não tem interesse",
+    "hiddenToast": "Oculto das recomendações",
+    "unhiddenToast": "De volta às recomendações",
+    "undo": "Desfazer",
+    "saveFailed": "Não foi possível salvar. Tente novamente.",
+    "limitReached": "Você pode ocultar até {{count}} títulos. Primeiro mostre alguns de novo em Ajustes → Títulos ocultos.",
+    "hiddenTitles": "Títulos ocultos",
+    "hiddenTitlesDescription": "Os títulos marcados como Não tenho interesse ficam fora de Descobrir e das recomendações.",
+    "emptyTitle": "Nenhum título oculto",
+    "emptyDescription": "Toque e segure um filme ou série e escolha Não tenho interesse para tirá-lo de Descobrir e das recomendações.",
+    "unhide": "Mostrar"
   }
 }

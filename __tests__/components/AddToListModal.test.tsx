@@ -189,6 +189,21 @@ jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => mockQueryClient,
 }));
 
+const mockHideMutate = jest.fn();
+const mockUnhideMutate = jest.fn();
+let mockHiddenKeys = new Set<string>();
+jest.mock('@/src/hooks/useNotInterested', () => {
+  class NotInterestedLimitError extends Error {}
+  return {
+    NotInterestedLimitError,
+    useNotInterested: () => ({
+      isHidden: (mediaType: string, id: number) => mockHiddenKeys.has(`${mediaType}-${id}`),
+    }),
+    useHideTitle: () => ({ mutateAsync: mockHideMutate }),
+    useUnhideTitle: () => ({ mutateAsync: mockUnhideMutate }),
+  };
+});
+
 const createMediaItem = (
   id: number,
   mediaType: 'movie' | 'tv' = 'movie'
@@ -1004,5 +1019,143 @@ describe('AddToListModal (bulk mode)', () => {
 
     expect(mockDeleteMutateAsync).toHaveBeenCalledWith('custom-1');
     expect(queryByTestId('add-to-list-row-deleting-custom-1')).toBeNull();
+  });
+});
+
+describe('AddToListModal Not interested row', () => {
+  const presentWith = async (props: Partial<React.ComponentProps<typeof AddToListModal>>) => {
+    const ref = createRef<AddToListModalRef>();
+    const utils = render(<AddToListModal ref={ref} {...props} />);
+    await act(async () => {
+      await ref.current?.present();
+    });
+    return utils;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockHiddenKeys = new Set();
+    mockHideMutate.mockResolvedValue(undefined);
+    mockUnhideMutate.mockResolvedValue(undefined);
+    mockListsState.data = [{ id: 'watchlist', name: 'Watchlist', items: {}, createdAt: 1 }];
+    mockListsState.isLoading = false;
+    mockListsState.error = null;
+  });
+
+  it('is off unless the screen asks for it', async () => {
+    const { queryByTestId } = await presentWith({ mediaItem: createMediaItem(1) });
+
+    expect(queryByTestId('add-to-list-not-interested-button')).toBeNull();
+  });
+
+  it('never shows for several titles, a season or an episode', async () => {
+    const bulk = await presentWith({
+      showNotInterested: true,
+      mediaItems: [createMediaItem(1), createMediaItem(2)],
+      sourceListId: 'watchlist',
+    });
+    expect(bulk.queryByTestId('add-to-list-not-interested-button')).toBeNull();
+    bulk.unmount();
+
+    const season = await presentWith({
+      showNotInterested: true,
+      mediaItem: { ...createMediaItem(3, 'tv'), media_type: 'season', season_number: 1 },
+    });
+    expect(season.queryByTestId('add-to-list-not-interested-button')).toBeNull();
+  });
+
+  it('hides the title, closes the sheet and offers Undo', async () => {
+    const onShowToast = jest.fn();
+    const { getByTestId, getByText } = await presentWith({
+      showNotInterested: true,
+      mediaItem: { ...createMediaItem(603), title: 'The Matrix' },
+      onShowToast,
+    });
+
+    expect(getByText('Not interested')).toBeTruthy();
+    fireEvent.press(getByTestId('add-to-list-not-interested-button'));
+
+    expect(mockSheetDismiss).toHaveBeenCalled();
+    expect(mockHideMutate).toHaveBeenCalledWith({
+      id: 603,
+      media_type: 'movie',
+      title: 'The Matrix',
+      poster_path: '/poster-603.jpg',
+      release_date: '2024-01-01',
+    });
+    expect(onShowToast).toHaveBeenCalledWith('Hidden from recommendations', {
+      label: 'Undo',
+      onPress: expect.any(Function),
+    });
+
+    // Undo unhides the same title.
+    onShowToast.mock.calls[0][1].onPress();
+    expect(mockUnhideMutate).toHaveBeenCalledWith({ mediaType: 'movie', mediaId: 603 });
+  });
+
+  it('offers to show a hidden title again, using the show name and air date', async () => {
+    mockHiddenKeys = new Set(['tv-1396']);
+    const onShowToast = jest.fn();
+    const { getByTestId, getByText } = await presentWith({
+      showNotInterested: true,
+      mediaItem: {
+        id: 1396,
+        title: '',
+        name: 'Breaking Bad',
+        poster_path: null,
+        media_type: 'tv',
+        vote_average: 8.9,
+        release_date: '',
+        first_air_date: '2008-01-20',
+      },
+      onShowToast,
+    });
+
+    expect(getByText('Show in recommendations again')).toBeTruthy();
+    fireEvent.press(getByTestId('add-to-list-not-interested-button'));
+
+    expect(mockUnhideMutate).toHaveBeenCalledWith({ mediaType: 'tv', mediaId: 1396 });
+    expect(onShowToast).toHaveBeenCalledWith('Back in recommendations', expect.anything());
+
+    // Undo hides it again, with what the Hidden titles screen needs.
+    onShowToast.mock.calls[0][1].onPress();
+    expect(mockHideMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Breaking Bad', release_date: '2008-01-20' })
+    );
+  });
+
+  it('explains the limit when there are too many hidden titles', async () => {
+    const { NotInterestedLimitError } = jest.requireMock('@/src/hooks/useNotInterested');
+    const onShowToast = jest.fn();
+    const { getByTestId } = await presentWith({
+      showNotInterested: true,
+      mediaItem: createMediaItem(8),
+      onShowToast,
+    });
+
+    mockHideMutate.mockRejectedValueOnce(new NotInterestedLimitError());
+    fireEvent.press(getByTestId('add-to-list-not-interested-button'));
+
+    await waitFor(() =>
+      expect(onShowToast).toHaveBeenLastCalledWith(
+        'You can hide up to 3000 titles. Unhide some in Settings → Hidden titles first.'
+      )
+    );
+  });
+
+  it('replaces the toast with an error when the save fails', async () => {
+    const onShowToast = jest.fn();
+    const { getByTestId } = await presentWith({
+      showNotInterested: true,
+      mediaItem: createMediaItem(7),
+      onShowToast,
+    });
+
+    mockHideMutate.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.press(getByTestId('add-to-list-not-interested-button'));
+
+    await waitFor(() =>
+      expect(onShowToast).toHaveBeenLastCalledWith("Couldn't save that. Please try again.")
+    );
   });
 });

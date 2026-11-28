@@ -7,7 +7,7 @@ import HomeScreenCustomizationModal, {
 } from '@/src/components/HomeScreenCustomizationModal';
 import { HomeListSectionSkeleton } from '@/src/components/skeletons/HomeListSectionSkeleton';
 import { HeaderIconButton } from '@/src/components/ui/HeaderIconButton';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
@@ -113,8 +113,8 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, [queryClient]);
 
-  const handleShowToast = useCallback((message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   }, []);
 
   const handleMediaLongPress = useCallback(
@@ -282,6 +282,7 @@ export default function HomeScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onShowToast={handleShowToast}
+          showNotInterested
           onDismiss={() => setSelectedMediaItem(null)}
         />
       )}

@@ -6,11 +6,13 @@ import { favoriteEpisodeService } from '@/src/services/FavoriteEpisodeService';
 import { auditedGetDocs } from '@/src/services/firestoreReadAudit';
 import { ListMediaItem, listService } from '@/src/services/ListService';
 import { noteService } from '@/src/services/NoteService';
+import { notInterestedService } from '@/src/services/NotInterestedService';
 import { normalizeRatingItem, type RatingItem } from '@/src/services/RatingService';
 import type { TVShowEpisodeTracking, WatchedEpisode } from '@/src/types/episodeTracking';
 import type { FavoriteEpisode } from '@/src/types/favoriteEpisode';
 import { FavoritePerson } from '@/src/types/favoritePerson';
 import type { Note } from '@/src/types/note';
+import type { NotInterestedEntry } from '@/src/types/notInterested';
 import { raceWithTimeout } from '@/src/utils/timeout';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -38,6 +40,8 @@ interface ExportData {
   watchedShows: TVShowEpisodeTracking[];
   favoriteEpisodes: FavoriteEpisode[];
   notes: Note[];
+  /** Titles marked Not interested, newest first. */
+  notInterested: NotInterestedEntry[];
 }
 
 /**
@@ -56,31 +60,39 @@ async function fetchAllUserData(): Promise<
   try {
     // Fetch all data in parallel using audited reads (no orderBy to avoid index requirements).
     // Episode tracking can spend up to 10s on the collection plus 10s on overflow pages.
-    const [lists, ratingsSnapshot, favoritePersonsSnapshot, watchedShows, notes, favoriteEpisodes] =
-      await raceWithTimeout(
-        Promise.all([
-          // Includes items in overflow pages of large lists.
-          listService.fetchListsWithItems(userId, {
-            queryKey: 'exportLists',
-            callsite: 'DataExportService.fetchAllUserData',
-          }),
-          auditedGetDocs(collection(db, `users/${userId}/ratings`), {
-            path: `users/${userId}/ratings`,
-            queryKey: 'exportRatings',
-            callsite: 'DataExportService.fetchAllUserData',
-          }),
-          auditedGetDocs(collection(db, `users/${userId}/favorite_persons`), {
-            path: `users/${userId}/favorite_persons`,
-            queryKey: 'exportFavoritePersons',
-            callsite: 'DataExportService.fetchAllUserData',
-          }),
-          // Includes episodes in overflow pages of very long shows.
-          episodeTrackingService.getAllWatchedShows(userId),
-          noteService.getUserNotes(userId),
-          favoriteEpisodeService.getFavoriteEpisodes(userId),
-        ]),
-        { ms: 20000 }
-      );
+    const [
+      lists,
+      ratingsSnapshot,
+      favoritePersonsSnapshot,
+      watchedShows,
+      notes,
+      favoriteEpisodes,
+      notInterestedItems,
+    ] = await raceWithTimeout(
+      Promise.all([
+        // Includes items in overflow pages of large lists.
+        listService.fetchListsWithItems(userId, {
+          queryKey: 'exportLists',
+          callsite: 'DataExportService.fetchAllUserData',
+        }),
+        auditedGetDocs(collection(db, `users/${userId}/ratings`), {
+          path: `users/${userId}/ratings`,
+          queryKey: 'exportRatings',
+          callsite: 'DataExportService.fetchAllUserData',
+        }),
+        auditedGetDocs(collection(db, `users/${userId}/favorite_persons`), {
+          path: `users/${userId}/favorite_persons`,
+          queryKey: 'exportFavoritePersons',
+          callsite: 'DataExportService.fetchAllUserData',
+        }),
+        // Includes episodes in overflow pages of very long shows.
+        episodeTrackingService.getAllWatchedShows(userId),
+        noteService.getUserNotes(userId),
+        favoriteEpisodeService.getFavoriteEpisodes(userId),
+        notInterestedService.getNotInterested(userId),
+      ]),
+      { ms: 20000 }
+    );
 
     const ratings: RawExportRating[] = ratingsSnapshot.docs.map((doc) => {
       const data = doc.data();
@@ -96,7 +108,17 @@ async function fetchAllUserData(): Promise<
       ...doc.data(),
     })) as FavoritePerson[];
 
-    return { lists, ratings, favoritePersons, watchedShows, notes, favoriteEpisodes };
+    const notInterested = Object.values(notInterestedItems).sort((a, b) => b.hiddenAt - a.hiddenAt);
+
+    return {
+      lists,
+      ratings,
+      favoritePersons,
+      watchedShows,
+      notes,
+      favoriteEpisodes,
+      notInterested,
+    };
   } catch (error) {
     const message = getFirestoreErrorMessage(error);
     console.error('[DataExportService] fetchAllUserData error:', message);
@@ -233,7 +255,15 @@ function ratingTmdbId(rating: RatingItem): string {
 }
 
 function generateMarkdown(data: ExportData): string {
-  const { lists, enrichedRatings, favoritePersons, watchedShows, favoriteEpisodes, notes } = data;
+  const {
+    lists,
+    enrichedRatings,
+    favoritePersons,
+    watchedShows,
+    favoriteEpisodes,
+    notes,
+    notInterested,
+  } = data;
   const shows = sortedWatchedShows(watchedShows);
   const watchedEpisodeCount = shows.reduce((sum, show) => sum + show.episodes.length, 0);
   const listItemCount = lists.reduce((sum, list) => sum + Object.keys(list.items || {}).length, 0);
@@ -247,7 +277,8 @@ function generateMarkdown(data: ExportData): string {
   md += `- Watched episodes: ${watchedEpisodeCount} across ${shows.length} shows\n`;
   md += `- Favorite episodes: ${favoriteEpisodes.length}\n`;
   md += `- Notes: ${notes.length}\n`;
-  md += `- Favorite people: ${favoritePersons.length}\n\n`;
+  md += `- Favorite people: ${favoritePersons.length}\n`;
+  md += `- Not interested: ${notInterested.length}\n\n`;
 
   // 1. Lists
   md += '## Lists\n\n';
@@ -348,6 +379,20 @@ function generateMarkdown(data: ExportData): string {
     md += '_No favorite people found_\n\n';
   }
 
+  // 7. Not Interested
+  md += '## Not Interested\n\n';
+  if (notInterested.length > 0) {
+    notInterested.forEach((entry) => {
+      const hidden = formatDate(entry.hiddenAt);
+      md += `- **${entry.title || 'Unknown'}** (${listItemTypeLabel(entry.media_type)})${
+        hidden ? ` – hidden ${hidden}` : ''
+      }\n`;
+    });
+    md += '\n';
+  } else {
+    md += '_No titles marked Not interested_\n\n';
+  }
+
   return md;
 }
 
@@ -398,7 +443,15 @@ function listItemTypeLabel(mediaType: ListMediaItem['media_type']): string {
 }
 
 function generateCSV(data: ExportData): string {
-  const { lists, enrichedRatings, favoritePersons, watchedShows, favoriteEpisodes, notes } = data;
+  const {
+    lists,
+    enrichedRatings,
+    favoritePersons,
+    watchedShows,
+    favoriteEpisodes,
+    notes,
+    notInterested,
+  } = data;
   const rows: CsvRow[] = [];
 
   // 1. Lists
@@ -485,6 +538,17 @@ function generateCSV(data: ExportData): string {
       title: person.name,
       type: 'Person',
       tmdbId: person.id,
+    });
+  });
+
+  // 7. Not Interested
+  notInterested.forEach((entry) => {
+    rows.push({
+      category: 'Not Interested',
+      title: entry.title || 'Unknown',
+      type: listItemTypeLabel(entry.media_type),
+      date: formatDate(entry.hiddenAt),
+      tmdbId: entry.id,
     });
   });
 

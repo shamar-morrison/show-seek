@@ -951,7 +951,9 @@
       "notesTitle": "Notes",
       "notesDescription": "The full text of your notes on movies, shows, seasons, and episodes.",
       "favoritePeopleTitle": "Favorite people",
-      "favoritePeopleDescription": "Actors and crew members you added to your favorites."
+      "favoritePeopleDescription": "Actors and crew members you added to your favorites.",
+      "notInterestedTitle": "Not interested",
+      "notInterestedDescription": "Titles you marked Not interested, and when you hid them."
     },
     "notIncludedTitle": "What's not included",
     "notIncluded": {
@@ -2580,5 +2582,21 @@
     },
     "note": "Progress and time left always count every episode you haven't watched, whichever you choose.",
     "updateError": "Failed to update this setting. Please try again."
+  },
+  "notInterested": {
+    "action": "Not interested",
+    "actionHint": "Stop showing this in Discover and recommendations",
+    "unhideAction": "Show in recommendations again",
+    "unhideHint": "You marked this as not interested",
+    "hiddenToast": "Hidden from recommendations",
+    "unhiddenToast": "Back in recommendations",
+    "undo": "Undo",
+    "saveFailed": "Couldn't save that. Please try again.",
+    "limitReached": "You can hide up to {{count}} titles. Unhide some in Settings → Hidden titles first.",
+    "hiddenTitles": "Hidden titles",
+    "hiddenTitlesDescription": "Titles you marked Not interested stay out of Discover and recommendations.",
+    "emptyTitle": "No hidden titles",
+    "emptyDescription": "Long-press a movie or show and choose Not interested to keep it out of Discover and recommendations.",
+    "unhide": "Unhide"
   }
 }

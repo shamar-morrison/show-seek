@@ -35,7 +35,7 @@ import { MediaImage } from '@/src/components/ui/MediaImage';
 import { OpenWithButton } from '@/src/components/ui/OpenWithButton';
 import { SectionSeparator } from '@/src/components/ui/SectionSeparator';
 import AppErrorState from '@/src/components/ui/AppErrorState';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import UserRating from '@/src/components/UserRating';
 import TrailerPlayer from '@/src/components/VideoPlayerModal';
 import {
@@ -237,6 +237,9 @@ export default function MovieDetailScreen() {
   const [openWithDrawerVisible, setOpenWithDrawerVisible] = useState(false);
   const [isSavingWatch, setIsSavingWatch] = useState(false);
   const toastRef = React.useRef<ToastRef>(null);
+  const showToastWithAction = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
+  }, []);
   const { scrollY, scrollViewProps } = useAnimatedScrollHeader();
   const isAccountRequired = useAccountRequired();
 
@@ -1095,7 +1098,8 @@ export default function MovieDetailScreen() {
                 ? { runtimeMinutes: movie.runtime }
                 : {}),
             }}
-            onShowToast={(message) => toastRef.current?.show(message)}
+            onShowToast={showToastWithAction}
+            showNotInterested
           />
           <RatingModal
             visible={ratingModalVisible}
@@ -1155,7 +1159,8 @@ export default function MovieDetailScreen() {
         <AddToListModal
           ref={similarMediaModalRef}
           mediaItem={selectedSimilarMediaItem}
-          onShowToast={(message) => toastRef.current?.show(message)}
+          onShowToast={showToastWithAction}
+          showNotInterested
         />
       )}
 

@@ -178,7 +178,8 @@ export default function MediaMoreTitlesScreen({ kind, mediaType }: MediaMoreTitl
           ref={addToListModalRef}
           mediaItem={selectedItem}
           onDismiss={() => setSelectedItem(null)}
-          onShowToast={(message) => toastRef.current?.show(message)}
+          onShowToast={(message, action) => toastRef.current?.show(message, { action })}
+          showNotInterested
         />
       ) : null}
       <Toast ref={toastRef} />

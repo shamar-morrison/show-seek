@@ -114,6 +114,10 @@ module.exports = {
     })),
     sequence: jest.fn(() => ({
       start: jest.fn((cb) => cb && cb()),
+      stop: jest.fn(),
+    })),
+    delay: jest.fn(() => ({
+      start: jest.fn((cb) => cb && cb()),
     })),
     event: jest.fn(),
     createAnimatedComponent: jest.fn((component) => component),

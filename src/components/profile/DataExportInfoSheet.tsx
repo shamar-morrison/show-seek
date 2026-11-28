@@ -15,6 +15,7 @@ import {
   StarIcon,
   TickDouble01Icon,
   UserMultipleIcon,
+  ViewOffSlashIcon,
 } from '@hugeicons/core-free-icons';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
@@ -108,6 +109,11 @@ export const DataExportInfoSheet = forwardRef<DataExportInfoSheetRef>(
               text={t('dataExport.features.favoritePeopleTitle')}
               description={t('dataExport.features.favoritePeopleDescription')}
               icon={UserMultipleIcon}
+            />
+            <CollapsibleFeatureItem
+              text={t('dataExport.features.notInterestedTitle')}
+              description={t('dataExport.features.notInterestedDescription')}
+              icon={ViewOffSlashIcon}
             />
 
             <Text style={styles.sectionTitle}>{t('dataExport.notIncludedTitle')}</Text>

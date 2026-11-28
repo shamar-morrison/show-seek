@@ -6,7 +6,7 @@ import { HeaderIconButton } from '@/src/components/ui/HeaderIconButton';
 import { InlineListIndicators, ListMembershipBadge } from '@/src/components/ui/ListMembershipBadge';
 import { MediaImage } from '@/src/components/ui/MediaImage';
 import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -82,6 +82,8 @@ function resolveSearchResultMediaType(
 
   return null;
 }
+
+const SEARCH_FILTER_OPTIONS = { includeNotInterested: true } as const;
 
 export default function SearchScreen() {
   const segments = useSegments();
@@ -174,7 +176,8 @@ export default function SearchScreen() {
     resolveSearchResultMediaType(item, mediaType) === 'person';
   const mediaResults = allResults.filter((item: any) => !isPersonResult(item));
   const personResults = allResults.filter(isPersonResult);
-  const filteredMediaResults = useContentFilter(mediaResults);
+  // Not interested only keeps a title out of recommendations; searching still finds it.
+  const filteredMediaResults = useContentFilter(mediaResults, SEARCH_FILTER_OPTIONS);
   const filteredResults = [...personResults, ...filteredMediaResults];
   const { itemWidth, itemHorizontalMargin, listPaddingHorizontal } =
     getThreeColumnGridMetrics(windowWidth);
@@ -236,8 +239,8 @@ export default function SearchScreen() {
     }
   }, [selectedMediaItem]);
 
-  const handleShowToast = (message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = (message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   };
 
   const renderMediaItem = ({ item }: { item: any }) => {
@@ -500,6 +503,7 @@ export default function SearchScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onShowToast={handleShowToast}
+          showNotInterested
         />
       )}
       <ListActionsModal ref={personFavoriteSheetRef} actions={personFavoriteActions} />

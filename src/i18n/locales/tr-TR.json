@@ -951,7 +951,9 @@
       "notesTitle": "Notlar",
       "notesDescription": "Filmler, diziler, sezonlar ve bölümler hakkındaki notlarının tam metni.",
       "favoritePeopleTitle": "Favori kişiler",
-      "favoritePeopleDescription": "Favorilerine eklediğin oyuncular ve ekip üyeleri."
+      "favoritePeopleDescription": "Favorilerine eklediğin oyuncular ve ekip üyeleri.",
+      "notInterestedTitle": "İlgilenmiyorum",
+      "notInterestedDescription": "İlgilenmiyorum olarak işaretlediğin başlıklar ve onları ne zaman gizlediğin."
     },
     "notIncludedTitle": "Neler dahil değil",
     "notIncluded": {
@@ -2580,5 +2582,21 @@
     },
     "note": "Hangisini seçerseniz seçin, ilerleme ve kalan süre izlemediğiniz tüm bölümleri sayar.",
     "updateError": "Bu ayar güncellenemedi. Lütfen tekrar deneyin."
+  },
+  "notInterested": {
+    "action": "İlgilenmiyorum",
+    "actionHint": "Bunu Keşfet'te ve önerilerde göstermeyi bırak",
+    "unhideAction": "Önerilerde tekrar göster",
+    "unhideHint": "Bununla ilgilenmediğinizi belirttiniz",
+    "hiddenToast": "Önerilerden gizlendi",
+    "unhiddenToast": "Tekrar önerilerde",
+    "undo": "Geri al",
+    "saveFailed": "Kaydedilemedi. Lütfen tekrar deneyin.",
+    "limitReached": "En fazla {{count}} başlık gizleyebilirsiniz. Önce Ayarlar → Gizli başlıklar bölümünden bazılarını tekrar gösterin.",
+    "hiddenTitles": "Gizli başlıklar",
+    "hiddenTitlesDescription": "İlgilenmiyorum olarak işaretlediğiniz başlıklar Keşfet'te ve önerilerde görünmez.",
+    "emptyTitle": "Gizli başlık yok",
+    "emptyDescription": "Bir film veya diziye uzun basıp İlgilenmiyorum'u seçerek onu Keşfet'ten ve önerilerden çıkarabilirsiniz.",
+    "unhide": "Göster"
   }
 }

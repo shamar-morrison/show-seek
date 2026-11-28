@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useAuth } from '../context/auth';
 import { isReleased } from '../utils/dateUtils';
-import { hasListItemInMap, type ListItemMediaType } from '../utils/listItemKeys';
+import { buildListItemKey, hasListItemInMap, type ListItemMediaType } from '../utils/listItemKeys';
 import { filterNonScriptedTV } from '../utils/nonScriptedFilter';
 import { useLists } from './useLists';
+import { useNotInterested } from './useNotInterested';
 import { usePreferences } from './usePreferences';
 
 interface MediaItem {
@@ -22,6 +23,7 @@ export interface ContentFilterDiagnostics {
   removedByUnreleasedContent: boolean;
   removedByWatchedContent: boolean;
   removedByTalkShowsAndAwards: boolean;
+  removedByNotInterested: boolean;
 }
 
 export interface ContentFilterResult<T> {
@@ -35,7 +37,14 @@ export interface ContentFilterOptions {
    * preference is off (e.g., recommendation surfaces like mood results).
    */
   alwaysHideWatched?: boolean;
+  /**
+   * Keep titles the user marked Not interested. Search sets this: hiding a title only keeps it
+   * out of recommendations, and someone searching for it still wants to find it.
+   */
+  includeNotInterested?: boolean;
 }
+
+const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
 const EMPTY_FILTER_DIAGNOSTICS: ContentFilterDiagnostics = {
   allItemsRemovedByPreferences: false,
@@ -43,6 +52,7 @@ const EMPTY_FILTER_DIAGNOSTICS: ContentFilterDiagnostics = {
   removedByUnreleasedContent: false,
   removedByWatchedContent: false,
   removedByTalkShowsAndAwards: false,
+  removedByNotInterested: false,
 };
 
 const resolveMediaType = (item: MediaItem): ListItemMediaType | null => {
@@ -67,7 +77,8 @@ const applyContentFilters = <T extends MediaItem>(
   hideWatchedContent: boolean,
   hideUnreleasedContent: boolean,
   lists: Array<{ id: string; items?: Record<string, unknown> }> | undefined,
-  hideTalkShowsAndAwards: boolean
+  hideTalkShowsAndAwards: boolean,
+  notInterestedKeys: ReadonlySet<string>
 ): ContentFilterResult<T> => {
   if (!items?.length) {
     return {
@@ -96,6 +107,7 @@ const applyContentFilters = <T extends MediaItem>(
         removedByUnreleasedContent: false,
         removedByWatchedContent: false,
         removedByTalkShowsAndAwards,
+        removedByNotInterested: false,
       },
       filteredItems: preFilteredItems,
     };
@@ -104,6 +116,16 @@ const applyContentFilters = <T extends MediaItem>(
   let filteredItems = preFilteredItems;
   let removedByWatchedContent = false;
   let removedByUnreleasedContent = false;
+  let removedByNotInterested = false;
+
+  if (notInterestedKeys.size > 0) {
+    const nextItems = filteredItems.filter((item) => {
+      const mediaType = resolveMediaType(item);
+      return !mediaType || !notInterestedKeys.has(buildListItemKey(mediaType, item.id));
+    });
+    removedByNotInterested = nextItems.length < filteredItems.length;
+    filteredItems = nextItems;
+  }
 
   if (hideWatchedContent) {
     const alreadyWatchedList = lists?.find((list) => list.id === 'already-watched');
@@ -131,7 +153,10 @@ const applyContentFilters = <T extends MediaItem>(
   }
 
   const removedByPreferences =
-    removedByWatchedContent || removedByUnreleasedContent || removedByTalkShowsAndAwards;
+    removedByWatchedContent ||
+    removedByUnreleasedContent ||
+    removedByTalkShowsAndAwards ||
+    removedByNotInterested;
 
   return {
     diagnostics: {
@@ -140,6 +165,7 @@ const applyContentFilters = <T extends MediaItem>(
       removedByUnreleasedContent,
       removedByWatchedContent,
       removedByTalkShowsAndAwards,
+      removedByNotInterested,
     },
     filteredItems,
   };
@@ -158,6 +184,8 @@ export const useContentFilterWithDiagnostics = <T extends MediaItem>(
   const hideTalkShowsAndAwards = !!preferences?.hideTalkShowsAndAwards;
   const shouldSubscribeToLists = isAuthenticated && hideWatchedContent;
   const { data: lists } = useLists({ enabled: shouldSubscribeToLists });
+  const { hiddenKeys } = useNotInterested();
+  const notInterestedKeys = options?.includeNotInterested ? EMPTY_KEYS : hiddenKeys;
 
   return useMemo(
     () =>
@@ -167,10 +195,12 @@ export const useContentFilterWithDiagnostics = <T extends MediaItem>(
         hideWatchedContent,
         hideUnreleasedContent,
         lists,
-        hideTalkShowsAndAwards
+        hideTalkShowsAndAwards,
+        notInterestedKeys
       ),
     [
       hideTalkShowsAndAwards,
+      notInterestedKeys,
       hideUnreleasedContent,
       hideWatchedContent,
       isAuthenticated,
@@ -183,8 +213,9 @@ export const useContentFilterWithDiagnostics = <T extends MediaItem>(
 /**
  * Hook to filter media items based on user preferences.
  * Supports filtering watched content (hideWatchedContent),
- * unreleased content (hideUnreleasedContent) and talk shows, late-night,
- * news talk and award ceremonies (hideTalkShowsAndAwards).
+ * unreleased content (hideUnreleasedContent), talk shows, late-night,
+ * news talk and award ceremonies (hideTalkShowsAndAwards), and titles the
+ * user marked Not interested (always, unless includeNotInterested is set).
  *
  * Talk/awards filtering applies to browse surfaces only — callers rendering
  * explicitly saved user content (library lists, calendar, reminders) must

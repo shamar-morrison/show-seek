@@ -8,7 +8,7 @@ import AppErrorState from '@/src/components/ui/AppErrorState';
 import { HeaderIconButton } from '@/src/components/ui/HeaderIconButton';
 import { InlineListIndicators, ListMembershipBadge } from '@/src/components/ui/ListMembershipBadge';
 import { MediaImage } from '@/src/components/ui/MediaImage';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -21,6 +21,7 @@ import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
 import { useRegion } from '@/src/context/RegionProvider';
 import { useGuestAccess } from '@/src/context/GuestAccessContext';
+import { useAutoLoadFilteredPages } from '@/src/hooks/useAutoLoadFilteredPages';
 import { useContentFilter } from '@/src/hooks/useContentFilter';
 import { useDiscoverPresets } from '@/src/hooks/useFilterPresets';
 import { useGenres } from '@/src/hooks/useGenres';
@@ -245,8 +246,8 @@ export default function DiscoverScreen() {
     }
   }, [selectedMediaItem]);
 
-  const handleShowToast = (message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = (message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   };
 
   // Flatten paginated data and remove duplicate ids to keep keys stable.
@@ -265,6 +266,20 @@ export default function DiscoverScreen() {
 
   // Filter out watched content
   const filteredResults = useContentFilter(uniqueResults);
+
+  // Filtering can leave too few titles to scroll, or a page that adds none; load on in that case.
+  const fetchNextDiscoverPage = discoverQuery.fetchNextPage;
+  const handleAutoLoadNextPage = useCallback(() => {
+    void fetchNextDiscoverPage();
+  }, [fetchNextDiscoverPage]);
+  useAutoLoadFilteredPages({
+    visibleCount: filteredResults.length,
+    loadedPageCount: discoverQuery.data?.pages.length ?? 0,
+    hasNextPage: !!discoverQuery.hasNextPage,
+    isFetching: discoverQuery.isFetching,
+    fetchNextPage: handleAutoLoadNextPage,
+    resetKey: JSON.stringify([mediaType, filters, preferences?.hideUnreleasedContent, region]),
+  });
   const gridMetrics = useMemo(() => getThreeColumnGridMetrics(windowWidth), [windowWidth]);
   const { itemWidth, itemHorizontalMargin, listPaddingHorizontal } = gridMetrics;
 
@@ -528,6 +543,7 @@ export default function DiscoverScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onShowToast={handleShowToast}
+          showNotInterested
         />
       )}
       <DiscoverFiltersSheet

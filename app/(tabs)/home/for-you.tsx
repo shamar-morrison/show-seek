@@ -1,19 +1,24 @@
 import { Movie, TVShow } from '@/src/api/tmdb';
+import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { MovieCard } from '@/src/components/cards/MovieCard';
 import { TVShowCard } from '@/src/components/cards/TVShowCard';
 import { MovieCardSkeleton } from '@/src/components/ui/LoadingSkeleton';
 import { COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import { useAuth } from '@/src/context/auth';
+import { useGuestAccess } from '@/src/context/GuestAccessContext';
 import { useForYouRecommendations } from '@/src/hooks/useForYouRecommendations';
 import { usePosterOverrides } from '@/src/hooks/usePosterOverrides';
 import { useProgressiveRender } from '@/src/hooks/useProgressiveRender';
+import type { ListMediaItem } from '@/src/services/ListService';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { HorizontalFlashList } from '@/src/components/ui/HorizontalFlashList';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { AnalyticsUpIcon, StarIcon, UserAiIcon } from '@hugeicons/core-free-icons';
-import React, { memo, useCallback, useEffect, useMemo } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,6 +45,52 @@ export default function ForYouScreen() {
   } = useForYouRecommendations();
 
   const { isReady } = useProgressiveRender();
+
+  // Long-press a title for the Add to List sheet, with Not interested.
+  const { user, isGuest } = useAuth();
+  const { requireAccount } = useGuestAccess();
+  const addToListModalRef = useRef<AddToListModalRef>(null);
+  const toastRef = useRef<ToastRef>(null);
+  const [selectedMediaItem, setSelectedMediaItem] = useState<Omit<ListMediaItem, 'addedAt'> | null>(
+    null
+  );
+
+  const handleLongPress = useCallback(
+    (item: Movie | TVShow, mediaType: 'movie' | 'tv') => {
+      if (!user || isGuest) {
+        requireAccount();
+        return;
+      }
+
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const title = 'title' in item ? item.title : item.name;
+      const releaseDate = 'release_date' in item ? item.release_date : item.first_air_date;
+      setSelectedMediaItem({
+        id: item.id,
+        media_type: mediaType,
+        title: title || '',
+        name: 'name' in item ? item.name : undefined,
+        poster_path: item.poster_path,
+        vote_average: item.vote_average,
+        release_date: releaseDate || '',
+        first_air_date: 'first_air_date' in item ? item.first_air_date : undefined,
+      });
+    },
+    [isGuest, requireAccount, user]
+  );
+
+  // Present once the conditionally rendered sheet has mounted.
+  useEffect(() => {
+    if (selectedMediaItem) {
+      void addToListModalRef.current?.present();
+    }
+  }, [selectedMediaItem]);
+
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
+  }, []);
+
+  const handleSheetDismiss = useCallback(() => setSelectedMediaItem(null), []);
 
   // Memoize section icons so memoized RecommendationSection props stay stable.
   const starIcon = useMemo(() => <AppIcon icon={StarIcon} size={20} color={COLORS.warning} />, []);
@@ -108,6 +159,7 @@ export default function ForYouScreen() {
             mediaType={section.seed.mediaType}
             isLoading={section.isLoading}
             icon={starIcon}
+            onLongPress={handleLongPress}
           />
         ))}
 
@@ -119,6 +171,7 @@ export default function ForYouScreen() {
             mediaType="movie"
             isLoading={isLoadingHiddenGems}
             icon={hiddenGemsIcon}
+            onLongPress={handleLongPress}
           />
         )}
 
@@ -132,6 +185,7 @@ export default function ForYouScreen() {
                 mediaType="movie"
                 isLoading={isLoadingTrending}
                 icon={trendingIcon}
+                onLongPress={handleLongPress}
               />
             )}
             {(trendingTV.length > 0 || isLoadingTrending) && (
@@ -141,6 +195,7 @@ export default function ForYouScreen() {
                 mediaType="tv"
                 isLoading={isLoadingTrending}
                 icon={trendingIcon}
+                onLongPress={handleLongPress}
               />
             )}
           </>
@@ -148,6 +203,17 @@ export default function ForYouScreen() {
 
         <View style={{ height: SPACING.xl }} />
       </ScrollView>
+
+      {selectedMediaItem && (
+        <AddToListModal
+          ref={addToListModalRef}
+          mediaItem={selectedMediaItem}
+          onShowToast={handleShowToast}
+          onDismiss={handleSheetDismiss}
+          showNotInterested
+        />
+      )}
+      <Toast ref={toastRef} />
     </SafeAreaView>
   );
 }
@@ -158,6 +224,7 @@ interface RecommendationSectionProps {
   mediaType: 'movie' | 'tv';
   isLoading: boolean;
   icon?: React.ReactNode;
+  onLongPress?: (item: Movie | TVShow, mediaType: 'movie' | 'tv') => void;
 }
 
 const RecommendationSection = memo(function RecommendationSection({
@@ -166,17 +233,22 @@ const RecommendationSection = memo(function RecommendationSection({
   mediaType,
   isLoading,
   icon,
+  onLongPress,
 }: RecommendationSectionProps) {
   const { overrides } = usePosterOverrides();
   const listExtraData = useMemo(() => ({ overrides }), [overrides]);
+  const handleCardLongPress = useCallback(
+    (item: Movie | TVShow) => onLongPress?.(item, mediaType),
+    [mediaType, onLongPress]
+  );
   const renderItem = useCallback(
     ({ item }: { item: Movie | TVShow }) =>
       mediaType === 'tv' ? (
-        <TVShowCard show={item as TVShow} />
+        <TVShowCard show={item as TVShow} onLongPress={handleCardLongPress} />
       ) : (
-        <MovieCard movie={item as Movie} />
+        <MovieCard movie={item as Movie} onLongPress={handleCardLongPress} />
       ),
-    [mediaType]
+    [handleCardLongPress, mediaType]
   );
 
   if (!isLoading && items.length === 0) {

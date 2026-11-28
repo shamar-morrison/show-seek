@@ -5,7 +5,7 @@ import { TVShowCard } from '@/src/components/cards/TVShowCard';
 import AppErrorState from '@/src/components/ui/AppErrorState';
 import { MovieCardSkeleton } from '@/src/components/ui/LoadingSkeleton';
 import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
-import Toast, { ToastRef } from '@/src/components/ui/Toast';
+import Toast, { ToastAction, ToastRef } from '@/src/components/ui/Toast';
 import { getMoodById } from '@/src/constants/moods';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
@@ -180,8 +180,8 @@ export default function MoodResultsScreen() {
     [mediaType]
   );
 
-  const handleShowToast = useCallback((message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   }, []);
 
   const handleMediaLongPress = useCallback(
@@ -357,6 +357,7 @@ export default function MoodResultsScreen() {
           ref={addToListModalRef}
           mediaItem={selectedMediaItem}
           onShowToast={handleShowToast}
+          showNotInterested
           onDismiss={() => setSelectedMediaItem(null)}
         />
       )}

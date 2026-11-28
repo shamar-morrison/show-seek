@@ -136,6 +136,18 @@ service cloud.firestore {
         allow write: if canWriteUserData(userId);
       }
 
+      // Titles marked Not interested, all in one document (see src/services/NotInterestedService.ts).
+      // The entry cap matches NOT_INTERESTED_MAX_ENTRIES in src/types/notInterested.ts.
+      match /not_interested/{docId} {
+        allow read: if isNonAnonymousOwner(userId);
+        allow create, update: if canWriteUserData(userId)
+          && docId == 'titles'
+          && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+          && request.resource.data.items is map
+          && request.resource.data.items.size() <= 3000;
+        allow delete: if canWriteUserData(userId);
+      }
+
       // Watched movies collection (tracking movie watch instances)
       match /watched_movies/{movieId} {
         allow read: if isNonAnonymousOwner(userId);

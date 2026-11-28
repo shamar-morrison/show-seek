@@ -21,6 +21,11 @@ jest.mock('@/src/hooks/useLists', () => ({
   useLists: (...args: any[]) => mockUseLists(...args),
 }));
 
+let mockNotInterestedKeys: ReadonlySet<string> = new Set();
+jest.mock('@/src/hooks/useNotInterested', () => ({
+  useNotInterested: () => ({ hiddenKeys: mockNotInterestedKeys }),
+}));
+
 // Mock isReleased with actual implementation for predictable tests
 jest.mock('@/src/utils/dateUtils', () => ({
   isReleased: (date: string | null | undefined) => {
@@ -54,6 +59,7 @@ describe('useContentFilter', () => {
     mockUseAuth.mockReturnValue({ user: { uid: 'test-user' } });
     mockUsePreferences.mockReturnValue({ preferences: {} });
     mockUseLists.mockReturnValue({ data: [mockWatchedList] });
+    mockNotInterestedKeys = new Set();
   });
 
   describe('when user is not authenticated', () => {
@@ -136,6 +142,7 @@ describe('useContentFilter', () => {
         removedByUnreleasedContent: true,
         removedByWatchedContent: false,
         removedByTalkShowsAndAwards: false,
+        removedByNotInterested: false,
       });
     });
   });
@@ -231,6 +238,7 @@ describe('useContentFilter', () => {
         removedByUnreleasedContent: false,
         removedByWatchedContent: true,
         removedByTalkShowsAndAwards: false,
+        removedByNotInterested: false,
       });
     });
   });
@@ -355,6 +363,7 @@ describe('useContentFilter', () => {
         removedByUnreleasedContent: false,
         removedByWatchedContent: false,
         removedByTalkShowsAndAwards: true,
+        removedByNotInterested: false,
       });
     });
 
@@ -367,6 +376,74 @@ describe('useContentFilter', () => {
       const { result } = renderHook(() => useContentFilter(movies));
 
       expect(result.current).toEqual(movies);
+    });
+  });
+
+  describe('Not interested', () => {
+    beforeEach(() => {
+      mockUsePreferences.mockReturnValue({ preferences: {} });
+    });
+
+    it('removes hidden titles by type, with no preference needed', () => {
+      mockNotInterestedKeys = new Set(['movie-1', 'tv-10']);
+
+      const { result } = renderHook(() =>
+        useContentFilterWithDiagnostics([...mockMovies, ...mockTVShows])
+      );
+
+      expect(result.current.filteredItems.map((item) => item.id)).toEqual([2, 3, 4, 11, 12]);
+      expect(result.current.diagnostics.removedByNotInterested).toBe(true);
+      expect(result.current.diagnostics.removedByPreferences).toBe(true);
+    });
+
+    it('keeps a show that shares its id with a hidden movie', () => {
+      mockNotInterestedKeys = new Set(['movie-10']);
+
+      const { result } = renderHook(() => useContentFilter(mockTVShows));
+
+      expect(result.current).toEqual(mockTVShows);
+    });
+
+    it('uses media_type when results mix movies and shows', () => {
+      mockNotInterestedKeys = new Set(['tv-5']);
+      const mixed = [
+        { id: 5, media_type: 'movie' as const, title: 'Movie Five' },
+        { id: 5, media_type: 'tv' as const, name: 'Show Five' },
+      ];
+
+      const { result } = renderHook(() => useContentFilter(mixed));
+
+      expect(result.current).toEqual([mixed[0]]);
+    });
+
+    it('keeps hidden titles when includeNotInterested is set (Search)', () => {
+      mockNotInterestedKeys = new Set(['movie-1']);
+
+      const { result } = renderHook(() =>
+        useContentFilterWithDiagnostics(mockMovies, { includeNotInterested: true })
+      );
+
+      expect(result.current.filteredItems).toEqual(mockMovies);
+      expect(result.current.diagnostics.removedByNotInterested).toBe(false);
+    });
+
+    it('reports when hidden titles empty the whole list', () => {
+      mockNotInterestedKeys = new Set(['movie-1', 'movie-4']);
+      const watched = mockMovies.filter((movie) => movie.id === 1 || movie.id === 4);
+
+      const { result } = renderHook(() => useContentFilterWithDiagnostics(watched));
+
+      expect(result.current.filteredItems).toEqual([]);
+      expect(result.current.diagnostics.allItemsRemovedByPreferences).toBe(true);
+    });
+
+    it('does not filter for a signed-out user', () => {
+      mockUseAuth.mockReturnValue({ user: null });
+      mockNotInterestedKeys = new Set(['movie-1']);
+
+      const { result } = renderHook(() => useContentFilter(mockMovies));
+
+      expect(result.current).toEqual(mockMovies);
     });
   });
 
@@ -405,6 +482,7 @@ describe('useContentFilter', () => {
         removedByUnreleasedContent: false,
         removedByWatchedContent: false,
         removedByTalkShowsAndAwards: false,
+        removedByNotInterested: false,
       });
     });
   });

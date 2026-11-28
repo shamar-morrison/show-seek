@@ -183,6 +183,15 @@ export default function ProfileLayout() {
                 }}
               />
               <Stack.Screen
+                name="hidden-titles"
+                options={{
+                  headerShown: true,
+                  headerTitle: t('notInterested.hiddenTitles'),
+                  headerStyle: { backgroundColor: COLORS.background },
+                  headerTintColor: COLORS.text,
+                }}
+              />
+              <Stack.Screen
                 name="continue-watching-from"
                 options={{
                   headerShown: true,

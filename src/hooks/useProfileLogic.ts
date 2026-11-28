@@ -278,6 +278,10 @@ export function useProfileLogic() {
     router.push('/(tabs)/profile/continue-watching-from' as any);
   }, [router]);
 
+  const handleHiddenTitlesPress = useCallback(() => {
+    router.push('/(tabs)/profile/hidden-titles' as any);
+  }, [router]);
+
   const handleTipsPress = useCallback(() => {
     router.push('/(tabs)/profile/tips' as any);
   }, [router]);
@@ -333,6 +337,7 @@ export function useProfileLogic() {
     handleLaunchScreenPress,
     handleActionButtonsPress,
     handleContinueWatchingFromPress,
+    handleHiddenTitlesPress,
     handleTipsPress,
     handleTraktPress,
     handleStremioPress,

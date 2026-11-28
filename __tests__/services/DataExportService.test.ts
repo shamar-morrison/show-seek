@@ -5,6 +5,7 @@ const mockAuditedGetDocs = jest.fn();
 const mockGetAllWatchedShows = jest.fn();
 const mockGetUserNotes = jest.fn();
 const mockGetFavoriteEpisodes = jest.fn();
+const mockGetNotInterested = jest.fn();
 
 let mockUserId: string | null = 'test-user-id';
 
@@ -54,6 +55,12 @@ jest.mock('@/src/services/FavoriteEpisodeService', () => ({
   },
 }));
 
+jest.mock('@/src/services/NotInterestedService', () => ({
+  notInterestedService: {
+    getNotInterested: (...args: unknown[]) => mockGetNotInterested(...args),
+  },
+}));
+
 import { exportUserData } from '@/src/services/DataExportService';
 
 const localDate = (ms: number) => {
@@ -73,6 +80,7 @@ describe('DataExportService', () => {
     mockGetAllWatchedShows.mockResolvedValue([]);
     mockGetUserNotes.mockResolvedValue([]);
     mockGetFavoriteEpisodes.mockResolvedValue([]);
+    mockGetNotInterested.mockResolvedValue({});
   });
 
   it('writes export file even when sharing is unavailable', async () => {
@@ -109,6 +117,7 @@ describe('DataExportService', () => {
     expect(mockGetAllWatchedShows).toHaveBeenCalledWith('test-user-id');
     expect(mockGetUserNotes).toHaveBeenCalledWith('test-user-id');
     expect(mockGetFavoriteEpisodes).toHaveBeenCalledWith('test-user-id');
+    expect(mockGetNotInterested).toHaveBeenCalledWith('test-user-id');
   });
 
   it('escapes CSV values with commas, quotes, and newlines', async () => {
@@ -412,6 +421,64 @@ describe('DataExportService', () => {
       expect(content).toContain('### Some Movie (Movie)');
       expect(content).toContain('Loved it, would\nwatch again');
       expect(content).toContain('### Alpha Show (S1E1)');
+    });
+  });
+  describe('Not interested', () => {
+    const older = new Date(2025, 0, 2, 12).getTime();
+    const newer = new Date(2025, 5, 3, 12).getTime();
+
+    beforeEach(() => {
+      (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
+      mockAuditedGetDocs.mockResolvedValue({ docs: [] });
+      mockGetNotInterested.mockResolvedValue({
+        'movie-603': {
+          id: 603,
+          media_type: 'movie',
+          title: 'The Matrix',
+          poster_path: null,
+          release_date: '1999-03-30',
+          hiddenAt: older,
+        },
+        'tv-1396': {
+          id: 1396,
+          media_type: 'tv',
+          title: 'Breaking Bad',
+          poster_path: null,
+          release_date: '2008-01-20',
+          hiddenAt: newer,
+        },
+      });
+    });
+
+    it('lists hidden titles in the CSV, newest first', async () => {
+      await exportUserData('csv');
+
+      const lines = getWrittenContent()
+        .trim()
+        .split('\n')
+        .filter((line) => line.startsWith('Not Interested,'));
+      expect(lines).toEqual([
+        `Not Interested,Breaking Bad,TV,,${localDate(newer)},1396,,,`,
+        `Not Interested,The Matrix,Movie,,${localDate(older)},603,,,`,
+      ]);
+    });
+
+    it('adds a Not Interested section and summary line to Markdown', async () => {
+      await exportUserData('markdown');
+
+      const content = getWrittenContent();
+      expect(content).toContain('- Not interested: 2');
+      const section = content.slice(content.indexOf('## Not Interested'));
+      expect(section.indexOf('Breaking Bad')).toBeLessThan(section.indexOf('The Matrix'));
+      expect(section).toContain(`- **The Matrix** (Movie) – hidden ${localDate(older)}`);
+    });
+
+    it('says so when nothing is hidden', async () => {
+      mockGetNotInterested.mockResolvedValue({});
+
+      await exportUserData('markdown');
+
+      expect(getWrittenContent()).toContain('_No titles marked Not interested_');
     });
   });
 });

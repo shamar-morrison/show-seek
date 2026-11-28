@@ -2,11 +2,12 @@ import { Movie, tmdbApi, TVShow } from '@/src/api/tmdb';
 import { useAuth } from '@/src/context/auth';
 import { episodeTrackingService } from '@/src/services/EpisodeTrackingService';
 import { RatingItem } from '@/src/services/RatingService';
-import { hasListItemInMap } from '@/src/utils/listItemKeys';
+import { buildListItemKey, hasListItemInMap } from '@/src/utils/listItemKeys';
 import { filterNonScriptedTV } from '@/src/utils/nonScriptedFilter';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useLists } from './useLists';
+import { useNotInterested } from './useNotInterested';
 import { usePreferences } from './usePreferences';
 import { useRatings } from './useRatings';
 
@@ -110,6 +111,7 @@ export function useForYouRecommendations(): UseForYouRecommendationsResult {
   // Cached preferences query (30m stale) — no extra network in steady state.
   const { preferences } = usePreferences();
   const hideTalkShowsAndAwards = !!preferences?.hideTalkShowsAndAwards;
+  const { hiddenKeys: notInterestedKeys } = useNotInterested();
 
   const isAuthenticated = !!user;
 
@@ -155,8 +157,9 @@ export function useForYouRecommendations(): UseForYouRecommendationsResult {
   );
 
   /**
-   * Drops items the user has watched or is currently watching. Used by every
-   * section (Because You Loved, Hidden Gems, trending fallback) so they agree.
+   * Drops items the user has watched, is currently watching, or marked Not
+   * interested. Used by every section (Because You Loved, Hidden Gems, trending
+   * fallback) so they agree.
    * Movies: rated, or in Already Watched / Currently Watching.
    * TV: the same, plus any show with an episode marked watched.
    */
@@ -164,8 +167,16 @@ export function useForYouRecommendations(): UseForYouRecommendationsResult {
     <T extends { id: number }>(items: T[], mediaType: 'movie' | 'tv'): T[] => {
       const ratedIds = mediaType === 'movie' ? ratedMovieIds : ratedTvIds;
       const trackedIds = mediaType === 'tv' ? trackedTvIds : null;
-      if (ratedIds.size === 0 && !trackedIds?.size && watchedListItems.length === 0) return items;
+      if (
+        ratedIds.size === 0 &&
+        !trackedIds?.size &&
+        watchedListItems.length === 0 &&
+        notInterestedKeys.size === 0
+      ) {
+        return items;
+      }
       return items.filter((item) => {
+        if (notInterestedKeys.has(buildListItemKey(mediaType, item.id))) return false;
         if (ratedIds.has(item.id)) return false;
         if (trackedIds?.has(item.id)) return false;
         return !watchedListItems.some((listItems) =>
@@ -173,7 +184,7 @@ export function useForYouRecommendations(): UseForYouRecommendationsResult {
         );
       });
     },
-    [watchedListItems, ratedMovieIds, ratedTvIds, trackedTvIds]
+    [watchedListItems, ratedMovieIds, ratedTvIds, trackedTvIds, notInterestedKeys]
   );
 
   // Extract preliminary seeds (may have null titles for legacy ratings)

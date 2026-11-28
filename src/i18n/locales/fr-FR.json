@@ -951,7 +951,9 @@
       "notesTitle": "Notes personnelles",
       "notesDescription": "Le texte complet de vos notes sur les films, séries, saisons et épisodes.",
       "favoritePeopleTitle": "Personnes favorites",
-      "favoritePeopleDescription": "Les acteurs et membres de l’équipe ajoutés à vos favoris."
+      "favoritePeopleDescription": "Les acteurs et membres de l’équipe ajoutés à vos favoris.",
+      "notInterestedTitle": "Ça ne m'intéresse pas",
+      "notInterestedDescription": "Les titres marqués « Ça ne m'intéresse pas » et la date à laquelle vous les avez masqués."
     },
     "notIncludedTitle": "Ce qui n’est pas inclus",
     "notIncluded": {
@@ -2580,5 +2582,21 @@
     },
     "note": "La progression et le temps restant comptent toujours chaque épisode que vous n'avez pas vu, quel que soit votre choix.",
     "updateError": "Échec de la mise à jour de ce réglage. Veuillez réessayer."
+  },
+  "notInterested": {
+    "action": "Ça ne m'intéresse pas",
+    "actionHint": "Ne plus l'afficher dans Découvrir et les recommandations",
+    "unhideAction": "Afficher à nouveau dans les recommandations",
+    "unhideHint": "Vous avez indiqué que cela ne vous intéresse pas",
+    "hiddenToast": "Masqué des recommandations",
+    "unhiddenToast": "De retour dans les recommandations",
+    "undo": "Annuler",
+    "saveFailed": "Impossible d'enregistrer. Veuillez réessayer.",
+    "limitReached": "Vous pouvez masquer jusqu'à {{count}} titres. Réaffichez-en d'abord quelques-uns dans Paramètres → Titres masqués.",
+    "hiddenTitles": "Titres masqués",
+    "hiddenTitlesDescription": "Les titres marqués « Ça ne m'intéresse pas » n'apparaissent plus dans Découvrir ni dans les recommandations.",
+    "emptyTitle": "Aucun titre masqué",
+    "emptyDescription": "Appuyez longuement sur un film ou une série et choisissez « Ça ne m'intéresse pas » pour ne plus le voir dans Découvrir et les recommandations.",
+    "unhide": "Réafficher"
   }
 }
