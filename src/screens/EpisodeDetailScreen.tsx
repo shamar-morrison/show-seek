@@ -9,6 +9,7 @@ import { RelatedEpisodesSection } from '@/src/components/detail/RelatedEpisodesS
 import { VideosSection } from '@/src/components/detail/VideosSection';
 import ImageLightbox from '@/src/components/ImageLightbox';
 import ListActionsModal from '@/src/components/ListActionsModal';
+import MarkAsWatchedModal from '@/src/components/MarkAsWatchedModal';
 import { useOpenShareCard } from '@/src/hooks/useOpenShareCard';
 import { usePersonFavoriteSheet } from '@/src/hooks/usePersonFavoriteSheet';
 import NoteModal, { NoteModalRef } from '@/src/components/NotesModal';
@@ -43,6 +44,11 @@ import { useCurrentTab } from '@/src/context/TabContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
 import { useAnimatedScrollHeader } from '@/src/hooks/useAnimatedScrollHeader';
 import {
+  EpisodeRewatchLimitError,
+  useEpisodeWatchActions,
+  useEpisodeWatches,
+} from '@/src/hooks/useEpisodeRewatches';
+import {
   useIsEpisodeWatched,
   useMarkEpisodeUnwatched,
   useMarkEpisodeWatched,
@@ -58,6 +64,7 @@ import { usePreferences } from '@/src/hooks/usePreferences';
 import { useProgressiveRender } from '@/src/hooks/useProgressiveRender';
 import { useRefreshEpisodeListEntries } from '@/src/hooks/useRefreshEpisodeListEntries';
 import { useEpisodeRating, useSeasonRating } from '@/src/hooks/useRatings';
+import { MAX_REWATCHES_PER_EPISODE } from '@/src/types/episodeRewatches';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { formatTmdbDate, hasEpisodeAired } from '@/src/utils/dateUtils';
 import { buildEpisodeListItem } from '@/src/utils/episodeListItem';
@@ -81,15 +88,18 @@ import {
   NoteDoneIcon,
   PlayIcon,
   PlusSignIcon,
+  RepeatIcon,
   StarIcon,
   Note01Icon,
   Tick02Icon,
   ViewOffSlashIcon,
+  WorkHistoryIcon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   RefreshControl,
   StyleSheet,
@@ -163,6 +173,14 @@ export default function EpisodeDetailScreen() {
   const revealSpoilers = useCallback(() => setIsSpoilerRevealed(true), []);
   const markWatched = useMarkEpisodeWatched();
   const markUnwatched = useMarkEpisodeUnwatched();
+  // Rewatches: every watch after the first, like a movie's watch history.
+  const { count: watchCount } = useEpisodeWatches(tvId, seasonNumber, episodeNumber);
+  const { addWatch, isPending: isAddingWatch } = useEpisodeWatchActions(
+    tvId,
+    seasonNumber,
+    episodeNumber
+  );
+  const [watchAgainModalVisible, setWatchAgainModalVisible] = useState(false);
 
   const { preferences } = usePreferences();
   const { resolvePosterPath } = usePosterOverrides();
@@ -341,13 +359,22 @@ export default function EpisodeDetailScreen() {
     [navigateTo]
   );
 
-  const handleGuestStarsViewAll = useCallback(() => {
+  const episodeSubtitle = useMemo(() => {
     const code = t('media.seasonEpisode', { season: seasonNumber, episode: episodeNumber });
-    const subtitle = displayShowTitle ? `${displayShowTitle} · ${code}` : code;
+    return displayShowTitle ? `${displayShowTitle} · ${code}` : code;
+  }, [displayShowTitle, episodeNumber, seasonNumber, t]);
+
+  const handleGuestStarsViewAll = useCallback(() => {
     navigateTo(
-      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/cast?title=${encodeURIComponent(subtitle)}`
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/cast?title=${encodeURIComponent(episodeSubtitle)}`
     );
-  }, [displayShowTitle, episodeNumber, navigateTo, seasonNumber, t, tvId]);
+  }, [episodeNumber, episodeSubtitle, navigateTo, seasonNumber, tvId]);
+
+  const handleViewWatchHistory = useCallback(() => {
+    navigateTo(
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/watch-history?title=${encodeURIComponent(episodeSubtitle)}`
+    );
+  }, [episodeNumber, episodeSubtitle, navigateTo, seasonNumber, tvId]);
 
   const handleRelatedEpisodePress = useCallback(
     (episodeNum: number) => {
@@ -369,11 +396,25 @@ export default function EpisodeDetailScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     if (isWatched) {
-      markUnwatched.mutate({
-        tvShowId: tvId,
-        seasonNumber,
-        episodeNumber,
-      });
+      const unwatch = () =>
+        markUnwatched.mutate({
+          tvShowId: tvId,
+          seasonNumber,
+          episodeNumber,
+        });
+      if (watchCount > 1) {
+        // Unwatching removes every watch, so say so first.
+        Alert.alert(
+          t('watched.unwatchRewatchedEpisodeTitle'),
+          t('watched.unwatchRewatchedEpisodeMessage', { count: watchCount }),
+          [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('media.markAsUnwatched'), style: 'destructive', onPress: unwatch },
+          ]
+        );
+      } else {
+        unwatch();
+      }
     } else {
       markWatched.mutate({
         tvShowId: tvId,
@@ -422,6 +463,47 @@ export default function EpisodeDetailScreen() {
     currentListCount,
     isPending,
     canToggleWatched,
+    watchCount,
+    t,
+  ]);
+
+  /** Saves a rewatch, in words the user can read if the episode is full. */
+  const saveRewatch = useCallback(
+    async (watchedAt: Date) => {
+      try {
+        await addWatch(watchedAt);
+      } catch (error) {
+        if (error instanceof EpisodeRewatchLimitError) {
+          throw new Error(t('watched.rewatchLimit', { count: MAX_REWATCHES_PER_EPISODE + 1 }));
+        }
+        throw error;
+      }
+    },
+    [addWatch, t]
+  );
+
+  const handleWatchAgain = useCallback(() => {
+    if (isAccountRequired()) return;
+    if (!isWatched || isAddingWatch) return;
+
+    if (!preferences?.quickMarkAsWatched) {
+      setWatchAgainModalVisible(true);
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    saveRewatch(new Date())
+      .then(() => toastRef.current?.show(t('watched.rewatchAdded')))
+      .catch((error) => {
+        console.error('[EpisodeDetailScreen] Failed to add rewatch', error);
+        toastRef.current?.show(error instanceof Error ? error.message : t('errors.saveFailed'));
+      });
+  }, [
+    isAccountRequired,
+    isWatched,
+    isAddingWatch,
+    preferences?.quickMarkAsWatched,
+    saveRewatch,
+    t,
   ]);
 
   const handleToggleFavorite = useCallback(() => {
@@ -900,6 +982,41 @@ export default function EpisodeDetailScreen() {
                 )}
               </TouchableOpacity>
 
+              {isWatched && (
+                <View style={styles.rewatchRow}>
+                  <TouchableOpacity
+                    style={styles.rewatchAction}
+                    onPress={handleViewWatchHistory}
+                    activeOpacity={ACTIVE_OPACITY}
+                    accessibilityRole="button"
+                    accessibilityHint={t('watched.viewWatchHistory')}
+                    testID="episode-watch-history-action"
+                  >
+                    <AppIcon icon={WorkHistoryIcon} size={18} color={COLORS.textSecondary} />
+                    <Text style={styles.rewatchActionText} numberOfLines={1}>
+                      {t('watched.episodeWatchedTimes', { count: Math.max(watchCount, 1) })}
+                    </Text>
+                    <AppIcon icon={ArrowRight01Icon} size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.rewatchAction, isAddingWatch && styles.disabledButton]}
+                    onPress={handleWatchAgain}
+                    disabled={isAddingWatch}
+                    activeOpacity={ACTIVE_OPACITY}
+                    accessibilityRole="button"
+                    testID="episode-watch-again-action"
+                  >
+                    <AppIcon icon={RepeatIcon} size={18} color={accentColor} />
+                    <Text
+                      style={[styles.rewatchActionText, { color: accentColor }]}
+                      numberOfLines={1}
+                    >
+                      {t('watched.watchAgain')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
               {trailer && (
                 <TouchableOpacity
                   style={styles.trailerButton}
@@ -1060,6 +1177,20 @@ export default function EpisodeDetailScreen() {
           onShowToast={(message) => toastRef.current?.show(message)}
         />
       )}
+      {/* Watch again: when the rewatch happened (skipped with Quick Mark as Watched) */}
+      {episode && (
+        <MarkAsWatchedModal
+          visible={watchAgainModalVisible}
+          onClose={() => setWatchAgainModalVisible(false)}
+          movieTitle={episodeSubtitle}
+          releaseDate={episode.air_date}
+          releaseDateLabel={t('watched.airDate')}
+          watchCount={watchCount}
+          onMarkAsWatched={saveRewatch}
+          successMessage={t('watched.rewatchAdded')}
+          onShowToast={(message) => toastRef.current?.show(message)}
+        />
+      )}
       <NoteModal ref={noteSheetRef} />
       <AddToListModal
         ref={addToListModalRef}
@@ -1186,6 +1317,25 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.m,
     color: COLORS.text,
     fontFamily: FONT_FAMILY.semiBold,
+  },
+  rewatchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: SPACING.s,
+  },
+  rewatchAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingVertical: SPACING.xs,
+    flexShrink: 1,
+  },
+  rewatchActionText: {
+    fontSize: FONT_SIZE.s,
+    color: COLORS.textSecondary,
+    fontFamily: FONT_FAMILY.medium,
+    flexShrink: 1,
   },
   trailerButton: {
     width: '100%',

@@ -2,6 +2,18 @@ import { normalizeEpisodeTrackingDoc } from '@/src/services/episodeTrackingNorma
 import { compareAddedAt, toMillis } from '@/src/utils/timestamps';
 
 describe('episodeTrackingNormalization', () => {
+  it('keeps the rewatch flag only when it is set', () => {
+    const doc = (metadata: Record<string, unknown>) =>
+      normalizeEpisodeTrackingDoc(
+        { metadata: { tvShowName: 'Soap', lastUpdated: 1, ...metadata }, episodes: {} },
+        '42'
+      );
+
+    expect(doc({ hasRewatches: true })?.metadata.hasRewatches).toBe(true);
+    expect(doc({ hasRewatches: 'yes' })?.metadata).not.toHaveProperty('hasRewatches');
+    expect(doc({})?.metadata).not.toHaveProperty('hasRewatches');
+  });
+
   it('normalizes sparse Trakt docs and derives missing identifiers from the episode key and doc id', () => {
     const watchedAtMs = new Date('2026-03-07T12:00:00Z').getTime();
     const lastUpdatedMs = new Date('2026-03-08T09:30:00Z').getTime();

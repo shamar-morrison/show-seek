@@ -27,6 +27,7 @@ const PERSISTED_QUERY_ROOTS = new Set([
   'favoritePersons',
   'favoriteEpisodes',
   'episodeTracking',
+  'episodeRewatches',
   'notInterested',
 ]);
 

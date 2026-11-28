@@ -6,6 +6,7 @@ const mockGetAllWatchedShows = jest.fn();
 const mockGetUserNotes = jest.fn();
 const mockGetFavoriteEpisodes = jest.fn();
 const mockGetNotInterested = jest.fn();
+const mockGetShowRewatches = jest.fn();
 
 let mockUserId: string | null = 'test-user-id';
 
@@ -40,6 +41,12 @@ jest.mock('@/src/services/firestoreReadAudit', () => ({
 jest.mock('@/src/services/EpisodeTrackingService', () => ({
   episodeTrackingService: {
     getAllWatchedShows: (...args: unknown[]) => mockGetAllWatchedShows(...args),
+  },
+}));
+
+jest.mock('@/src/services/EpisodeRewatchService', () => ({
+  episodeRewatchService: {
+    getShowRewatches: (...args: unknown[]) => mockGetShowRewatches(...args),
   },
 }));
 
@@ -81,6 +88,7 @@ describe('DataExportService', () => {
     mockGetUserNotes.mockResolvedValue([]);
     mockGetFavoriteEpisodes.mockResolvedValue([]);
     mockGetNotInterested.mockResolvedValue({});
+    mockGetShowRewatches.mockResolvedValue({});
   });
 
   it('writes export file even when sharing is unavailable', async () => {
@@ -397,6 +405,75 @@ describe('DataExportService', () => {
       expect(content).toContain(
         `Note,Alpha Show,Episode,,${localDate(noteUpdatedAt.getTime())},10,1,1,Great opener`
       );
+    });
+
+    describe('rewatches', () => {
+      const rewatchedAt = new Date(2025, 5, 1, 12).getTime();
+      const laterRewatchAt = new Date(2025, 6, 1, 12).getTime();
+
+      beforeEach(() => {
+        mockGetAllWatchedShows.mockImplementation(async () => [
+          {
+            metadata: {
+              tvShowName: 'Alpha Show',
+              posterPath: null,
+              lastUpdated: 0,
+              hasRewatches: true,
+            },
+            episodes: {
+              '1_1': {
+                episodeId: 11,
+                tvShowId: 10,
+                seasonNumber: 1,
+                episodeNumber: 1,
+                watchedAt,
+                episodeName: 'Pilot',
+                episodeAirDate: null,
+              },
+            },
+          },
+          {
+            metadata: { tvShowName: 'Zeta Show', posterPath: null, lastUpdated: 0 },
+            episodes: {},
+          },
+        ]);
+        mockGetShowRewatches.mockResolvedValue({
+          // Out of order on purpose; an unwatched episode's rewatches are left out.
+          '1_1': { b: laterRewatchAt, a: rewatchedAt },
+          '1_9': { c: rewatchedAt },
+        });
+      });
+
+      it('reads rewatches only for shows that have them', async () => {
+        await exportUserData('csv');
+
+        expect(mockGetShowRewatches).toHaveBeenCalledTimes(1);
+        expect(mockGetShowRewatches).toHaveBeenCalledWith(10);
+      });
+
+      it('lists each rewatch after its episode in the CSV, oldest first', async () => {
+        await exportUserData('csv');
+
+        const lines = getWrittenContent()
+          .trim()
+          .split('\n')
+          .filter((line) => /^(Watched Episode|Episode Rewatch),/.test(line));
+        expect(lines).toEqual([
+          `Watched Episode,Alpha Show - Pilot,Episode,,${localDate(watchedAt)},10,1,1,`,
+          `Episode Rewatch,Alpha Show - Pilot,Episode,,${localDate(rewatchedAt)},10,1,1,`,
+          `Episode Rewatch,Alpha Show - Pilot,Episode,,${localDate(laterRewatchAt)},10,1,1,`,
+        ]);
+      });
+
+      it('adds rewatch dates to the episode in Markdown', async () => {
+        await exportUserData('markdown');
+
+        expect(getWrittenContent()).toContain(
+          `- S1E1 – Pilot (watched ${localDate(watchedAt)}; rewatched ${localDate(
+            rewatchedAt
+          )}, ${localDate(laterRewatchAt)})`
+        );
+      });
     });
 
     it('adds summary, watched episode, favorite episode, and note sections to Markdown', async () => {

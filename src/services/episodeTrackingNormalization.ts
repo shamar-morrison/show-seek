@@ -119,6 +119,7 @@ export function normalizeEpisodeTrackingDoc(
       ...(typeof rawMetadata.hiddenFromProgress === 'boolean'
         ? { hiddenFromProgress: rawMetadata.hiddenFromProgress }
         : {}),
+      ...(rawMetadata.hasRewatches === true ? { hasRewatches: true } : {}),
     },
   };
 }

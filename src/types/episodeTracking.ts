@@ -39,6 +39,11 @@ export interface EpisodeTrackingMetadata {
   lastUpdated: number;
   /** Whether the show is hidden from the Watch Progress page (absent = visible) */
   hiddenFromProgress?: boolean;
+  /**
+   * Whether any episode was rewatched, so the show's rewatch document is worth reading. Stays
+   * set after the last rewatch is removed. See src/types/episodeRewatches.ts.
+   */
+  hasRewatches?: boolean;
 }
 
 /**

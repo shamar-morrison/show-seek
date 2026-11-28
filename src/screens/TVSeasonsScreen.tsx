@@ -35,6 +35,7 @@ import {
   useMarkShowAllEpisodesWatched,
   useShowEpisodeTracking,
 } from '@/src/hooks/useEpisodeTracking';
+import { useShowRewatches } from '@/src/hooks/useEpisodeRewatches';
 import { useLists, useMediaLists } from '@/src/hooks/useLists';
 import { useHeaderSearch } from '@/src/hooks/useHeaderSearch';
 import { useCurrentTab } from '@/src/hooks/useNavigation';
@@ -134,6 +135,8 @@ export default function TVSeasonsScreen() {
   });
 
   const { data: episodeTracking } = useShowEpisodeTracking(tvId);
+  // Rewatch counts for the badges (read only for shows that have rewatches).
+  const { rewatches } = useShowRewatches(tvId);
   const { enabled: spoilerProtection } = useSpoilerProtection();
   const { isRevealed: isSpoilerRevealed, reveal: revealSpoiler } = useSpoilerReveal();
 
@@ -982,6 +985,7 @@ export default function TVSeasonsScreen() {
             showEpisodes={false}
             bulkActionState={bulkActionState}
             spoilerProtection={spoilerProtection}
+            rewatches={rewatches}
             isOverviewHidden={isSeasonOverviewHidden(seasonData)}
             onRevealOverview={() => revealSpoiler(`season-${seasonData.season_number}`)}
             t={t}
@@ -1250,6 +1254,7 @@ export default function TVSeasonsScreen() {
       const episode = item.episode;
       const episodeKey = `${seasonData.season_number}_${episode.episode_number}`;
       const isWatched = !!episodeTracking?.episodes?.[episodeKey];
+      const watchCount = isWatched ? 1 + Object.keys(rewatches[episodeKey] ?? {}).length : 0;
       const spoilerKey = buildEpisodeSpoilerKey(seasonData.season_number, episode.episode_number);
       const isSpoilerHidden = spoilerProtection && !isWatched && !isSpoilerRevealed(spoilerKey);
       const isEpisodePending =
@@ -1274,6 +1279,7 @@ export default function TVSeasonsScreen() {
             showName={showName}
             showPosterPath={showPosterPath}
             isWatched={isWatched}
+            watchCount={watchCount}
             isPending={isEpisodePending}
             hasAired={hasAired}
             allowUnreleasedEpisodeWatches={!!preferences.allowUnreleasedEpisodeWatches}

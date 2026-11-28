@@ -117,6 +117,10 @@ jest.mock('@/src/hooks/useRatings', () => ({
 
 let mockEpisodeTracking: { episodes: Record<string, object> } | null = null;
 
+jest.mock('@/src/hooks/useEpisodeRewatches', () => ({
+  useShowRewatches: () => ({ tracking: undefined, rewatches: {}, isLoading: false }),
+}));
+
 jest.mock('@/src/hooks/useEpisodeTracking', () => ({
   useShowEpisodeTracking: () => ({ data: mockEpisodeTracking }),
   useMarkEpisodeWatched: () => ({

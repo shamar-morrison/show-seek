@@ -44,6 +44,7 @@ import { fireEvent, renderWithProviders } from '@/__tests__/utils/test-utils';
 import { EpisodeItem, EpisodeItemProps } from '@/src/components/tv/EpisodeItem';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from 'react-native';
 
 // Get the mock t function
 const { t: mockT } = useTranslation();
@@ -204,6 +205,48 @@ describe('EpisodeItem', () => {
       expect(getByText('Pilot')).toBeTruthy();
       expect(getByTestId('media-image').props.blurRadius).toBeUndefined();
       expect(queryByTestId('episode-overview-1-1-reveal')).toBeNull();
+    });
+  });
+
+  describe('rewatches', () => {
+    it('badges an episode watched more than once', () => {
+      const { getByTestId, queryByTestId, rerender } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isWatched watchCount={1} />
+      );
+      expect(queryByTestId('episode-rewatch-badge-1-1')).toBeNull();
+
+      rerender(<EpisodeItem {...defaultProps} isWatched watchCount={3} />);
+      expect(getByTestId('episode-rewatch-badge-1-1')).toBeTruthy();
+    });
+
+    it('asks before unwatching an episode watched more than once', () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const onMarkUnwatched = jest.fn();
+      const { getByText } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isWatched watchCount={2} onMarkUnwatched={onMarkUnwatched} />
+      );
+
+      fireEvent.press(getByText(mockT('media.markAsUnwatched')));
+
+      expect(onMarkUnwatched).not.toHaveBeenCalled();
+      const buttons = alertSpy.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+      buttons.find((button) => button.style === 'destructive')?.onPress?.();
+      expect(onMarkUnwatched).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
+    });
+
+    it('unwatches an episode watched once without asking', () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const onMarkUnwatched = jest.fn();
+      const { getByText } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isWatched watchCount={1} onMarkUnwatched={onMarkUnwatched} />
+      );
+
+      fireEvent.press(getByText(mockT('media.markAsUnwatched')));
+
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(onMarkUnwatched).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
     });
   });
 });

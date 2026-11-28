@@ -181,7 +181,7 @@ describe('EpisodeTrackingService overflow pages', () => {
     ]);
   });
 
-  it('deletes a show together with its episode pages', async () => {
+  it('deletes a show together with its episode pages and rewatches', async () => {
     (getDocs as jest.Mock).mockResolvedValue({
       size: 1,
       docs: [{ id: '1', ref: { path: 'page-1' } }],
@@ -189,7 +189,72 @@ describe('EpisodeTrackingService overflow pages', () => {
 
     await episodeTrackingService.deleteShowTracking(42);
 
-    expect(batches[0].delete.mock.calls.map(([ref]) => ref.path)).toEqual(['page-1', SHOW]);
+    expect(batches[0].delete.mock.calls.map(([ref]) => ref.path)).toEqual([
+      'page-1',
+      'users/test-user-id/episode_rewatches/42',
+      SHOW,
+    ]);
+  });
+
+  it("deletes an unwatched episode's rewatches in the same write", async () => {
+    (getDoc as jest.Mock).mockResolvedValue(
+      showDoc({
+        episodes: episodesOf(['1_5']),
+        metadata: { tvShowName: 'Soap', lastUpdated: 1, posterPath: null, hasRewatches: true },
+      })
+    );
+
+    await episodeTrackingService.markEpisodeUnwatched(42, 1, 5);
+
+    expect(updateDoc).not.toHaveBeenCalled();
+    expect(batches).toHaveLength(1);
+    expect(batches[0].update).toHaveBeenCalledWith(
+      { path: SHOW },
+      { 'episodes.1_5': '__deleteField__', 'metadata.lastUpdated': expect.any(Number) }
+    );
+    expect(batches[0].set).toHaveBeenCalledWith(
+      { path: 'users/test-user-id/episode_rewatches/42' },
+      { episodes: { '1_5': '__deleteField__' }, updatedAt: '__serverTimestamp__' },
+      { merge: true }
+    );
+    expect(batches[0].commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-dates an episode's first watch where it lives, reading the layout first", async () => {
+    (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_1']), pageCount: 1 }));
+    (getDocs as jest.Mock).mockResolvedValue({
+      size: 1,
+      docs: [{ id: '1', data: () => ({ episodes: episodesOf(['1_2']) }) }],
+    });
+    const stored = episodesOf(['1_2'])['1_2'];
+
+    await episodeTrackingService.setEpisodeFirstWatchedAt(42, stored, 500, {
+      tvShowName: 'Soap',
+      posterPath: null,
+      lastUpdated: 9,
+    });
+
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(batches).toHaveLength(1);
+    expect(batches[0].set).toHaveBeenCalledWith(
+      { path: `${SHOW}/episode_pages/1` },
+      expect.objectContaining({ episodes: { '1_2': { ...stored, watchedAt: 500 } } }),
+      { merge: true }
+    );
+    expect(batches[0].set).toHaveBeenCalledWith(
+      { path: SHOW },
+      { metadata: { tvShowName: 'Soap', posterPath: null, lastUpdated: 9 } },
+      { merge: true }
+    );
+  });
+
+  it('leaves the rewatch document alone for shows without rewatches', async () => {
+    (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_5']) }));
+
+    await episodeTrackingService.markEpisodeUnwatched(42, 1, 5);
+
+    expect(updateDoc).toHaveBeenCalledTimes(1);
+    expect(batches).toHaveLength(0);
   });
 
   it('moves one existing episode onto the first page so pageCount fits a byte-full show', async () => {

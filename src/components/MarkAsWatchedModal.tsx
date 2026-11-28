@@ -41,16 +41,20 @@ interface MarkAsWatchedModalProps {
   visible: boolean;
   /** Callback when the modal should close */
   onClose: () => void;
-  /** Movie title for display */
+  /** Title shown under the header (a movie, or a show and episode code) */
   movieTitle: string;
-  /** Movie release date (YYYY-MM-DD format) */
+  /** Release date (YYYY-MM-DD format); an episode passes its air date */
   releaseDate: string | null;
+  /** Label for the release date option (defaults to "Release date") */
+  releaseDateLabel?: string;
   /** Number of times already watched */
   watchCount: number;
   /** Callback when user selects a watch date */
   onMarkAsWatched: (date: Date) => Promise<void>;
-  /** Callback when user wants to clear all watch history */
-  onClearAll: () => Promise<void>;
+  /** Toast after a watch is saved (defaults to "Marked as watched") */
+  successMessage?: string;
+  /** Callback when user wants to clear all watch history; without it, the option is hidden */
+  onClearAll?: () => Promise<void>;
   /** Callback to show a toast message */
   onShowToast?: (message: string) => void;
 }
@@ -64,8 +68,10 @@ export default function MarkAsWatchedModal({
   onClose,
   movieTitle,
   releaseDate,
+  releaseDateLabel,
   watchCount,
   onMarkAsWatched,
+  successMessage,
   onClearAll,
   onShowToast,
 }: MarkAsWatchedModalProps) {
@@ -109,7 +115,7 @@ export default function MarkAsWatchedModal({
         t('trakt.localWatchedEditWarning')
       );
       await onMarkAsWatched(new Date());
-      onShowToast?.(t('library.markedAsWatched'));
+      onShowToast?.(successMessage ?? t('library.markedAsWatched'));
       onClose();
     } catch (error) {
       onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));
@@ -129,7 +135,7 @@ export default function MarkAsWatchedModal({
         t('trakt.localWatchedEditWarning')
       );
       await onMarkAsWatched(parsedReleaseDate);
-      onShowToast?.(t('library.markedAsWatched'));
+      onShowToast?.(successMessage ?? t('library.markedAsWatched'));
       onClose();
     } catch (error) {
       onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));
@@ -150,7 +156,7 @@ export default function MarkAsWatchedModal({
           t('trakt.localWatchedEditWarning')
         );
         await onMarkAsWatched(date);
-        onShowToast?.(t('library.markedAsWatched'));
+        onShowToast?.(successMessage ?? t('library.markedAsWatched'));
         onClose();
       } catch (error) {
         onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));
@@ -174,7 +180,7 @@ export default function MarkAsWatchedModal({
               onShowToast,
               t('trakt.localWatchedEditWarning')
             );
-            await onClearAll();
+            await onClearAll?.();
             onShowToast?.(t('watched.watchHistoryCleared'));
             onClose();
           } catch (error) {
@@ -251,7 +257,9 @@ export default function MarkAsWatchedModal({
                     <AppIcon icon={Calendar03Icon} size={20} color={accentColor} />
                   </View>
                   <View style={styles.optionContent}>
-                    <Text style={styles.optionTitle}>{t('watched.releaseDate')}</Text>
+                    <Text style={styles.optionTitle}>
+                      {releaseDateLabel ?? t('watched.releaseDate')}
+                    </Text>
                     <Text style={styles.optionDescription}>{getFormattedReleaseDate()}</Text>
                   </View>
                 </Pressable>
@@ -273,7 +281,7 @@ export default function MarkAsWatchedModal({
               </Pressable>
 
               {/* Clear All (only if watched at least once) */}
-              {watchCount > 0 && (
+              {watchCount > 0 && onClearAll && (
                 <>
                   <View style={styles.divider} />
                   <Pressable

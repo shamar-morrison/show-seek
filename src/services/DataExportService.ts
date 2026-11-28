@@ -1,6 +1,7 @@
 import { tmdbApi } from '@/src/api/tmdb';
 import { auth, db } from '@/src/firebase/config';
 import { getFirestoreErrorMessage } from '@/src/firebase/firestore';
+import { episodeRewatchService } from '@/src/services/EpisodeRewatchService';
 import { episodeTrackingService } from '@/src/services/EpisodeTrackingService';
 import { favoriteEpisodeService } from '@/src/services/FavoriteEpisodeService';
 import { auditedGetDocs } from '@/src/services/firestoreReadAudit';
@@ -8,6 +9,7 @@ import { ListMediaItem, listService } from '@/src/services/ListService';
 import { noteService } from '@/src/services/NoteService';
 import { notInterestedService } from '@/src/services/NotInterestedService';
 import { normalizeRatingItem, type RatingItem } from '@/src/services/RatingService';
+import type { ShowRewatches } from '@/src/types/episodeRewatches';
 import type { TVShowEpisodeTracking, WatchedEpisode } from '@/src/types/episodeTracking';
 import type { FavoriteEpisode } from '@/src/types/favoriteEpisode';
 import { FavoritePerson } from '@/src/types/favoritePerson';
@@ -38,6 +40,8 @@ interface ExportData {
   enrichedRatings: EnrichedRating[];
   favoritePersons: FavoritePerson[];
   watchedShows: TVShowEpisodeTracking[];
+  /** Rewatches by show id, for shows that have any. */
+  rewatchesByShow: Map<number, ShowRewatches>;
   favoriteEpisodes: FavoriteEpisode[];
   notes: Note[];
   /** Titles marked Not interested, newest first. */
@@ -110,11 +114,29 @@ async function fetchAllUserData(): Promise<
 
     const notInterested = Object.values(notInterestedItems).sort((a, b) => b.hiddenAt - a.hiddenAt);
 
+    // Rewatches: one read per show that has any.
+    const rewatchedShowIds = watchedShows
+      .filter((show) => show.metadata?.hasRewatches)
+      .map((show) => Object.values(show.episodes || {})[0]?.tvShowId)
+      .filter((showId): showId is number => typeof showId === 'number' && showId > 0);
+    const rewatchesByShow = new Map(
+      await raceWithTimeout(
+        Promise.all(
+          rewatchedShowIds.map(
+            async (showId) =>
+              [showId, await episodeRewatchService.getShowRewatches(showId)] as const
+          )
+        ),
+        { ms: 10000 }
+      )
+    );
+
     return {
       lists,
       ratings,
       favoritePersons,
       watchedShows,
+      rewatchesByShow,
       notes,
       favoriteEpisodes,
       notInterested,
@@ -229,6 +251,17 @@ function noteTypeLabel(note: Note): string {
   }
 }
 
+/** Rewatch dates of a watched episode, oldest first. */
+function episodeRewatchDates(
+  rewatchesByShow: Map<number, ShowRewatches>,
+  episode: WatchedEpisode
+): number[] {
+  const watches = rewatchesByShow.get(episode.tvShowId)?.[
+    `${episode.seasonNumber}_${episode.episodeNumber}`
+  ];
+  return Object.values(watches ?? {}).sort((a, b) => a - b);
+}
+
 /** Shows sorted by name, each with its episodes sorted by season then episode. */
 function sortedWatchedShows(
   watchedShows: TVShowEpisodeTracking[]
@@ -260,6 +293,7 @@ function generateMarkdown(data: ExportData): string {
     enrichedRatings,
     favoritePersons,
     watchedShows,
+    rewatchesByShow,
     favoriteEpisodes,
     notes,
     notInterested,
@@ -334,7 +368,12 @@ function generateMarkdown(data: ExportData): string {
         const code = episodeCode(episode.seasonNumber, episode.episodeNumber);
         const name = episode.episodeName ? ` – ${episode.episodeName}` : '';
         const watched = formatDate(episode.watchedAt);
-        md += `- ${code}${name}${watched ? ` (watched ${watched})` : ''}\n`;
+        const rewatched = episodeRewatchDates(rewatchesByShow, episode).map(formatDate);
+        const dates = [
+          ...(watched ? [`watched ${watched}`] : []),
+          ...(rewatched.length > 0 ? [`rewatched ${rewatched.join(', ')}`] : []),
+        ];
+        md += `- ${code}${name}${dates.length > 0 ? ` (${dates.join('; ')})` : ''}\n`;
       });
       md += '\n';
     });
@@ -448,6 +487,7 @@ function generateCSV(data: ExportData): string {
     enrichedRatings,
     favoritePersons,
     watchedShows,
+    rewatchesByShow,
     favoriteEpisodes,
     notes,
     notInterested,
@@ -487,17 +527,19 @@ function generateCSV(data: ExportData): string {
     });
   });
 
-  // 3. Watched Episodes
+  // 3. Watched Episodes, each followed by its rewatches (one row per rewatch)
   sortedWatchedShows(watchedShows).forEach((show) => {
     show.episodes.forEach((episode) => {
-      rows.push({
-        category: 'Watched Episode',
+      const row = {
         title: episode.episodeName ? `${show.showName} - ${episode.episodeName}` : show.showName,
         type: 'Episode',
-        date: formatDate(episode.watchedAt),
         tmdbId: episode.tvShowId,
         season: episode.seasonNumber,
         episode: episode.episodeNumber,
+      };
+      rows.push({ ...row, category: 'Watched Episode', date: formatDate(episode.watchedAt) });
+      episodeRewatchDates(rewatchesByShow, episode).forEach((watchedAt) => {
+        rows.push({ ...row, category: 'Episode Rewatch', date: formatDate(watchedAt) });
       });
     });
   });

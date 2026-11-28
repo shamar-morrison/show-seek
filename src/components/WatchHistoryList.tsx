@@ -1,6 +1,5 @@
 import { CustomDatePicker } from '@/src/components/CustomDatePicker';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
-import { WatchInstance } from '@/src/types/watchedMovies';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -19,14 +18,28 @@ function getOrdinalSuffix(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-interface WatchHistoryItemProps {
-  instance: WatchInstance;
-  watchNumber: number; // 1-based index (1st, 2nd, etc.)
-  onDelete?: (instanceId: string) => void;
-  onEdit?: (instance: WatchInstance) => void;
+/** One watch in the list: a movie watch, or an episode's first watch or rewatch. */
+export interface WatchHistoryEntry {
+  id: string;
+  watchedAt: Date;
 }
 
-function WatchHistoryItem({ instance, watchNumber, onDelete, onEdit }: WatchHistoryItemProps) {
+interface WatchHistoryItemProps {
+  instance: WatchHistoryEntry;
+  watchNumber: number; // 1-based index (1st, 2nd, etc.)
+  /** Message for the delete confirmation (defaults to the generic one). */
+  deleteConfirmMessage?: string;
+  onDelete?: (instanceId: string) => void;
+  onEdit?: (instance: WatchHistoryEntry) => void;
+}
+
+function WatchHistoryItem({
+  instance,
+  watchNumber,
+  deleteConfirmMessage,
+  onDelete,
+  onEdit,
+}: WatchHistoryItemProps) {
   const { t, i18n } = useTranslation();
 
   const formattedDate = instance.watchedAt.toLocaleDateString(i18n.language, {
@@ -41,7 +54,7 @@ function WatchHistoryItem({ instance, watchNumber, onDelete, onEdit }: WatchHist
   const handleDelete = useCallback(() => {
     if (onDelete) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      Alert.alert(t('common.delete'), t('watched.deleteWatchConfirm'), [
+      Alert.alert(t('common.delete'), deleteConfirmMessage ?? t('watched.deleteWatchConfirm'), [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('common.delete'),
@@ -50,7 +63,7 @@ function WatchHistoryItem({ instance, watchNumber, onDelete, onEdit }: WatchHist
         },
       ]);
     }
-  }, [instance.id, onDelete, t]);
+  }, [deleteConfirmMessage, instance.id, onDelete, t]);
 
   const handleEdit = useCallback(() => {
     if (onEdit) {
@@ -93,7 +106,12 @@ function WatchHistoryItem({ instance, watchNumber, onDelete, onEdit }: WatchHist
 }
 
 interface WatchHistoryListProps {
-  instances: WatchInstance[];
+  instances: WatchHistoryEntry[];
+  /**
+   * Confirmation shown when deleting the only watch left, for lists where that does more than
+   * remove a date (an episode becomes unwatched).
+   */
+  lastWatchDeleteMessage?: string;
   onDeleteInstance?: (instanceId: string) => void;
   onEditInstance?: (instanceId: string, newDate: Date) => void;
   isLoading?: boolean;
@@ -101,6 +119,7 @@ interface WatchHistoryListProps {
 
 export function WatchHistoryList({
   instances,
+  lastWatchDeleteMessage,
   onDeleteInstance,
   onEditInstance,
   isLoading,
@@ -108,13 +127,13 @@ export function WatchHistoryList({
   const { t } = useTranslation();
 
   // State for the date picker modal
-  const [editingInstance, setEditingInstance] = useState<WatchInstance | null>(null);
+  const [editingInstance, setEditingInstance] = useState<WatchHistoryEntry | null>(null);
 
   // Instances are sorted newest first, so we need to reverse the numbering
   // First watch is the oldest, last watch is the newest
   const totalCount = instances.length;
 
-  const handleEditPress = useCallback((instance: WatchInstance) => {
+  const handleEditPress = useCallback((instance: WatchHistoryEntry) => {
     setEditingInstance(instance);
   }, []);
 
@@ -133,15 +152,16 @@ export function WatchHistoryList({
   }, []);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: WatchInstance; index: number }) => (
+    ({ item, index }: { item: WatchHistoryEntry; index: number }) => (
       <WatchHistoryItem
         instance={item}
         watchNumber={totalCount - index} // Reverse: newest shows highest number
+        deleteConfirmMessage={totalCount === 1 ? lastWatchDeleteMessage : undefined}
         onDelete={onDeleteInstance}
         onEdit={onEditInstance ? handleEditPress : undefined}
       />
     ),
-    [onDeleteInstance, onEditInstance, handleEditPress, totalCount]
+    [onDeleteInstance, onEditInstance, handleEditPress, totalCount, lastWatchDeleteMessage]
   );
 
   if (instances.length === 0 && !isLoading) {

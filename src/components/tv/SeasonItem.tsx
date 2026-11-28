@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import type { TFunction } from 'i18next';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { ArrowDown01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import type { ShowRewatches } from '@/src/types/episodeRewatches';
 import React, { memo, useCallback, useMemo } from 'react';
 import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
 import { EpisodeItem } from './EpisodeItem';
@@ -79,6 +80,8 @@ export interface SeasonItemProps {
   onRevealOverview?: () => void;
   /** Spoiler protection is on: cover unwatched episodes and unfinished season summaries. */
   spoilerProtection?: boolean;
+  /** The show's rewatches, for the watch count on each episode. */
+  rewatches?: ShowRewatches;
   t: TFunction;
 }
 
@@ -116,6 +119,7 @@ export const SeasonItem = memo<SeasonItemProps>(
     isOverviewHidden,
     onRevealOverview,
     spoilerProtection = false,
+    rewatches,
     t,
   }) => {
     const { accentColor } = useAccentColor();
@@ -368,6 +372,9 @@ export const SeasonItem = memo<SeasonItemProps>(
               seasonEpisodes.map((episode: Episode) => {
                 const episodeKey = `${season.season_number}_${episode.episode_number}`;
                 const isWatched = episodeTracking?.episodes?.[episodeKey];
+                const watchCount = isWatched
+                  ? 1 + Object.keys(rewatches?.[episodeKey] ?? {}).length
+                  : 0;
                 const isSpoilerHidden =
                   spoilerProtection && !isWatched && !isSpoilerRevealed(episodeKey);
                 const isPending =
@@ -396,6 +403,7 @@ export const SeasonItem = memo<SeasonItemProps>(
                     showName={showName}
                     showPosterPath={showPosterPath}
                     isWatched={!!isWatched}
+                    watchCount={watchCount}
                     isPending={isPending}
                     hasAired={!!hasAired}
                     allowUnreleasedEpisodeWatches={allowUnreleasedEpisodeWatches}

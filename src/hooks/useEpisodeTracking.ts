@@ -16,10 +16,14 @@ const getUserId = () => {
   const currentUser = auth.currentUser;
   return currentUser && !currentUser.isAnonymous ? currentUser.uid : undefined;
 };
-const getShowEpisodeTrackingQueryKey = (userId: string | undefined, tvShowId: number) =>
+export const getShowEpisodeTrackingQueryKey = (userId: string | undefined, tvShowId: number) =>
   ['episodeTracking', userId, tvShowId] as const;
 
-const invalidateEpisodeTrackingQueries = (
+/** A show's episode rewatches (see useEpisodeRewatches.ts); unwatching clears them. */
+export const getShowRewatchesQueryKey = (userId: string | undefined, tvShowId: number) =>
+  ['episodeRewatches', userId, tvShowId] as const;
+
+export const invalidateEpisodeTrackingQueries = (
   queryClient: ReturnType<typeof useQueryClient>,
   userId: string,
   tvShowId: number
@@ -29,6 +33,7 @@ const invalidateEpisodeTrackingQueries = (
       queryKey: getShowEpisodeTrackingQueryKey(userId, tvShowId),
     }),
     queryClient.invalidateQueries({ queryKey: ['episodeTracking', 'allShows', userId] }),
+    queryClient.invalidateQueries({ queryKey: getShowRewatchesQueryKey(userId, tvShowId) }),
   ]);
 
 const invalidateListQueries = (queryClient: ReturnType<typeof useQueryClient>, userId: string) =>

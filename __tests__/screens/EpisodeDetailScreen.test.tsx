@@ -22,10 +22,15 @@ const mockAddToListPresent = jest.fn();
 const mockRefreshEpisodeListEntries = jest.fn();
 let mockLists: { id: string; items: Record<string, unknown> }[] = [];
 let mockIsWatched = false;
+let mockWatchCount = 0;
+const mockAddWatch = jest.fn();
+const mockToastShow = jest.fn();
+let mockMarkAsWatchedModalProps: any = null;
 let mockPreferences: {
   showOriginalTitles: boolean;
   allowUnreleasedEpisodeWatches: boolean;
   blurPlotSpoilers?: boolean;
+  quickMarkAsWatched?: boolean;
 } = {
   showOriginalTitles: false,
   allowUnreleasedEpisodeWatches: false,
@@ -259,6 +264,23 @@ jest.mock('@/src/hooks/useEpisodeTracking', () => ({
   useMarkEpisodeUnwatched: () => ({ mutate: mockMarkEpisodeUnwatchedMutate, isPending: false }),
 }));
 
+jest.mock('@/src/hooks/useEpisodeRewatches', () => {
+  class EpisodeRewatchLimitError extends Error {}
+  return {
+    EpisodeRewatchLimitError,
+    useEpisodeWatches: () => ({ watches: [], count: mockWatchCount, isLoading: false }),
+    useEpisodeWatchActions: () => ({ addWatch: mockAddWatch, isPending: false }),
+  };
+});
+
+jest.mock('@/src/components/MarkAsWatchedModal', () => ({
+  __esModule: true,
+  default: (props: any) => {
+    mockMarkAsWatchedModalProps = props;
+    return null;
+  },
+}));
+
 jest.mock('@/src/hooks/useFavoriteEpisodes', () => ({
   useIsEpisodeFavorited: () => mockUseIsEpisodeFavoritedValue,
   useToggleFavoriteEpisode: () => mockToggleFavoriteEpisodeValue,
@@ -423,7 +445,7 @@ jest.mock('@/src/components/ui/SectionSeparator', () => ({
 jest.mock('@/src/components/ui/Toast', () => {
   const React = require('react');
   const Toast = React.forwardRef((_props: any, ref: any) => {
-    React.useImperativeHandle(ref, () => ({ show: jest.fn() }));
+    React.useImperativeHandle(ref, () => ({ show: mockToastShow }));
     return null;
   });
   Toast.displayName = 'Toast';
@@ -446,6 +468,9 @@ describe('EpisodeDetailScreen', () => {
     jest.clearAllMocks();
     mockNavigationState = { index: 0, routes: [] };
     mockIsWatched = false;
+    mockWatchCount = 0;
+    mockMarkAsWatchedModalProps = null;
+    mockAddWatch.mockResolvedValue(undefined);
     mockSeasonProgress = null;
     mockStills = [];
     mockRelatedEpisodesProps = null;
@@ -715,6 +740,88 @@ describe('EpisodeDetailScreen', () => {
 
     fireEvent.press(getByText('Mark as Unwatched'));
     expect(mockMarkEpisodeUnwatchedMutate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('rewatches', () => {
+    beforeEach(() => {
+      mockIsWatched = true;
+      mockWatchCount = 2;
+    });
+
+    it('shows the watch count and Watch again only once the episode is watched', () => {
+      mockIsWatched = false;
+      mockWatchCount = 0;
+      const { queryByTestId, rerender } = render(<EpisodeDetailScreen />);
+      expect(queryByTestId('episode-watch-again-action')).toBeNull();
+
+      mockIsWatched = true;
+      mockWatchCount = 2;
+      rerender(<EpisodeDetailScreen />);
+      expect(queryByTestId('episode-watch-again-action')).toBeTruthy();
+      expect(queryByTestId('episode-watch-history-action')).toBeTruthy();
+    });
+
+    it("opens the episode's watch history under the show and episode code", () => {
+      const { getByTestId } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByTestId('episode-watch-history-action'));
+
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^\/\(tabs\)\/discover\/tv\/10\/season\/1\/episode\/2\/watch-history\?title=/
+        )
+      );
+    });
+
+    it('asks when to date a rewatch, offering the air date', async () => {
+      const { getByTestId } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByTestId('episode-watch-again-action'));
+
+      expect(mockMarkAsWatchedModalProps.visible).toBe(true);
+      expect(mockMarkAsWatchedModalProps.releaseDateLabel).toBe('Air date');
+      expect(mockMarkAsWatchedModalProps.onClearAll).toBeUndefined();
+      const date = new Date('2026-01-02T00:00:00Z');
+      await mockMarkAsWatchedModalProps.onMarkAsWatched(date);
+      expect(mockAddWatch).toHaveBeenCalledWith(date);
+    });
+
+    it('adds a rewatch right away with Quick Mark as Watched', async () => {
+      mockPreferences = { ...mockPreferences, quickMarkAsWatched: true };
+      const { getByTestId } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByTestId('episode-watch-again-action'));
+
+      await waitFor(() => expect(mockToastShow).toHaveBeenCalledWith('Rewatch added'));
+      expect(mockAddWatch).toHaveBeenCalledWith(expect.any(Date));
+      expect(mockMarkAsWatchedModalProps.visible).toBe(false);
+    });
+
+    it('asks before unwatching an episode watched more than once', () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Unwatched'));
+
+      expect(mockMarkEpisodeUnwatchedMutate).not.toHaveBeenCalled();
+      expect(alertSpy.mock.calls[0][1]).toContain('2 times');
+      const buttons = alertSpy.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+      buttons.find((button) => button.style === 'destructive')?.onPress?.();
+      expect(mockMarkEpisodeUnwatchedMutate).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
+    });
+
+    it('unwatches an episode watched once without asking', () => {
+      mockWatchCount = 1;
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Unwatched'));
+
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(mockMarkEpisodeUnwatchedMutate).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
+    });
   });
 
   it('opens the note editor with preloaded note content', async () => {

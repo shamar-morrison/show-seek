@@ -15,6 +15,10 @@ export default function SearchStackLayout() {
           name="movie/[id]/watch-history"
           options={{ title: t('watched.watchHistory'), headerShown: true }}
         />
+        <Stack.Screen
+          name="tv/[id]/season/[seasonNum]/episode/[episodeNum]/watch-history"
+          options={{ title: t('watched.watchHistory'), headerShown: true }}
+        />
         <CommonDetailScreens />
       </Stack>
     </TabProvider>

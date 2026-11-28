@@ -1,6 +1,7 @@
 import { getFirestoreErrorMessage } from '@/src/firebase/firestore';
 import { auditedGetDoc, auditedGetDocs } from '@/src/services/firestoreReadAudit';
 import { deleteDocWithPages } from '@/src/services/firestoreHelpers';
+import { getEpisodeRewatchesRef } from '@/src/services/episodeRewatchRefs';
 import { LayoutReadToken, LayoutWriteTracker } from '@/src/services/layoutWriteTracker';
 import { normalizeEpisodeTrackingDoc } from '@/src/services/episodeTrackingNormalization';
 import { hasEpisodeAired } from '@/src/utils/dateUtils';
@@ -25,6 +26,7 @@ import {
   deleteField,
   doc,
   runTransaction,
+  serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
@@ -387,16 +389,19 @@ class EpisodeTrackingService {
 
   /**
    * Removes episodes from the show's document and, for very long shows, every overflow page.
-   * `pageCount` comes from the document the caller just read.
+   * `trackingData` is the document the caller just read: its `pageCount` says which pages to
+   * clear, and when it has rewatches they're deleted with the episodes in the same write.
    */
   private async deleteWatchedEpisodes(
     userId: string,
     tvShowId: number,
     episodeKeys: string[],
-    pageCount: number
+    trackingData: DocumentData | undefined
   ): Promise<void> {
     const trackingRef = this.getShowTrackingRef(userId, tvShowId);
     const now = Date.now();
+    const pageCount = getPageCount(trackingData);
+    const clearRewatches = trackingData?.metadata?.hasRewatches === true;
     const updatePayload: Record<string, unknown> = { 'metadata.lastUpdated': now };
     episodeKeys.forEach((episodeKey) => {
       updatePayload[`episodes.${episodeKey}`] = deleteField();
@@ -404,11 +409,21 @@ class EpisodeTrackingService {
 
     const timeout = createTimeoutWithCleanup(10000);
     try {
-      if (pageCount === 0) {
+      if (pageCount === 0 && !clearRewatches) {
         await Promise.race([updateDoc(trackingRef, updatePayload), timeout.promise]);
       } else {
         const batch = writeBatch(db);
         batch.update(trackingRef, updatePayload);
+        if (clearRewatches) {
+          batch.set(
+            getEpisodeRewatchesRef(userId, tvShowId),
+            {
+              episodes: Object.fromEntries(episodeKeys.map((key) => [key, deleteField()])),
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
         for (let page = 1; page <= pageCount; page += 1) {
           batch.set(
             this.getEpisodePageRef(userId, tvShowId, page),
@@ -575,11 +590,42 @@ class EpisodeTrackingService {
         return;
       }
 
-      await this.deleteWatchedEpisodes(
+      await this.deleteWatchedEpisodes(user.uid, tvShowId, [episodeKey], snapshot.data());
+    } catch (error) {
+      throw new Error(getFirestoreErrorMessage(error));
+    }
+  }
+
+  /**
+   * Changes when a watched episode was first watched (its earliest watch, see
+   * src/utils/episodeWatches.ts). The whole entry is written where it lives, so episodes in
+   * overflow pages work too; the show's layout is read first if this device doesn't know it.
+   */
+  async setEpisodeFirstWatchedAt(
+    tvShowId: number,
+    episode: WatchedEpisode,
+    watchedAt: number,
+    metadata: Pick<EpisodeTrackingMetadata, 'tvShowName' | 'posterPath' | 'lastUpdated'>
+  ): Promise<void> {
+    try {
+      const user = auth.currentUser;
+      if (!user || user.isAnonymous) throw new Error('Please sign in to continue');
+
+      await this.resolveLayout(user.uid, tvShowId);
+      await this.writeWatchedEpisodes(
         user.uid,
         tvShowId,
-        [episodeKey],
-        getPageCount(snapshot.data())
+        {
+          [this.getEpisodeKey(episode.seasonNumber, episode.episodeNumber)]: {
+            ...episode,
+            watchedAt,
+          },
+        },
+        {
+          tvShowName: metadata.tvShowName,
+          posterPath: metadata.posterPath,
+          lastUpdated: metadata.lastUpdated,
+        }
       );
     } catch (error) {
       throw new Error(getFirestoreErrorMessage(error));
@@ -760,7 +806,7 @@ class EpisodeTrackingService {
         user.uid,
         tvShowId,
         episodes.map((episode) => this.getEpisodeKey(seasonNumber, episode.episode_number)),
-        getPageCount(snapshot.data())
+        snapshot.data()
       );
     } catch (error) {
       throw new Error(getFirestoreErrorMessage(error));
@@ -816,7 +862,7 @@ class EpisodeTrackingService {
     if (!snapshot.exists()) {
       return { unmarkedCount: 0, wasCancelled: false };
     }
-    const pageCount = getPageCount(snapshot.data());
+    const trackingData = snapshot.data();
 
     let unmarkedCount = 0;
     let wasCancelled = false;
@@ -835,7 +881,7 @@ class EpisodeTrackingService {
           chunk.map(({ seasonNumber, episode }) =>
             this.getEpisodeKey(seasonNumber, episode.episode_number)
           ),
-          pageCount
+          trackingData
         );
       } catch (error) {
         throw new Error(getFirestoreErrorMessage(error));
@@ -1059,8 +1105,9 @@ class EpisodeTrackingService {
           }),
           timeout.promise,
         ]);
+        // The show's rewatches go with it too (deleting a missing document is a no-op).
         await deleteDocWithPages(
-          pages.docs.map((pageDoc) => pageDoc.ref),
+          [...pages.docs.map((pageDoc) => pageDoc.ref), getEpisodeRewatchesRef(user.uid, tvShowId)],
           trackingRef,
           (operation) => Promise.race([operation, timeout.promise])
         );

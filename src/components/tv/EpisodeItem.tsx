@@ -2,14 +2,14 @@ import type { Episode } from '@/src/api/tmdb';
 import { getImageUrl, TMDB_IMAGE_SIZES } from '@/src/api/tmdb';
 import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
-import { ACTIVE_OPACITY, COLORS } from '@/src/constants/theme';
+import { ACTIVE_OPACITY, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import * as Haptics from 'expo-haptics';
 import { AppIcon } from '@/src/components/ui/AppIcon';
-import { Calendar03Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { Calendar03Icon, RepeatIcon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import React, { memo, useCallback } from 'react';
 import type { TFunction } from 'i18next';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSeasonScreenStyles } from './seasonScreenStyles';
 
 export interface EpisodeItemProps {
@@ -39,6 +39,8 @@ export interface EpisodeItemProps {
   isSpoilerHidden?: boolean;
   /** Reveals this episode for the rest of the screen visit. */
   onRevealSpoiler?: () => void;
+  /** Times this episode was watched (first watch plus rewatches); 0 when unwatched. */
+  watchCount?: number;
 }
 
 export const EpisodeItem = memo<EpisodeItemProps>(
@@ -57,6 +59,7 @@ export const EpisodeItem = memo<EpisodeItemProps>(
     t,
     isSpoilerHidden = false,
     onRevealSpoiler,
+    watchCount = 0,
   }) => {
     const styles = useSeasonScreenStyles();
     const { accentColor } = useAccentColor();
@@ -71,12 +74,22 @@ export const EpisodeItem = memo<EpisodeItemProps>(
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-      if (isWatched) {
-        onMarkUnwatched();
-      } else {
+      if (!isWatched) {
         onMarkWatched();
+      } else if (watchCount > 1) {
+        // Unwatching removes every watch, so say so first.
+        Alert.alert(
+          t('watched.unwatchRewatchedEpisodeTitle'),
+          t('watched.unwatchRewatchedEpisodeMessage', { count: watchCount }),
+          [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('media.markAsUnwatched'), style: 'destructive', onPress: onMarkUnwatched },
+          ]
+        );
+      } else {
+        onMarkUnwatched();
       }
-    }, [isDisabled, isWatched, onMarkWatched, onMarkUnwatched]);
+    }, [isDisabled, isWatched, onMarkWatched, onMarkUnwatched, t, watchCount]);
 
     return (
       <View style={styles.episodeCard}>
@@ -100,9 +113,24 @@ export const EpisodeItem = memo<EpisodeItemProps>(
 
           <View style={styles.episodeInfo}>
             <View style={styles.episodeHeader}>
-              <Text style={styles.episodeNumber}>
-                {t('media.episodeNumber', { number: episode.episode_number })}
-              </Text>
+              <View style={localStyles.episodeNumberRow}>
+                <Text style={styles.episodeNumber}>
+                  {t('media.episodeNumber', { number: episode.episode_number })}
+                </Text>
+                {isWatched && watchCount > 1 && (
+                  <View
+                    style={localStyles.rewatchBadge}
+                    accessible
+                    accessibilityLabel={t('watched.episodeWatchedTimes', { count: watchCount })}
+                    testID={`episode-rewatch-badge-${episode.season_number}-${episode.episode_number}`}
+                  >
+                    <AppIcon icon={RepeatIcon} size={10} color={COLORS.success} />
+                    <Text style={localStyles.rewatchBadgeText}>
+                      {t('watched.watchCountShort', { count: watchCount })}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <View style={styles.ratingsContainer}>
                 {/* User Rating */}
                 {userRating > 0 && (
@@ -197,3 +225,27 @@ export const EpisodeItem = memo<EpisodeItemProps>(
 );
 
 EpisodeItem.displayName = 'EpisodeItem';
+
+const localStyles = StyleSheet.create({
+  episodeNumberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    flexShrink: 1,
+  },
+  rewatchBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: COLORS.success,
+  },
+  rewatchBadgeText: {
+    fontSize: FONT_SIZE.xs,
+    fontFamily: FONT_FAMILY.semiBold,
+    color: COLORS.success,
+  },
+});
