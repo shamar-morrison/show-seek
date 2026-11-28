@@ -3,12 +3,15 @@
  * real package never loads. One loading used to make Jest ignore other test files' virtual mocks
  * of it for the rest of the worker, failing unrelated tests at random.
  */
-// These packages exist only in functions/node_modules, so the linter can't see them; in tests they
-// resolve to the stand-ins. Real imports here also check that compiled import code reaches them.
-// eslint-disable-next-line import/no-unresolved
+// These packages exist only in functions/node_modules, so the linter and the app's type check
+// can't see them; in tests they resolve to the stand-ins. Real imports here also check that
+// compiled import code reaches them.
+/* eslint-disable import/no-unresolved */
+// @ts-expect-error -- not installed at the root (see above)
 import * as admin from 'firebase-admin';
-// eslint-disable-next-line import/no-unresolved
+// @ts-expect-error -- not installed at the root (see above)
 import { defineSecret } from 'firebase-functions/params';
+/* eslint-enable import/no-unresolved */
 
 describe('Firebase stand-ins for the functions tests', () => {
   it('gives secrets a value even when a test does not mock firebase-functions/params', () => {
