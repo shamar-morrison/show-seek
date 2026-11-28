@@ -1066,14 +1066,20 @@ describe('AddToListModal Not interested row', () => {
 
   it('hides the title, closes the sheet and offers Undo', async () => {
     const onShowToast = jest.fn();
-    const { getByTestId, getByText } = await presentWith({
+    const { getByTestId, getByText, queryByText } = await presentWith({
       showNotInterested: true,
       mediaItem: { ...createMediaItem(603), title: 'The Matrix' },
       onShowToast,
     });
 
     expect(getByText('Not interested')).toBeTruthy();
-    fireEvent.press(getByTestId('add-to-list-not-interested-button'));
+    // One line on screen; the description is for screen readers only.
+    const button = getByTestId('add-to-list-not-interested-button');
+    expect(button.props.accessibilityHint).toBe(
+      'Stop showing this in Discover and recommendations'
+    );
+    expect(queryByText('Stop showing this in Discover and recommendations')).toBeNull();
+    fireEvent.press(button);
 
     expect(mockSheetDismiss).toHaveBeenCalled();
     expect(mockHideMutate).toHaveBeenCalledWith({

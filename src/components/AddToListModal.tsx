@@ -966,31 +966,30 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
             </Pressable>
 
             {notInterestedTarget && (
+              // Styled like Manage Lists; the description moves to the screen-reader hint, and the
+              // toast after tapping says what happened.
               <Pressable
-                style={[styles.notInterestedRow, isSaving && styles.buttonDisabled]}
+                style={[styles.manageListsButton, isSaving && styles.buttonDisabled]}
                 onPress={handleNotInterestedPress}
                 disabled={isSaving}
                 accessibilityRole="button"
                 accessibilityLabel={
                   isTargetHidden ? t('notInterested.unhideAction') : t('notInterested.action')
                 }
+                accessibilityHint={
+                  isTargetHidden ? t('notInterested.unhideHint') : t('notInterested.actionHint')
+                }
                 testID="add-to-list-not-interested-button"
               >
-                <View style={styles.notInterestedIcon}>
-                  <AppIcon
-                    icon={isTargetHidden ? ViewIcon : ViewOffSlashIcon}
-                    size={20}
-                    color={COLORS.text}
-                  />
-                </View>
-                <View style={styles.notInterestedText}>
-                  <Text style={styles.notInterestedLabel}>
-                    {isTargetHidden ? t('notInterested.unhideAction') : t('notInterested.action')}
-                  </Text>
-                  <Text style={styles.notInterestedHint}>
-                    {isTargetHidden ? t('notInterested.unhideHint') : t('notInterested.actionHint')}
-                  </Text>
-                </View>
+                <AppIcon
+                  icon={isTargetHidden ? ViewIcon : ViewOffSlashIcon}
+                  size={20}
+                  color={COLORS.textSecondary}
+                />
+                {/* Long translations of "Show in recommendations again" wrap rather than truncate. */}
+                <Text style={styles.notInterestedText} numberOfLines={2}>
+                  {isTargetHidden ? t('notInterested.unhideAction') : t('notInterested.action')}
+                </Text>
               </Pressable>
             )}
           </GestureHandlerRootView>
@@ -1122,36 +1121,12 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.m,
     fontFamily: FONT_FAMILY.semiBold,
   },
-  notInterestedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.m,
-    marginTop: SPACING.m,
-    paddingTop: SPACING.m,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceLight,
-  },
-  notInterestedIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.surfaceLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   notInterestedText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  notInterestedLabel: {
-    fontSize: FONT_SIZE.m,
-    fontFamily: FONT_FAMILY.medium,
-    color: COLORS.text,
-    marginBottom: 2,
-  },
-  notInterestedHint: {
-    fontSize: FONT_SIZE.s,
+    flexShrink: 1,
+    textAlign: 'center',
     color: COLORS.textSecondary,
+    fontSize: FONT_SIZE.m,
+    fontFamily: FONT_FAMILY.semiBold,
   },
   errorBanner: {
     backgroundColor: COLORS.error,
