@@ -57,6 +57,20 @@ module.exports = {
         '^@/(.*)$': '<rootDir>/$1',
         '^googleapis$': '<rootDir>/__mocks__/googleapis.js',
         '^firebase-functions/v2/https$': '<rootDir>/__mocks__/firebase-functions-v2-https.js',
+        // Firebase packages live only in functions/node_modules, and each must resolve to one file
+        // in every test: when a test loaded a real package, Jest cached its path for the rest of
+        // the worker and other files' virtual jest.mock calls stopped applying (random failures).
+        // params gets working secrets; the rest throw a clear error unless the test mocks them.
+        // Specific entries first: Jest uses the first pattern that matches.
+        '^firebase-functions/params$': '<rootDir>/__mocks__/firebase-functions-params.js',
+        '^firebase-functions/v2/tasks$':
+          '<rootDir>/__mocks__/firebase-strict/firebase-functions-v2-tasks.js',
+        '^firebase-admin$': '<rootDir>/__mocks__/firebase-strict/firebase-admin.js',
+        '^firebase-admin/firestore$':
+          '<rootDir>/__mocks__/firebase-strict/firebase-admin-firestore.js',
+        '^firebase-admin/functions$':
+          '<rootDir>/__mocks__/firebase-strict/firebase-admin-functions.js',
+        '^firebase-(admin|functions)(/.*)?$': '<rootDir>/__mocks__/firebase-strict/other.js',
       },
       transform: {
         '^.+\\.ts$': [
