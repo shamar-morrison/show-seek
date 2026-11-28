@@ -54,6 +54,9 @@ import { screenStyles } from '@/src/styles/screenStyles';
 import type { SeasonProgress, WatchedEpisode } from '@/src/types/episodeTracking';
 import type { Note } from '@/src/types/note';
 import { formatTmdbDate, hasEpisodeAired } from '@/src/utils/dateUtils';
+import { buildEpisodeSpoilerKey, isSeasonSummarySpoiler } from '@/src/utils/episodeSpoilers';
+import { useSpoilerProtection, useSpoilerReveal } from '@/src/hooks/useSpoilerProtection';
+import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import { getMarkableEpisodes } from '@/src/utils/episodeEligibility';
 import { getDisplayMediaTitle } from '@/src/utils/mediaTitle';
 import { buildSeasonListItem } from '@/src/utils/seasonListItem';
@@ -131,6 +134,26 @@ export default function TVSeasonsScreen() {
   });
 
   const { data: episodeTracking } = useShowEpisodeTracking(tvId);
+  const { enabled: spoilerProtection } = useSpoilerProtection();
+  const { isRevealed: isSpoilerRevealed, reveal: revealSpoiler } = useSpoilerReveal();
+
+  // A season's summary stays covered until every aired episode in it is watched.
+  const isSeasonOverviewHidden = useCallback(
+    (season: {
+      season_number: number;
+      episodes?: { episode_number: number; air_date: string | null }[];
+    }) =>
+      !isSpoilerRevealed(`season-${season.season_number}`) &&
+      isSeasonSummarySpoiler(
+        spoilerProtection,
+        episodeTracking?.episodes,
+        season.season_number,
+        (season.episodes ?? [])
+          .filter((episode) => hasEpisodeAired(episode.air_date))
+          .map((episode) => episode.episode_number)
+      ),
+    [episodeTracking?.episodes, isSpoilerRevealed, spoilerProtection]
+  );
   const markWatched = useMarkEpisodeWatched();
   const markUnwatched = useMarkEpisodeUnwatched();
   const markAllWatched = useMarkAllEpisodesWatched();
@@ -958,6 +981,9 @@ export default function TVSeasonsScreen() {
             currentListCount={currentListCount}
             showEpisodes={false}
             bulkActionState={bulkActionState}
+            spoilerProtection={spoilerProtection}
+            isOverviewHidden={isSeasonOverviewHidden(seasonData)}
+            onRevealOverview={() => revealSpoiler(`season-${seasonData.season_number}`)}
             t={t}
           />
         );
@@ -1205,7 +1231,13 @@ export default function TVSeasonsScreen() {
         return (
           <View style={styles.seasonExpandedContentRow}>
             {seasonData.overview ? (
-              <Text style={styles.seasonFullOverview}>{seasonData.overview}</Text>
+              <SpoilerCover
+                hidden={isSeasonOverviewHidden(seasonData)}
+                onReveal={() => revealSpoiler(`season-${seasonData.season_number}`)}
+                testID={`season-overview-${seasonData.season_number}`}
+              >
+                <Text style={styles.seasonFullOverview}>{seasonData.overview}</Text>
+              </SpoilerCover>
             ) : null}
             <View style={styles.seasonExpandedActionsRow}>
               {seasonActionOrder.map((id) => seasonActionButtons[id])}
@@ -1218,6 +1250,8 @@ export default function TVSeasonsScreen() {
       const episode = item.episode;
       const episodeKey = `${seasonData.season_number}_${episode.episode_number}`;
       const isWatched = !!episodeTracking?.episodes?.[episodeKey];
+      const spoilerKey = buildEpisodeSpoilerKey(seasonData.season_number, episode.episode_number);
+      const isSpoilerHidden = spoilerProtection && !isWatched && !isSpoilerRevealed(spoilerKey);
       const isEpisodePending =
         (markWatched.isPending &&
           markWatched.variables?.episodeNumber === episode.episode_number &&
@@ -1313,11 +1347,17 @@ export default function TVSeasonsScreen() {
             listMembership={listMembership}
             firstAirDate={showFirstAirDate}
             voteAverage={showVoteAverage}
+            isSpoilerHidden={isSpoilerHidden}
+            onRevealSpoiler={() => revealSpoiler(spoilerKey)}
           />
         </View>
       );
     },
     [
+      spoilerProtection,
+      isSpoilerRevealed,
+      revealSpoiler,
+      isSeasonOverviewHidden,
       accentColor,
       handleOpenSeasonShareCard,
       tvId,

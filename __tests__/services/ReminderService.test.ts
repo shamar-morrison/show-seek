@@ -23,12 +23,19 @@ jest.mock('@/src/services/analytics', () => ({
 }));
 
 import { reminderService } from '@/src/services/ReminderService';
+import {
+  resetReminderEpisodeTitlesHiddenCache,
+  setReminderEpisodeTitlesHidden,
+} from '@/src/services/reminderSpoilers';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 describe('ReminderService', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     mockUserId = 'test-user-id';
     mockIsAnonymous = false;
+    resetReminderEpisodeTitlesHiddenCache();
+    await AsyncStorage.clear();
   });
 
   it('tracks reminder creation after a successful write', async () => {
@@ -336,6 +343,105 @@ describe('ReminderService', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  describe('spoiler protection', () => {
+    const episodeReminder = {
+      mediaType: 'tv' as const,
+      mediaId: 555,
+      title: 'Test Show',
+      posterPath: null,
+      releaseDate: '2026-05-01',
+      reminderTiming: 'on_release_day' as const,
+      tvFrequency: 'every_episode' as const,
+      nextEpisode: {
+        seasonNumber: 1,
+        episodeNumber: 2,
+        episodeName: 'Second Episode',
+        airDate: '2026-05-01',
+      },
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-04-30T12:00:00.000Z'));
+      (doc as jest.Mock).mockReturnValue({ path: 'users/test-user-id/reminders/tv-555' });
+      (setDoc as jest.Mock).mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('leaves the episode title out of the notification when titles are hidden', async () => {
+      await setReminderEpisodeTitlesHidden(true);
+
+      await reminderService.createReminder(episodeReminder);
+
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: expect.objectContaining({ body: 'Test Show S1E2 airs today!' }),
+        })
+      );
+    });
+
+    it('reads a value saved in an earlier session', async () => {
+      await AsyncStorage.setItem('reminderEpisodeTitlesHidden', 'true');
+      resetReminderEpisodeTitlesHiddenCache();
+
+      await reminderService.createReminder(episodeReminder);
+
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: expect.objectContaining({ body: 'Test Show S1E2 airs today!' }),
+        })
+      );
+    });
+
+    it('reschedules only active per-episode reminders', async () => {
+      (getDocs as jest.Mock).mockResolvedValue({
+        docs: [
+          { id: 'tv-555', data: () => ({ ...episodeReminder, localNotificationId: 'n1' }) },
+          {
+            id: 'tv-777',
+            data: () => ({ ...episodeReminder, mediaId: 777, tvFrequency: 'season_premiere' }),
+          },
+          { id: 'movie-1', data: () => ({ ...episodeReminder, mediaType: 'movie', mediaId: 1 }) },
+        ],
+      });
+      const updateSpy = jest.spyOn(reminderService, 'updateReminder').mockResolvedValue();
+
+      const count = await reminderService.rescheduleEpisodeReminders('test-user-id');
+
+      expect(count).toBe(1);
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(updateSpy).toHaveBeenCalledWith(
+        'tv-555',
+        'on_release_day',
+        expect.objectContaining({ id: 'tv-555', localNotificationId: 'n1' })
+      );
+      updateSpy.mockRestore();
+    });
+
+    it('keeps going when one reminder fails to reschedule', async () => {
+      (getDocs as jest.Mock).mockResolvedValue({
+        docs: [
+          { id: 'tv-1', data: () => ({ ...episodeReminder, mediaId: 1 }) },
+          { id: 'tv-2', data: () => ({ ...episodeReminder, mediaId: 2 }) },
+        ],
+      });
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const updateSpy = jest
+        .spyOn(reminderService, 'updateReminder')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce();
+
+      await expect(reminderService.rescheduleEpisodeReminders('test-user-id')).resolves.toBe(1);
+
+      expect(updateSpy).toHaveBeenCalledTimes(2);
+      updateSpy.mockRestore();
+      errorSpy.mockRestore();
+    });
   });
 
   describe('getActiveReminders', () => {

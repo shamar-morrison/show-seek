@@ -112,8 +112,32 @@ describe('UpNextEpisodeSection', () => {
       <UpNextEpisodeSection episode={baseEpisode} onEpisodePress={jest.fn()} />
     );
 
-    const stillStyle = StyleSheet.flatten(getByTestId('media-image').props.style);
+    // The still's box is the spoiler wrapper; the image inside fills it.
+    const stillStyle = StyleSheet.flatten(getByTestId('up-next-still').props.style);
     expect(stillStyle.width).toBe(101);
     expect(stillStyle.height).toBe(57);
+  });
+
+  it('blurs the still and hides the title when it would be a spoiler', () => {
+    const onRevealSpoiler = jest.fn();
+    const onEpisodePress = jest.fn();
+    const { getByTestId, queryByText, getByText } = render(
+      <UpNextEpisodeSection
+        episode={baseEpisode}
+        onEpisodePress={onEpisodePress}
+        isSpoilerHidden
+        onRevealSpoiler={onRevealSpoiler}
+      />
+    );
+
+    expect(queryByText('Freedom Day')).toBeNull();
+    expect(getByText('Title hidden')).toBeTruthy();
+    expect(getByTestId('up-next-episode-card').props.accessibilityLabel).not.toContain(
+      'Freedom Day'
+    );
+
+    fireEvent.press(getByTestId('up-next-still-reveal'));
+    expect(onRevealSpoiler).toHaveBeenCalledTimes(1);
+    expect(onEpisodePress).not.toHaveBeenCalled();
   });
 });

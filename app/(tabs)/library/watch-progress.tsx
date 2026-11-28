@@ -477,6 +477,7 @@ export default function WatchProgressScreen() {
       onLongPress={handleLongPress}
       selectionMode={isSelectionMode}
       isSelected={isItemSelected(item.tvShowId)}
+      hideEpisodeTitle={!!preferences?.blurPlotSpoilers}
     />
   );
 

@@ -741,6 +741,39 @@ describe('TVDetailScreen', () => {
       expect(mockPush).toHaveBeenCalledWith('/(tabs)/discover/tv/10/season/1/episode/1');
     });
 
+    it('hides the up next episode under spoiler protection until it is revealed', () => {
+      mockPreferencesValue = { ...mockPreferencesValue, blurPlotSpoilers: true };
+      setShowState({
+        status: 'Returning Series',
+        seasons: regularSeasons,
+        next_episode_to_air: nextEpisode,
+      });
+
+      render(<TVDetailScreen />);
+      const latestProps = () => mockUpNextSection.mock.calls.at(-1)?.[0];
+      expect(latestProps().isSpoilerHidden).toBe(true);
+
+      act(() => latestProps().onRevealSpoiler());
+      expect(latestProps().isSpoilerHidden).toBe(false);
+    });
+
+    it('shows the up next episode when it is already watched or protection is off', () => {
+      setShowState({
+        status: 'Returning Series',
+        seasons: regularSeasons,
+        next_episode_to_air: nextEpisode,
+      });
+
+      render(<TVDetailScreen />);
+      expect(getUpNextProps().isSpoilerHidden).toBe(false);
+
+      mockUpNextSection.mockClear();
+      mockPreferencesValue = { ...mockPreferencesValue, blurPlotSpoilers: true };
+      mockTrackingEpisodes = { '1_1': { episodeId: 101 } };
+      render(<TVDetailScreen />);
+      expect(getUpNextProps().isSpoilerHidden).toBe(false);
+    });
+
     it('does not render the up next card when the show has ended', () => {
       setShowState({ status: 'Ended', seasons: regularSeasons, next_episode_to_air: nextEpisode });
 

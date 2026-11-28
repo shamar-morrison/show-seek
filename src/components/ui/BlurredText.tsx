@@ -29,6 +29,16 @@ interface BlurredTextProps {
   containerStyle?: StyleProp<ViewStyle>;
   /** When true, the text will be blurred */
   isBlurred: boolean;
+  /**
+   * Controls the reveal from outside (for example, one tap revealing a whole episode page).
+   * Left out, the text keeps its own reveal state.
+   */
+  revealed?: boolean;
+  /** Called when the covered text is tapped. */
+  onReveal?: () => void;
+  /** The cover's hint; defaults to "Tap to reveal plot". */
+  hint?: string;
+  testID?: string;
 }
 
 /**
@@ -42,10 +52,15 @@ export const BlurredText: React.FC<BlurredTextProps> = ({
   readMoreStyle,
   containerStyle,
   isBlurred,
+  revealed: revealedProp,
+  onReveal,
+  hint,
+  testID,
 }) => {
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
-  const [revealed, setRevealed] = useState(false);
+  const [revealedLocally, setRevealedLocally] = useState(false);
+  const revealed = revealedProp ?? revealedLocally;
   const [expanded, setExpanded] = useState(false);
   const [shouldTruncate, setShouldTruncate] = useState(false);
   const [measured, setMeasured] = useState(false);
@@ -72,7 +87,8 @@ export const BlurredText: React.FC<BlurredTextProps> = ({
 
   const handleReveal = () => {
     if (shouldBlur) {
-      setRevealed(true);
+      setRevealedLocally(true);
+      onReveal?.();
     }
   };
 
@@ -80,7 +96,12 @@ export const BlurredText: React.FC<BlurredTextProps> = ({
     <View style={containerStyle}>
       {/* Hidden text for measurement */}
       {!measured && (
-        <Text style={[style, styles.hiddenText]} onTextLayout={onTextLayout}>
+        <Text
+          style={[style, styles.hiddenText]}
+          onTextLayout={onTextLayout}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
           {text}
         </Text>
       )}
@@ -89,11 +110,17 @@ export const BlurredText: React.FC<BlurredTextProps> = ({
         activeOpacity={shouldBlur ? ACTIVE_OPACITY : 1}
         onPress={handleReveal}
         disabled={!shouldBlur}
+        accessibilityRole={shouldBlur ? 'button' : undefined}
+        accessibilityLabel={shouldBlur ? (hint ?? t('media.tapToRevealPlot')) : undefined}
+        testID={testID}
       >
         <View>
           <Text
             style={style}
             numberOfLines={shouldTruncate && !expanded ? numberOfLines : undefined}
+            // Covered text stays laid out (so revealing doesn't jump) but screen readers skip it.
+            accessibilityElementsHidden={shouldBlur}
+            importantForAccessibility={shouldBlur ? 'no-hide-descendants' : 'auto'}
           >
             {text}
           </Text>
@@ -102,7 +129,7 @@ export const BlurredText: React.FC<BlurredTextProps> = ({
           {shouldBlur && (
             <View style={styles.blurOverlay}>
               <View style={styles.hintContainer}>
-                <Text style={styles.hintText}>{t('media.tapToRevealPlot')}</Text>
+                <Text style={styles.hintText}>{hint ?? t('media.tapToRevealPlot')}</Text>
               </View>
             </View>
           )}

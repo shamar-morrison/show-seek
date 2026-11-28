@@ -1,3 +1,4 @@
+import { getReminderEpisodeTitlesHidden } from '@/src/services/reminderSpoilers';
 import { auditedGetDoc, auditedGetDocs } from '@/src/services/firestoreReadAudit';
 import { trackCreateReminder } from '@/src/services/analytics';
 import {
@@ -178,6 +179,7 @@ class ReminderService {
         return null;
       }
 
+      const hideEpisodeTitles = await getReminderEpisodeTitlesHidden();
       const notificationId = await Notifications.scheduleNotificationAsync({
         content: {
           title: this.getNotificationTitle(
@@ -190,7 +192,8 @@ class ReminderService {
             reminder.mediaType,
             effectiveTiming,
             'tvFrequency' in reminder ? reminder.tvFrequency : undefined,
-            'nextEpisode' in reminder ? reminder.nextEpisode : undefined
+            'nextEpisode' in reminder ? reminder.nextEpisode : undefined,
+            hideEpisodeTitles
           ),
           data: {
             mediaType: reminder.mediaType,
@@ -253,17 +256,20 @@ class ReminderService {
     mediaType: ReminderMediaType,
     timing: ReminderTiming,
     tvFrequency?: TVReminderFrequency,
-    nextEpisode?: NextEpisodeInfo
+    nextEpisode?: NextEpisodeInfo,
+    hideEpisodeTitles = false
   ): string {
     if (mediaType === 'tv') {
       const isEpisode = tvFrequency === 'every_episode';
       if (isEpisode && nextEpisode) {
         const episodeInfo = `S${nextEpisode.seasonNumber}E${nextEpisode.episodeNumber}`;
+        // Spoiler protection leaves the episode's title out.
+        const episodeTitle = hideEpisodeTitles ? '' : ` - "${nextEpisode.episodeName}"`;
         switch (timing) {
           case 'on_release_day':
-            return `${title} ${episodeInfo} - "${nextEpisode.episodeName}" airs today!`;
+            return `${title} ${episodeInfo}${episodeTitle} airs today!`;
           case '1_day_before':
-            return `${title} ${episodeInfo} - "${nextEpisode.episodeName}" airs tomorrow!`;
+            return `${title} ${episodeInfo}${episodeTitle} airs tomorrow!`;
           default:
             return `${title} ${episodeInfo} airs soon!`;
         }
@@ -427,6 +433,31 @@ class ReminderService {
   /**
    * Update reminder timing
    */
+  /**
+   * Reschedules every active per-episode reminder, so already scheduled notifications pick up a
+   * change to Spoiler protection. Each one is rescheduled on its own; a failure skips only it.
+   */
+  async rescheduleEpisodeReminders(userId: string): Promise<number> {
+    const reminders = await this.getActiveReminders(userId);
+    let rescheduled = 0;
+    for (const reminder of reminders) {
+      if (
+        reminder.mediaType !== 'tv' ||
+        reminder.tvFrequency !== 'every_episode' ||
+        !reminder.nextEpisode
+      ) {
+        continue;
+      }
+      try {
+        await this.updateReminder(reminder.id, reminder.reminderTiming, reminder);
+        rescheduled += 1;
+      } catch (error) {
+        console.error('[ReminderService] Failed to reschedule episode reminder', reminder.id, error);
+      }
+    }
+    return rescheduled;
+  }
+
   async updateReminder(
     reminderId: string,
     timing: ReminderTiming,

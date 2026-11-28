@@ -36,11 +36,23 @@ jest.mock('@/src/components/tv/seasonScreenStyles', () => ({
 
 // Mock EpisodeItem
 jest.mock('@/src/components/tv/EpisodeItem', () => ({
-  EpisodeItem: ({ episode, onPress }: { episode: { name: string }; onPress: () => void }) => {
+  EpisodeItem: ({
+    episode,
+    onPress,
+    isSpoilerHidden,
+    onRevealSpoiler,
+  }: {
+    episode: { name: string };
+    onPress: () => void;
+    isSpoilerHidden?: boolean;
+    onRevealSpoiler?: () => void;
+  }) => {
     const { Text, TouchableOpacity } = require('react-native');
     return (
       <TouchableOpacity onPress={onPress} testID={`episode-${episode.name}`}>
         <Text>{episode.name}</Text>
+        <Text testID={`episode-${episode.name}-spoiler`}>{String(!!isSpoilerHidden)}</Text>
+        <TouchableOpacity testID={`episode-${episode.name}-reveal`} onPress={onRevealSpoiler} />
       </TouchableOpacity>
     );
   },
@@ -396,5 +408,52 @@ describe('SeasonItem', () => {
     expect(onMarkAllUnwatched).toHaveBeenCalledTimes(1);
     expect(onMarkAllUnwatched.mock.calls[0][0].episodes).toHaveLength(1);
     alertMock.mockRestore();
+  });
+
+  describe('spoiler protection', () => {
+    beforeEach(() => {
+      // No progress, so the collapsed header shows the season summary.
+      mockUseSeasonProgress.mockReturnValue({ progress: null });
+    });
+
+    it('covers the summary of an unfinished season and reveals it on tap', () => {
+      const { getByTestId, queryByTestId } = renderWithProviders(
+        <SeasonItem {...defaultProps} spoilerProtection />
+      );
+
+      fireEvent.press(getByTestId('season-header-overview-1-reveal'));
+
+      expect(queryByTestId('season-header-overview-1-reveal')).toBeNull();
+    });
+
+    it('shows the summary when protection is off or the screen says it is safe', () => {
+      const off = renderWithProviders(<SeasonItem {...defaultProps} />);
+      expect(off.queryByTestId('season-header-overview-1-reveal')).toBeNull();
+      off.unmount();
+
+      const safe = renderWithProviders(
+        <SeasonItem {...defaultProps} spoilerProtection isOverviewHidden={false} />
+      );
+      expect(safe.queryByTestId('season-header-overview-1-reveal')).toBeNull();
+    });
+
+    it('hides only unwatched episodes and reveals one at a time', async () => {
+      const { getByTestId, findByTestId } = renderWithProviders(
+        <SeasonItem
+          {...defaultProps}
+          isExpanded
+          spoilerProtection
+          episodeTracking={{ episodes: { '1_1': {} }, metadata: {} } as any}
+        />
+      );
+
+      expect((await findByTestId('episode-Pilot-spoiler')).props.children).toBe('false');
+      expect(getByTestId('episode-Episode 2-spoiler').props.children).toBe('true');
+
+      fireEvent.press(getByTestId('episode-Episode 2-reveal'));
+      await waitFor(() =>
+        expect(getByTestId('episode-Episode 2-spoiler').props.children).toBe('false')
+      );
+    });
   });
 });

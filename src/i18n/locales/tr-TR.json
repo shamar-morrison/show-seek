@@ -597,6 +597,7 @@
     "limitReachedTitle": "Sınıra ulaşıldı",
     "limitReachedMessage": "Ücretsiz kullanıcılar en fazla {{max}} hatırlatıcı ayarlayabilir. Sınırsız hatırlatıcı için Premium'a yükseltin.",
     "nextEpisode": "Sonraki bölüm: S{{season}}B{{episode}} · {{title}}",
+    "nextEpisodeCode": "Sonraki bölüm: S{{season}}B{{episode}}",
     "noReleaseDate": "Yayın tarihi yok",
     "noUpcomingEpisodes": "Yaklaşan bölüm yok",
     "noUpcomingEpisodesOrSeasons": "Yaklaşan bölüm veya sezon prömiyeri yok",
@@ -843,8 +844,8 @@
     "markPreviousEpisodesDescription": "Bir bölümü işaretlediğinizde sezondaki önceki bölümleri otomatik olarak izlendi işaretler",
     "allowUnreleasedEpisodeWatches": "Yayınlanmamış bölüm izlemelerine izin ver",
     "allowUnreleasedEpisodeWatchesDescription": "Gelecek tarihli bölümleri resmi yayın tarihinden önce izlendi olarak işaretlemenizi sağlar",
-    "blurPlotSpoilers": "Film ve dizi konularını bulanıklaştır",
-    "blurPlotSpoilersDescription": "Sürprizleri kaçırmamak için konu özetlerini varsayılan olarak gizler. Görmek için dokunun.",
+    "blurPlotSpoilers": "Sürpriz koruması",
+    "blurPlotSpoilersDescription": "Film ve dizi konularını, izlemediğiniz bölümlerin başlıklarını, görsellerini ve özetlerini gizler. Görmek için dokunun.",
     "hideWatchedContent": "İzlenen içerikleri gizle",
     "hideWatchedContentDescription": "İzlenen film ve dizileri arama ve keşfet bölümünden kaldırır",
     "unableToLoadPreferences": "Tercihler yüklenemedi",
@@ -1861,9 +1862,9 @@
   },
   "whatsNew": {
     "title": "ShowSeek'te neler yeni?",
-    "continueWatchingFrom": {
-      "title": "En ileri bölümünüzden devam edin",
-      "description": "Bölüm mü atlıyorsunuz? İzleme ilerlemesi artık izlediğiniz en ileri bölümden sonraki bölümden devam edebilir ve dizinin kartı atladığınız bölümleri sayar. Ayarlar › İçerik › İzlemeye nereden devam edilsin bölümünden açın."
+    "spoilerProtection": {
+      "title": "Bölümler için sürpriz koruması",
+      "description": "Henüz yetişemediniz mi? Sürpriz koruması artık izlemediğiniz bölümlerin başlıklarını, görsellerini ve özetlerini de gizliyor. Gizli bir öğeyi görmek için ona dokunun. Konuları zaten bulanıklaştırıyorsanız açık. Değilse Ayarlar › Tercihler › Sürpriz koruması bölümünden açın."
     }
   },
   "posterPicker": {
@@ -2234,8 +2235,8 @@
     },
     "features": {
       "blur-spoilers": {
-        "description": "İncelemelerdeki sürprizleri gizleyin.",
-        "title": "Sürprizleri bulanıklaştır"
+        "description": "Konuları ve izlemediğiniz bölümleri dokunana kadar gizleyin.",
+        "title": "Sürpriz koruması"
       },
       "import-imdb": {
         "description": "IMDb puanlarınızı, listelerinizi ve kontrol kayıtlarınızı ShowSeek'e getirin.",
@@ -2598,5 +2599,10 @@
     "emptyTitle": "Gizli başlık yok",
     "emptyDescription": "Bir film veya diziye uzun basıp İlgilenmiyorum'u seçerek onu Keşfet'ten ve önerilerden çıkarabilirsiniz.",
     "unhide": "Göster"
+  },
+  "spoilers": {
+    "tapToReveal": "Görmek için dokun",
+    "reveal": "Sürprizleri göster",
+    "titleHidden": "Başlık gizli"
   }
 }

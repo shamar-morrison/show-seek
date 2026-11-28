@@ -77,6 +77,11 @@ jest.mock('expo-image', () => ({
   Image: 'Image',
 }));
 
+let mockSpoilerProtection = false;
+jest.mock('@/src/hooks/useSpoilerProtection', () => ({
+  useSpoilerProtection: () => ({ enabled: mockSpoilerProtection }),
+}));
+
 jest.mock('@/src/hooks/usePosterOverrides', () => ({
   usePosterOverrides: () => ({
     resolvePosterPath: (
@@ -181,6 +186,45 @@ describe('ReleaseCalendar', () => {
   beforeEach(() => {
     jest.setSystemTime(new Date(2026, 1, 10));
     jest.clearAllMocks();
+    mockSpoilerProtection = false;
+  });
+
+  it('leaves episode titles out under spoiler protection, keeping the episode codes', () => {
+    mockSpoilerProtection = true;
+    const releases = [
+      createRelease({
+        id: 111,
+        day: 12,
+        mediaType: 'tv',
+        title: 'Single Show',
+        nextEpisode: { seasonNumber: 3, episodeNumber: 7, episodeName: 'The Big Reveal' },
+      }),
+      createRelease({
+        id: 222,
+        day: 13,
+        mediaType: 'tv',
+        title: 'Grouped Show',
+        nextEpisode: { seasonNumber: 1, episodeNumber: 1, episodeName: 'Start' },
+      }),
+      createRelease({
+        id: 222,
+        day: 14,
+        mediaType: 'tv',
+        title: 'Grouped Show',
+        nextEpisode: { seasonNumber: 1, episodeNumber: 2, episodeName: 'Continue' },
+      }),
+    ];
+
+    const { queryByText, getAllByText } = renderWithProviders(
+      <ReleaseCalendar presentations={createPresentations(releases)} />
+    );
+    flushProgressiveRender();
+
+    expect(queryByText('The Big Reveal')).toBeNull();
+    expect(queryByText('Start')).toBeNull();
+    expect(queryByText('Continue')).toBeNull();
+    expect(getAllByText('Season 3 Episode 7')).toHaveLength(1);
+    expect(getAllByText('Season 1 Episode 2')).toHaveLength(1);
   });
 
   it('limits visible content rows and temporal tabs to the preview window', () => {

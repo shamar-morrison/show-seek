@@ -53,7 +53,7 @@ export interface UserPreferences {
   autoAddToWatching: boolean;
   autoAddToAlreadyWatched: boolean;
   autoRemoveFromShouldWatch: boolean; // Remove movies from Should Watch when rated or marked as watched
-  blurPlotSpoilers: boolean; // Android only - blur movie/TV plot summaries
+  blurPlotSpoilers: boolean; // Premium "Spoiler protection": covers plots and unwatched episodes' titles, stills and summaries
   showListIndicators: boolean; // Show bookmark badge on cards when item is in a list
   copyInsteadOfMove: boolean; // Bulk add behavior on list detail screens (true = copy, false = move)
   homeScreenLists?: HomeScreenListItem[]; // Optional, falls back to defaults

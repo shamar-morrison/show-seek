@@ -420,6 +420,11 @@ export const useDetailStyles = () =>
       color: COLORS.text,
       fontFamily: FONT_FAMILY.semiBold,
     },
+    relatedEpisodeTitleHidden: {
+      color: COLORS.textSecondary,
+      fontFamily: FONT_FAMILY.medium,
+      fontStyle: 'italic',
+    },
     currentEpisodeBorder: {
       borderWidth: 2,
       borderColor: accentColor,

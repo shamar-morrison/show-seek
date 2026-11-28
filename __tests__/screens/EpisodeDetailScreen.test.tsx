@@ -22,10 +22,16 @@ const mockAddToListPresent = jest.fn();
 const mockRefreshEpisodeListEntries = jest.fn();
 let mockLists: { id: string; items: Record<string, unknown> }[] = [];
 let mockIsWatched = false;
-let mockPreferences = {
+let mockPreferences: {
+  showOriginalTitles: boolean;
+  allowUnreleasedEpisodeWatches: boolean;
+  blurPlotSpoilers?: boolean;
+} = {
   showOriginalTitles: false,
   allowUnreleasedEpisodeWatches: false,
 };
+let mockStills: { file_path: string }[] = [];
+let mockRelatedEpisodesProps: any = null;
 let mockUseMediaNoteValue: any = {
   note: null,
   hasNote: false,
@@ -121,7 +127,7 @@ const setMockQueries = (episodeOverrides: Partial<typeof mockEpisode> = {}) => {
 
     if (lastKey === 'images') {
       return {
-        data: { stills: [] },
+        data: { stills: mockStills },
         isLoading: false,
         isError: false,
         error: null,
@@ -428,7 +434,10 @@ jest.mock('@/src/components/detail/CastSection', () => ({ CastSection: () => nul
 jest.mock('@/src/components/detail/CrewSection', () => ({ CrewSection: () => null }));
 jest.mock('@/src/components/detail/PhotosSection', () => ({ PhotosSection: () => null }));
 jest.mock('@/src/components/detail/RelatedEpisodesSection', () => ({
-  RelatedEpisodesSection: () => null,
+  RelatedEpisodesSection: (props: any) => {
+    mockRelatedEpisodesProps = props;
+    return null;
+  },
 }));
 jest.mock('@/src/components/detail/VideosSection', () => ({ VideosSection: () => null }));
 
@@ -438,6 +447,8 @@ describe('EpisodeDetailScreen', () => {
     mockNavigationState = { index: 0, routes: [] };
     mockIsWatched = false;
     mockSeasonProgress = null;
+    mockStills = [];
+    mockRelatedEpisodesProps = null;
     mockLists = [{ id: 'currently-watching', items: {} }];
     mockPreferences = {
       showOriginalTitles: false,
@@ -836,5 +847,65 @@ describe('EpisodeDetailScreen', () => {
 
     expect(mockNoteModalPresent).not.toHaveBeenCalled();
     alertSpy.mockRestore();
+  });
+
+  describe('spoiler protection', () => {
+    beforeEach(() => {
+      mockPreferences = { ...mockPreferences, blurPlotSpoilers: true };
+      mockStills = [{ file_path: '/still-a.jpg' }];
+    });
+
+    // The hero still is the first image on the page.
+    const heroImage = (root: any) => root.findAll((node: any) => node.type === 'Image')[0];
+
+    it('hides an unwatched episode until any part of the page is tapped', () => {
+      const { getByTestId, queryByText, getByText, queryByTestId, UNSAFE_root } = render(
+        <EpisodeDetailScreen />
+      );
+
+      expect(queryByText('Pilot')).toBeNull();
+      expect(getByTestId('episode-title-reveal')).toBeTruthy();
+      expect(heroImage(UNSAFE_root).props.blurRadius).toBe(40);
+      expect(getByTestId('episode-photos-reveal')).toBeTruthy();
+      expect(getByTestId('episode-overview')).toBeTruthy();
+      expect(mockRelatedEpisodesProps).toMatchObject({
+        spoilerProtection: true,
+        isCurrentRevealed: false,
+      });
+
+      fireEvent.press(getByTestId('episode-title-reveal'));
+
+      expect(getByText('Pilot')).toBeTruthy();
+      expect(heroImage(UNSAFE_root).props.blurRadius).toBeUndefined();
+      expect(queryByTestId('episode-photos-reveal')).toBeNull();
+      expect(queryByTestId('episode-hero-still-reveal')).toBeNull();
+      expect(mockRelatedEpisodesProps.isCurrentRevealed).toBe(true);
+    });
+
+    it('reveals the page from the blurred still too', () => {
+      const { getByTestId, getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByTestId('episode-hero-still-reveal'));
+
+      expect(getByText('Pilot')).toBeTruthy();
+    });
+
+    it('shows a watched episode normally', () => {
+      mockIsWatched = true;
+      const { getByText, queryByTestId } = render(<EpisodeDetailScreen />);
+
+      expect(getByText('Pilot')).toBeTruthy();
+      expect(queryByTestId('episode-title-reveal')).toBeNull();
+      expect(queryByTestId('episode-photos-reveal')).toBeNull();
+    });
+
+    it('hides nothing when protection is off', () => {
+      mockPreferences = { ...mockPreferences, blurPlotSpoilers: false };
+      const { getByText, queryByTestId } = render(<EpisodeDetailScreen />);
+
+      expect(getByText('Pilot')).toBeTruthy();
+      expect(queryByTestId('episode-hero-still-reveal')).toBeNull();
+      expect(mockRelatedEpisodesProps.spoilerProtection).toBe(false);
+    });
   });
 });

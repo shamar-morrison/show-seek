@@ -84,6 +84,8 @@ jest.mock('@/src/hooks/useProgressiveRender', () => ({
 }));
 
 let mockSeasonActionOrder: string[] | undefined;
+let mockSpoilerProtection = false;
+let mockEpisodeItemProps: any[] = [];
 
 jest.mock('@/src/hooks/usePreferences', () => ({
   usePreferences: () => ({
@@ -93,6 +95,7 @@ jest.mock('@/src/hooks/usePreferences', () => ({
       allowUnreleasedEpisodeWatches: false,
       showOriginalTitles: false,
       seasonActionOrder: mockSeasonActionOrder,
+      blurPlotSpoilers: mockSpoilerProtection,
     },
   }),
 }));
@@ -201,7 +204,10 @@ jest.mock('@/src/components/ui/Toast', () => {
 });
 
 jest.mock('@/src/components/tv/EpisodeItem', () => ({
-  EpisodeItem: () => null,
+  EpisodeItem: (props: any) => {
+    mockEpisodeItemProps.push(props);
+    return null;
+  },
 }));
 
 jest.mock('@/src/components/tv/SeasonItem', () => ({
@@ -708,6 +714,71 @@ describe('TVSeasonsScreen season actions', () => {
       expect(screen.getByText('Specials')).toBeTruthy();
       expect(screen.getByText('Book One: Water')).toBeTruthy();
       expect(screen.getByText('Season 12')).toBeTruthy();
+    });
+  });
+
+  describe('spoiler protection', () => {
+    const twoEpisodeSeason = () => {
+      const season = buildSeason('Season summary');
+      return {
+        ...season,
+        episode_count: 2,
+        episodes: [
+          ...season.episodes,
+          { ...season.episodes[0], id: 12, episode_number: 2, name: 'Episode 2' },
+        ],
+      };
+    };
+    const latestPropsFor = (episodeNumber: number) =>
+      [...mockEpisodeItemProps]
+        .reverse()
+        .find((props) => props.episode.episode_number === episodeNumber);
+
+    beforeEach(() => {
+      mockSpoilerProtection = true;
+      mockEpisodeItemProps = [];
+      mockEpisodeTracking = { episodes: { '1_1': { seasonNumber: 1, episodeNumber: 1 } } };
+    });
+
+    afterEach(() => {
+      mockSpoilerProtection = false;
+      mockEpisodeTracking = null;
+    });
+
+    it('hides only unwatched episodes and reveals one when asked', () => {
+      mockQueries('Season summary', [twoEpisodeSeason()]);
+      renderWithProviders(<TVSeasonsScreen />);
+
+      expect(latestPropsFor(1).isSpoilerHidden).toBe(false);
+      expect(latestPropsFor(2).isSpoilerHidden).toBe(true);
+
+      act(() => latestPropsFor(2).onRevealSpoiler());
+      expect(latestPropsFor(2).isSpoilerHidden).toBe(false);
+    });
+
+    it('covers the summary of a season with unwatched episodes until tapped', () => {
+      mockQueries('Season summary', [twoEpisodeSeason()]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      fireEvent.press(screen.getByTestId('season-overview-1-reveal'));
+
+      expect(screen.queryByTestId('season-overview-1-reveal')).toBeNull();
+    });
+
+    it('shows the summary once every aired episode is watched', () => {
+      mockQueries('Season summary');
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      expect(screen.queryByTestId('season-overview-1-reveal')).toBeNull();
+    });
+
+    it('hides nothing when protection is off', () => {
+      mockSpoilerProtection = false;
+      mockQueries('Season summary', [twoEpisodeSeason()]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      expect(latestPropsFor(2).isSpoilerHidden).toBe(false);
+      expect(screen.queryByTestId('season-overview-1-reveal')).toBeNull();
     });
   });
 });

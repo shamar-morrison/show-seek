@@ -1,5 +1,6 @@
 import { getImageUrl, TMDB_IMAGE_SIZES, type Episode } from '@/src/api/tmdb';
-import { MediaImage } from '@/src/components/ui/MediaImage';
+import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
+import { useSpoilerReveal } from '@/src/hooks/useSpoilerProtection';
 import {
   HORIZONTAL_LIST_CONTENT_STYLE,
   HORIZONTAL_SCROLL_PROPS,
@@ -14,9 +15,19 @@ import { useDetailStyles } from './detailStyles';
 import type { RelatedEpisodesSectionProps } from './types';
 
 export const RelatedEpisodesSection = memo<RelatedEpisodesSectionProps>(
-  ({ episodes, currentEpisodeNumber, seasonNumber, watchedEpisodes, onEpisodePress, style }) => {
+  ({
+    episodes,
+    currentEpisodeNumber,
+    seasonNumber,
+    watchedEpisodes,
+    onEpisodePress,
+    style,
+    spoilerProtection = false,
+    isCurrentRevealed = false,
+  }) => {
     const { t } = useTranslation();
     const styles = useDetailStyles();
+    const { isRevealed, reveal } = useSpoilerReveal();
 
     // Sort episodes by episode number
     const sortedEpisodes = useMemo(() => {
@@ -43,6 +54,11 @@ export const RelatedEpisodesSection = memo<RelatedEpisodesSectionProps>(
             const isCurrent = episode.episode_number === currentEpisodeNumber;
             const episodeKey = `${seasonNumber}_${episode.episode_number}`;
             const isWatched = watchedEpisodes[episodeKey];
+            const isSpoilerHidden =
+              spoilerProtection &&
+              !isWatched &&
+              !isRevealed(episodeKey) &&
+              !(isCurrent && isCurrentRevealed);
 
             const episodeNumberLabel = t('media.episodeNumber', { number: episode.episode_number });
 
@@ -54,6 +70,8 @@ export const RelatedEpisodesSection = memo<RelatedEpisodesSectionProps>(
                 isWatched={isWatched}
                 onPress={onEpisodePress}
                 episodeNumberLabel={episodeNumberLabel}
+                isSpoilerHidden={isSpoilerHidden}
+                onRevealSpoiler={() => reveal(episodeKey)}
               />
             );
           })}
@@ -69,7 +87,9 @@ export const RelatedEpisodesSection = memo<RelatedEpisodesSectionProps>(
         prevProps.episodes[0]?.id === nextProps.episodes[0]?.id) &&
       JSON.stringify(prevProps.watchedEpisodes) === JSON.stringify(nextProps.watchedEpisodes) &&
       prevProps.onEpisodePress === nextProps.onEpisodePress &&
-      prevProps.style === nextProps.style
+      prevProps.style === nextProps.style &&
+      prevProps.spoilerProtection === nextProps.spoilerProtection &&
+      prevProps.isCurrentRevealed === nextProps.isCurrentRevealed
     );
   }
 );
@@ -82,41 +102,63 @@ const EpisodeCard = memo<{
   isWatched: boolean;
   onPress: (episodeNumber: number) => void;
   episodeNumberLabel: string;
-}>(({ episode, isCurrent, isWatched, onPress, episodeNumberLabel }) => {
-  const styles = useDetailStyles();
-  const stillUrl = getImageUrl(episode.still_path, TMDB_IMAGE_SIZES.backdrop.small);
+  isSpoilerHidden: boolean;
+  onRevealSpoiler: () => void;
+}>(
+  ({
+    episode,
+    isCurrent,
+    isWatched,
+    onPress,
+    episodeNumberLabel,
+    isSpoilerHidden,
+    onRevealSpoiler,
+  }) => {
+    const { t } = useTranslation();
+    const styles = useDetailStyles();
+    const stillUrl = getImageUrl(episode.still_path, TMDB_IMAGE_SIZES.backdrop.small);
 
-  const handlePress = useCallback(() => {
-    onPress(episode.episode_number);
-  }, [episode.episode_number, onPress]);
+    const handlePress = useCallback(() => {
+      onPress(episode.episode_number);
+    }, [episode.episode_number, onPress]);
 
-  return (
-    <TouchableOpacity
-      style={[styles.relatedEpisodeCard, isCurrent && styles.currentEpisodeBorder]}
-      onPress={handlePress}
-      activeOpacity={ACTIVE_OPACITY}
-      disabled={isCurrent} // Don't navigate to current episode
-    >
-      <View style={{ position: 'relative' }}>
-        <MediaImage
-          source={{ uri: stillUrl }}
-          style={styles.relatedEpisodeStill}
-          contentFit="cover"
-        />
-        {isWatched && (
-          <View style={styles.relatedEpisodeWatchedOverlay}>
-            <AppIcon icon={Tick02Icon} size={16} color="#fff" />
-          </View>
-        )}
-      </View>
-      <View style={styles.relatedEpisodeInfo}>
-        <Text style={styles.relatedEpisodeNumber}>{episodeNumberLabel}</Text>
-        <Text style={styles.relatedEpisodeTitle} numberOfLines={2}>
-          {episode.name}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-});
+    return (
+      <TouchableOpacity
+        style={[styles.relatedEpisodeCard, isCurrent && styles.currentEpisodeBorder]}
+        onPress={handlePress}
+        activeOpacity={ACTIVE_OPACITY}
+        disabled={isCurrent} // Don't navigate to current episode
+      >
+        <View style={{ position: 'relative' }}>
+          <SpoilerImage
+            source={{ uri: stillUrl }}
+            style={styles.relatedEpisodeStill}
+            contentFit="cover"
+            hidden={isSpoilerHidden}
+            onReveal={onRevealSpoiler}
+            testID={`related-episode-still-${episode.episode_number}`}
+          />
+          {isWatched && (
+            <View style={styles.relatedEpisodeWatchedOverlay}>
+              <AppIcon icon={Tick02Icon} size={16} color="#fff" />
+            </View>
+          )}
+        </View>
+        <View style={styles.relatedEpisodeInfo}>
+          <Text style={styles.relatedEpisodeNumber}>{episodeNumberLabel}</Text>
+          <Text
+            style={[
+              styles.relatedEpisodeTitle,
+              isSpoilerHidden && styles.relatedEpisodeTitleHidden,
+            ]}
+            numberOfLines={2}
+          >
+            {isSpoilerHidden ? t('spoilers.titleHidden') : episode.name}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+);
 
 EpisodeCard.displayName = 'EpisodeCard';

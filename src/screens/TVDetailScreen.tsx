@@ -1,3 +1,4 @@
+import { useEpisodeSpoilers } from '@/src/hooks/useSpoilerProtection';
 import { getImageUrl, TMDB_IMAGE_SIZES, tmdbApi, type Season, type Video } from '@/src/api/tmdb';
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
 import { CastSection } from '@/src/components/detail/CastSection';
@@ -110,6 +111,10 @@ export default function TVDetailScreen() {
   const showToastWithAction = useCallback((message: string, action?: ToastAction) => {
     toastRef.current?.show(message, { action });
   }, []);
+  // Spoiler protection for the Up Next card (the next episode to air is almost never watched).
+  const { isEpisodeHidden } = useEpisodeSpoilers(tvId);
+  const [isUpNextRevealed, setIsUpNextRevealed] = useState(false);
+  const revealUpNext = useCallback(() => setIsUpNextRevealed(true), []);
   const { scrollY, scrollViewProps } = useAnimatedScrollHeader();
   const isAccountRequired = useAccountRequired();
   const queryClient = useQueryClient();
@@ -653,6 +658,11 @@ export default function TVDetailScreen() {
           {upNextEpisode ? (
             <UpNextEpisodeSection
               episode={upNextEpisode}
+              isSpoilerHidden={
+                !isUpNextRevealed &&
+                isEpisodeHidden(upNextEpisode.season_number, upNextEpisode.episode_number)
+              }
+              onRevealSpoiler={revealUpNext}
               onEpisodePress={handleUpNextEpisodePress}
             />
           ) : null}

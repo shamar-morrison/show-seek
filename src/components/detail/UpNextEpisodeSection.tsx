@@ -1,5 +1,5 @@
 import { getImageUrl, TMDB_IMAGE_SIZES } from '@/src/api/tmdb';
-import { MediaImage } from '@/src/components/ui/MediaImage';
+import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -24,7 +24,7 @@ import type { UpNextEpisodeSectionProps } from './types';
  * MediaImage renders a placeholder when the episode has no still_path.
  */
 export const UpNextEpisodeSection = memo<UpNextEpisodeSectionProps>(
-  ({ episode, onEpisodePress, style }) => {
+  ({ episode, onEpisodePress, style, isSpoilerHidden = false, onRevealSpoiler }) => {
     const { t } = useTranslation();
     const { accentColor } = useAccentColor();
 
@@ -36,6 +36,8 @@ export const UpNextEpisodeSection = memo<UpNextEpisodeSectionProps>(
       season: episode.season_number,
       episode: episode.episode_number,
     })} • ${episode.air_date ? formatTmdbDate(episode.air_date) : t('common.tba')}`;
+
+    const title = isSpoilerHidden ? t('spoilers.titleHidden') : episode.name;
 
     const handlePress = useCallback(() => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -49,19 +51,22 @@ export const UpNextEpisodeSection = memo<UpNextEpisodeSectionProps>(
         activeOpacity={ACTIVE_OPACITY}
         testID="up-next-episode-card"
         accessibilityRole="button"
-        accessibilityLabel={`${t('media.upNext')}: ${episode.name}`}
+        accessibilityLabel={`${t('media.upNext')}: ${title}`}
       >
-        <MediaImage
+        <SpoilerImage
           source={{ uri: stillUrl }}
           style={styles.still}
           contentFit="cover"
           placeholderType="tv"
           placeholderBackgroundColor={COLORS.surfaceLight}
+          hidden={isSpoilerHidden}
+          onReveal={onRevealSpoiler}
+          testID="up-next-still"
         />
         <View style={styles.info}>
           <Text style={[styles.upNextLabel, { color: accentColor }]}>{t('media.upNext')}</Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {episode.name}
+          <Text style={[styles.title, isSpoilerHidden && styles.titleHidden]} numberOfLines={1}>
+            {title}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1}>
             {subtitle}
@@ -114,6 +119,11 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontFamily: FONT_FAMILY.bold,
     color: COLORS.text,
+  },
+  titleHidden: {
+    color: COLORS.textSecondary,
+    fontFamily: FONT_FAMILY.medium,
+    fontStyle: 'italic',
   },
   subtitle: {
     fontSize: 12.5,

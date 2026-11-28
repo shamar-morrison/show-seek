@@ -18,7 +18,11 @@ import { AnimatedScrollHeader } from '@/src/components/ui/AnimatedScrollHeader';
 import { ExpandableText } from '@/src/components/ui/ExpandableText';
 import AppErrorState from '@/src/components/ui/AppErrorState';
 import { FullScreenLoading } from '@/src/components/ui/FullScreenLoading';
-import { MediaImage } from '@/src/components/ui/MediaImage';
+import { BlurredText } from '@/src/components/ui/BlurredText';
+import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
+import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
+import { getSpoilerSafeEpisodeTitle } from '@/src/utils/episodeSpoilers';
 import { SectionSeparator } from '@/src/components/ui/SectionSeparator';
 import Toast, { ToastRef } from '@/src/components/ui/Toast';
 import UserRating from '@/src/components/UserRating';
@@ -80,6 +84,7 @@ import {
   StarIcon,
   Note01Icon,
   Tick02Icon,
+  ViewOffSlashIcon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -149,6 +154,13 @@ export default function EpisodeDetailScreen() {
 
   const { data: episodeTracking } = useShowEpisodeTracking(tvId);
   const { isWatched } = useIsEpisodeWatched(tvId, seasonNumber, episodeNumber);
+  // Spoiler protection: an unwatched episode's still, title, summary, photos and videos stay
+  // covered until any of them is tapped, which reveals the whole page. Watched data that hasn't
+  // loaded yet counts as unwatched, so nothing flashes.
+  const { enabled: spoilerProtection } = useSpoilerProtection();
+  const [isSpoilerRevealed, setIsSpoilerRevealed] = useState(false);
+  const isSpoilerHidden = spoilerProtection && !isWatched && !isSpoilerRevealed;
+  const revealSpoilers = useCallback(() => setIsSpoilerRevealed(true), []);
   const markWatched = useMarkEpisodeWatched();
   const markUnwatched = useMarkEpisodeUnwatched();
 
@@ -656,7 +668,14 @@ export default function EpisodeDetailScreen() {
       >
         {/* Hero Section */}
         <View style={detailStyles.episodeHeroContainer}>
-          <MediaImage source={{ uri: stillUrl }} style={styles.heroImage} contentFit="cover" />
+          <SpoilerImage
+            source={{ uri: stillUrl }}
+            style={styles.heroImage}
+            contentFit="cover"
+            hidden={isSpoilerHidden}
+            onReveal={revealSpoilers}
+            testID="episode-hero-still"
+          />
           <LinearGradient colors={['transparent', COLORS.background]} style={styles.heroGradient} />
 
           {/* Back Button */}
@@ -689,7 +708,24 @@ export default function EpisodeDetailScreen() {
           </View>
 
           {/* Episode Title */}
-          <Text style={styles.title}>{episode.name}</Text>
+          {isSpoilerHidden ? (
+            // Tappable, so an episode with no still or summary can still be revealed.
+            <TouchableOpacity
+              style={styles.hiddenTitleRow}
+              onPress={revealSpoilers}
+              activeOpacity={ACTIVE_OPACITY}
+              accessibilityRole="button"
+              accessibilityLabel={t('spoilers.reveal')}
+              testID="episode-title-reveal"
+            >
+              <Text style={styles.titleHiddenText}>
+                {getSpoilerSafeEpisodeTitle(episode.name, episodeNumber, true, t)}
+              </Text>
+              <AppIcon icon={ViewOffSlashIcon} size={20} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.title}>{episode.name}</Text>
+          )}
 
           {/* Meta Information */}
           <View style={styles.metaRow}>
@@ -884,11 +920,24 @@ export default function EpisodeDetailScreen() {
           {episode.overview && (
             <View style={styles.overviewSection}>
               <Text style={detailStyles.sectionTitle}>{t('media.overview')}</Text>
-              <ExpandableText
-                text={episode.overview}
-                style={[styles.overviewText, { marginBottom: SPACING.s }]}
-                readMoreStyle={[detailStyles.readMore, { color: accentColor }]}
-              />
+              {spoilerProtection ? (
+                <BlurredText
+                  text={episode.overview}
+                  style={[styles.overviewText, { marginBottom: SPACING.s }]}
+                  readMoreStyle={[detailStyles.readMore, { color: accentColor }]}
+                  isBlurred={!isWatched}
+                  revealed={isSpoilerRevealed}
+                  onReveal={revealSpoilers}
+                  hint={t('spoilers.tapToReveal')}
+                  testID="episode-overview"
+                />
+              ) : (
+                <ExpandableText
+                  text={episode.overview}
+                  style={[styles.overviewText, { marginBottom: SPACING.s }]}
+                  readMoreStyle={[detailStyles.readMore, { color: accentColor }]}
+                />
+              )}
             </View>
           )}
 
@@ -924,11 +973,16 @@ export default function EpisodeDetailScreen() {
           {/* Episode Stills */}
           {images?.stills && images.stills.length > 0 && (
             <>
-              <PhotosSection
-                images={images.stills}
-                onPhotoPress={handlePhotoPress}
+              <SpoilerCover
+                hidden={isSpoilerHidden}
+                onReveal={revealSpoilers}
                 style={{ marginTop: SPACING.l }}
-              />
+                bleed={SPACING.l}
+                hint={`${t('media.photos')} · ${t('spoilers.tapToReveal')}`}
+                testID="episode-photos"
+              >
+                <PhotosSection images={images.stills} onPhotoPress={handlePhotoPress} />
+              </SpoilerCover>
               <SectionSeparator />
             </>
           )}
@@ -936,7 +990,16 @@ export default function EpisodeDetailScreen() {
           {/* Videos Section */}
           {videos.length > 0 && (
             <>
-              <VideosSection videos={videos} onVideoPress={handleVideoPress} />
+              {/* Video names often carry the episode's title ("Inside the Episode: ..."). */}
+              <SpoilerCover
+                hidden={isSpoilerHidden}
+                onReveal={revealSpoilers}
+                bleed={SPACING.l}
+                hint={`${t('media.videos')} · ${t('spoilers.tapToReveal')}`}
+                testID="episode-videos"
+              >
+                <VideosSection videos={videos} onVideoPress={handleVideoPress} />
+              </SpoilerCover>
               <SectionSeparator />
             </>
           )}
@@ -951,6 +1014,8 @@ export default function EpisodeDetailScreen() {
                 tvId={tvId}
                 watchedEpisodes={watchedEpisodesMap}
                 onEpisodePress={handleRelatedEpisodePress}
+                spoilerProtection={spoilerProtection}
+                isCurrentRevealed={isSpoilerRevealed}
               />
             </>
           )}
@@ -1042,6 +1107,17 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     color: COLORS.text,
     marginBottom: SPACING.m,
+  },
+  hiddenTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.s,
+    marginBottom: SPACING.m,
+  },
+  titleHiddenText: {
+    fontSize: FONT_SIZE.xl,
+    fontFamily: FONT_FAMILY.bold,
+    color: COLORS.textSecondary,
   },
   metaRow: {
     flexDirection: 'row',

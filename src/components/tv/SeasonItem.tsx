@@ -16,6 +16,9 @@ import type { RatingItem } from '@/src/services/RatingService';
 import type { TVShowEpisodeTracking } from '@/src/types/episodeTracking';
 import { hasEpisodeAired } from '@/src/utils/dateUtils';
 import { getMarkableEpisodes } from '@/src/utils/episodeEligibility';
+import { isSeasonSummarySpoiler } from '@/src/utils/episodeSpoilers';
+import { useSpoilerReveal } from '@/src/hooks/useSpoilerProtection';
+import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import * as Haptics from 'expo-haptics';
 import type { TFunction } from 'i18next';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -68,6 +71,14 @@ export interface SeasonItemProps {
   currentListCount: number;
   showEpisodes?: boolean;
   bulkActionState?: BulkSeasonActionState;
+  /**
+   * Spoiler protection for the season summary. Screens that remember reveals pass these; left
+   * out, the summary is covered until every aired episode is watched and reveals are kept here.
+   */
+  isOverviewHidden?: boolean;
+  onRevealOverview?: () => void;
+  /** Spoiler protection is on: cover unwatched episodes and unfinished season summaries. */
+  spoilerProtection?: boolean;
   t: TFunction;
 }
 
@@ -102,12 +113,28 @@ export const SeasonItem = memo<SeasonItemProps>(
     currentListCount,
     showEpisodes = true,
     bulkActionState,
+    isOverviewHidden,
+    onRevealOverview,
+    spoilerProtection = false,
     t,
   }) => {
     const { accentColor } = useAccentColor();
     const styles = useSeasonScreenStyles();
     const posterUrl = getImageUrl(season.poster_path, TMDB_IMAGE_SIZES.poster.small);
     const seasonEpisodes = season.episodes || EMPTY_EPISODES;
+    const { isRevealed: isSpoilerRevealed, reveal: revealSpoiler } = useSpoilerReveal();
+    const overviewHidden =
+      isOverviewHidden ??
+      (!isSpoilerRevealed('season') &&
+        isSeasonSummarySpoiler(
+          spoilerProtection,
+          episodeTracking?.episodes,
+          season.season_number,
+          seasonEpisodes
+            .filter((episode) => hasEpisodeAired(episode.air_date))
+            .map((episode) => episode.episode_number)
+        ));
+    const handleRevealOverview = onRevealOverview ?? (() => revealSpoiler('season'));
     const { progress } = useSeasonProgress(
       tvId,
       season.season_number,
@@ -275,9 +302,16 @@ export const SeasonItem = memo<SeasonItemProps>(
               </View>
             )}
             {season.overview && !isExpanded && !progress && (
-              <Text style={styles.seasonOverview} numberOfLines={2}>
-                {season.overview}
-              </Text>
+              <SpoilerCover
+                hidden={overviewHidden}
+                onReveal={handleRevealOverview}
+                coverColor={COLORS.surface}
+                testID={`season-header-overview-${season.season_number}`}
+              >
+                <Text style={styles.seasonOverview} numberOfLines={2}>
+                  {season.overview}
+                </Text>
+              </SpoilerCover>
             )}
           </View>
 
@@ -318,7 +352,11 @@ export const SeasonItem = memo<SeasonItemProps>(
 
         {shouldShowEpisodeList && (
           <View style={styles.episodesContainer}>
-            {season.overview && <Text style={styles.seasonFullOverview}>{season.overview}</Text>}
+            {season.overview && (
+              <SpoilerCover hidden={overviewHidden} onReveal={handleRevealOverview}>
+                <Text style={styles.seasonFullOverview}>{season.overview}</Text>
+              </SpoilerCover>
+            )}
 
             {isLoading && (
               <View style={styles.episodesLoadingContainer}>
@@ -330,6 +368,8 @@ export const SeasonItem = memo<SeasonItemProps>(
               seasonEpisodes.map((episode: Episode) => {
                 const episodeKey = `${season.season_number}_${episode.episode_number}`;
                 const isWatched = episodeTracking?.episodes?.[episodeKey];
+                const isSpoilerHidden =
+                  spoilerProtection && !isWatched && !isSpoilerRevealed(episodeKey);
                 const isPending =
                   (markWatchedPending &&
                     markWatchedVariables?.episodeNumber === episode.episode_number &&
@@ -361,6 +401,8 @@ export const SeasonItem = memo<SeasonItemProps>(
                     allowUnreleasedEpisodeWatches={allowUnreleasedEpisodeWatches}
                     userRating={userRating}
                     formatDate={formatDate}
+                    isSpoilerHidden={isSpoilerHidden}
+                    onRevealSpoiler={() => revealSpoiler(episodeKey)}
                     onPress={() => onEpisodePress(episode, season.season_number)}
                     onMarkWatched={() => {
                       // Check if this will complete the season

@@ -1,3 +1,4 @@
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import {
   BaseReminderModal,
   DevModeBanner,
@@ -85,6 +86,7 @@ export default function TVReminderModal({
   onShowToast,
 }: TVReminderModalProps) {
   const { t } = useTranslation();
+  const { enabled: hideEpisodeTitle } = useSpoilerProtection();
   const { accentColor } = useAccentColor();
   const sharedStyles = useReminderModalStyles();
   const [selectedFrequency, setSelectedFrequency] = useState<TVReminderFrequency>(
@@ -275,11 +277,17 @@ export default function TVReminderModal({
             </Text>
             {canSetEpisodeReminder && nextEpisode ? (
               <Text style={styles.frequencyDescription}>
-                {t('reminder.nextEpisode', {
-                  season: nextEpisode.seasonNumber,
-                  episode: nextEpisode.episodeNumber,
-                  title: nextEpisode.episodeName,
-                })}
+                {/* Spoiler protection leaves the unaired episode's title out. */}
+                {hideEpisodeTitle
+                  ? t('reminder.nextEpisodeCode', {
+                      season: nextEpisode.seasonNumber,
+                      episode: nextEpisode.episodeNumber,
+                    })
+                  : t('reminder.nextEpisode', {
+                      season: nextEpisode.seasonNumber,
+                      episode: nextEpisode.episodeNumber,
+                      title: nextEpisode.episodeName,
+                    })}
               </Text>
             ) : (
               <Text style={[styles.frequencyDescription, sharedStyles.warningText]}>

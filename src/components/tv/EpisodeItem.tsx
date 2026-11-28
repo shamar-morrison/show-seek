@@ -1,6 +1,7 @@
 import type { Episode } from '@/src/api/tmdb';
 import { getImageUrl, TMDB_IMAGE_SIZES } from '@/src/api/tmdb';
-import { MediaImage } from '@/src/components/ui/MediaImage';
+import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
+import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
 import { ACTIVE_OPACITY, COLORS } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import * as Haptics from 'expo-haptics';
@@ -34,6 +35,10 @@ export interface EpisodeItemProps {
   listMembership: Record<string, boolean>;
   firstAirDate?: string;
   voteAverage?: number;
+  /** Spoiler protection: hide this unwatched episode's still, title and summary. */
+  isSpoilerHidden?: boolean;
+  /** Reveals this episode for the rest of the screen visit. */
+  onRevealSpoiler?: () => void;
 }
 
 export const EpisodeItem = memo<EpisodeItemProps>(
@@ -50,6 +55,8 @@ export const EpisodeItem = memo<EpisodeItemProps>(
     onMarkWatched,
     onMarkUnwatched,
     t,
+    isSpoilerHidden = false,
+    onRevealSpoiler,
   }) => {
     const styles = useSeasonScreenStyles();
     const { accentColor } = useAccentColor();
@@ -81,10 +88,13 @@ export const EpisodeItem = memo<EpisodeItemProps>(
                 <AppIcon icon={Tick02Icon} size={24} color={COLORS.success} />
               </View>
             )}
-            <MediaImage
+            <SpoilerImage
               source={{ uri: stillUrl }}
               style={[styles.episodeStill, isWatched && styles.episodeStillWatched]}
               contentFit="cover"
+              hidden={isSpoilerHidden}
+              onReveal={onRevealSpoiler}
+              testID={`episode-still-${episode.season_number}-${episode.episode_number}`}
             />
           </View>
 
@@ -118,9 +128,16 @@ export const EpisodeItem = memo<EpisodeItemProps>(
               </View>
             </View>
 
-            <Text style={styles.episodeTitle} numberOfLines={1}>
-              {episode.name}
-            </Text>
+            {isSpoilerHidden ? (
+              // "Episode 5" is already in the header above, so say why the title is missing.
+              <Text style={[styles.episodeTitle, styles.episodeTitleHidden]} numberOfLines={1}>
+                {t('spoilers.titleHidden')}
+              </Text>
+            ) : (
+              <Text style={styles.episodeTitle} numberOfLines={1}>
+                {episode.name}
+              </Text>
+            )}
 
             <View style={styles.episodeMeta}>
               {episode.air_date && (
@@ -137,9 +154,16 @@ export const EpisodeItem = memo<EpisodeItemProps>(
             </View>
 
             {episode.overview && (
-              <Text style={styles.episodeOverview} numberOfLines={3}>
-                {episode.overview}
-              </Text>
+              <SpoilerCover
+                hidden={isSpoilerHidden}
+                onReveal={onRevealSpoiler}
+                coverColor={COLORS.surface}
+                testID={`episode-overview-${episode.season_number}-${episode.episode_number}`}
+              >
+                <Text style={styles.episodeOverview} numberOfLines={3}>
+                  {episode.overview}
+                </Text>
+              </SpoilerCover>
             )}
           </View>
         </TouchableOpacity>

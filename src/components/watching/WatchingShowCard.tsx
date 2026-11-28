@@ -32,6 +32,8 @@ interface WatchingShowCardProps {
   selectionMode?: boolean;
   /** Whether this card is selected */
   isSelected?: boolean;
+  /** Spoiler protection: show the next episode as "S2E5" without its title. */
+  hideEpisodeTitle?: boolean;
 }
 
 export function WatchingShowCard({
@@ -41,6 +43,7 @@ export function WatchingShowCard({
   onLongPress,
   selectionMode = false,
   isSelected = false,
+  hideEpisodeTitle = false,
 }: WatchingShowCardProps) {
   const router = useRouter();
   const { accentColor } = useAccentColor();
@@ -159,14 +162,21 @@ export function WatchingShowCard({
                   <Text style={[styles.seasonEpLabel, { color: accentColor }]}>{t('watching.next')}</Text>{' '}
                   {show.nextEpisode?.kind === 'unwatched' || show.nextEpisode?.kind === 'upcoming'
                     ? show.nextEpisode.season > 0
-                      ? t('watching.nextEpisode', {
-                          seasonEpisode: t('media.seasonEpisode', {
+                      ? hideEpisodeTitle
+                        ? t('media.seasonEpisode', {
                             season: show.nextEpisode.season,
                             episode: show.nextEpisode.episode,
-                          }),
-                          title: show.nextEpisode.title,
-                        })
-                      : show.nextEpisode.title || t('watching.caughtUp')
+                          })
+                        : t('watching.nextEpisode', {
+                            seasonEpisode: t('media.seasonEpisode', {
+                              season: show.nextEpisode.season,
+                              episode: show.nextEpisode.episode,
+                            }),
+                            title: show.nextEpisode.title,
+                          })
+                      : hideEpisodeTitle
+                        ? t('media.episodeNumber', { number: show.nextEpisode.episode })
+                        : show.nextEpisode.title || t('watching.caughtUp')
                     : t('watching.caughtUp')}
                 </>
               )}

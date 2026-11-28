@@ -32,4 +32,14 @@ describe('MediaImage', () => {
     // Skipped as a re-render, so the element still holds the first object.
     expect(getByTestId('img').props.contentPosition).toBe(first);
   });
+
+  it('redraws when only the blur changes (spoiler protection)', () => {
+    const { getByTestId, rerender } = render(
+      <MediaImage source={source} blurRadius={40} testID="img" />
+    );
+
+    rerender(<MediaImage source={source} testID="img" />);
+
+    expect(getByTestId('img').props.blurRadius).toBeUndefined();
+  });
 });

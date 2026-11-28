@@ -221,6 +221,11 @@ export const useSeasonScreenStyles = () =>
       color: COLORS.white,
       marginBottom: 4,
     },
+    episodeTitleHidden: {
+      color: COLORS.textSecondary,
+      fontFamily: FONT_FAMILY.medium,
+      fontStyle: 'italic',
+    },
     episodeMeta: {
       flexDirection: 'row',
       alignItems: 'center',

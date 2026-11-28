@@ -597,6 +597,7 @@
     "limitReachedTitle": "Limit Reached",
     "limitReachedMessage": "Free users can set up to {{max}} reminders. Upgrade to Premium for unlimited reminders.",
     "nextEpisode": "Next episode: S{{season}}E{{episode}} · {{title}}",
+    "nextEpisodeCode": "Next episode: S{{season}}E{{episode}}",
     "noReleaseDate": "No release date available",
     "noUpcomingEpisodes": "No upcoming episodes",
     "noUpcomingEpisodesOrSeasons": "No upcoming episodes or season premieres",
@@ -843,8 +844,8 @@
     "markPreviousEpisodesDescription": "Automatically mark earlier episodes in a season as watched when you mark an episode",
     "allowUnreleasedEpisodeWatches": "Allow unreleased episode watches",
     "allowUnreleasedEpisodeWatchesDescription": "Lets you mark future-dated episodes as watched before their official air date",
-    "blurPlotSpoilers": "Blur movie and TV plot",
-    "blurPlotSpoilersDescription": "Hide plot summaries by default to avoid spoilers. Tap to reveal.",
+    "blurPlotSpoilers": "Spoiler protection",
+    "blurPlotSpoilersDescription": "Cover movie and show plots, and the titles, images and summaries of episodes you haven't watched. Tap to reveal.",
     "hideWatchedContent": "Hide watched content",
     "hideWatchedContentDescription": "Remove watched movies and shows from search and discovery",
     "unableToLoadPreferences": "Unable to load preferences",
@@ -1861,9 +1862,9 @@
   },
   "whatsNew": {
     "title": "What's New in ShowSeek?",
-    "continueWatchingFrom": {
-      "title": "Continue from your furthest episode",
-      "description": "Skip around in a show? Watch Progress can now continue from the episode after the furthest one you've watched, and the show's card counts the ones you skipped. Turn it on in Settings › Content › Continue Watching From."
+    "spoilerProtection": {
+      "title": "Spoiler protection for episodes",
+      "description": "Haven't caught up yet? Spoiler protection now also hides the titles, images and summaries of episodes you haven't watched. Tap anything hidden to reveal it. Already blurring plots? It's on for you. Otherwise, turn it on in Settings › Preferences › Spoiler protection."
     }
   },
   "posterPicker": {
@@ -2234,8 +2235,8 @@
     },
     "features": {
       "blur-spoilers": {
-        "description": "Hide spoilers in reviews.",
-        "title": "Blur spoilers"
+        "description": "Hide plots and episodes you haven't watched until you tap.",
+        "title": "Spoiler protection"
       },
       "import-imdb": {
         "description": "Bring your IMDb ratings, lists, and check-ins into ShowSeek.",
@@ -2598,5 +2599,10 @@
     "emptyTitle": "No hidden titles",
     "emptyDescription": "Long-press a movie or show and choose Not interested to keep it out of Discover and recommendations.",
     "unhide": "Unhide"
+  },
+  "spoilers": {
+    "tapToReveal": "Tap to reveal",
+    "reveal": "Reveal spoilers",
+    "titleHidden": "Title hidden"
   }
 }

@@ -92,6 +92,8 @@ export const MediaImage = memo(
       prevProps.placeholderType === nextProps.placeholderType &&
       prevProps.placeholderBackgroundColor === nextProps.placeholderBackgroundColor &&
       prevProps.contentFit === nextProps.contentFit &&
+      // Spoiler protection blurs and unblurs the same image.
+      prevProps.blurRadius === nextProps.blurRadius &&
       sameContentPosition(prevProps.contentPosition, nextProps.contentPosition)
     );
   }

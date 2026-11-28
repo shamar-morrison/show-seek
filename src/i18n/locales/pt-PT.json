@@ -597,6 +597,7 @@
     "limitReachedTitle": "Limite atingido",
     "limitReachedMessage": "Os utilizadores gratuitos podem definir até {{max}} lembretes. Atualize para Premium para lembretes ilimitados.",
     "nextEpisode": "Próximo episódio: S{{season}}E{{episode}} · {{title}}",
+    "nextEpisodeCode": "Próximo episódio: S{{season}}E{{episode}}",
     "noReleaseDate": "Nenhuma data de lançamento disponível",
     "noUpcomingEpisodes": "Nenhum episódio próximo",
     "noUpcomingEpisodesOrSeasons": "Nenhum episódio próximo ou estreia de temporada",
@@ -868,8 +869,8 @@
     "showOriginalTitlesDescription": "Mostrar títulos de filmes e séries no idioma original quando disponíveis.",
     "use24HourTime": "Formato de 24 horas",
     "use24HourTimeDescription": "Mostra as horas como 21:05 em vez de 9:05 PM. Usa a definição do seu telemóvel até a alterar.",
-    "blurPlotSpoilers": "Desfocar enredo de filmes e séries",
-    "blurPlotSpoilersDescription": "Oculte sinopses por predefinição para evitar spoilers. Toque para revelar.",
+    "blurPlotSpoilers": "Proteção contra spoilers",
+    "blurPlotSpoilersDescription": "Oculta as sinopses de filmes e séries, e os títulos, imagens e resumos dos episódios que ainda não viu. Toque para revelar.",
     "hideWatchedContent": "Ocultar conteúdo visto",
     "hideWatchedContentDescription": "Remover filmes e séries vistos da pesquisa e do Descobrir",
     "checkConnection": "Verifique a sua ligação e tente novamente",
@@ -2168,8 +2169,8 @@
     },
     "features": {
       "blur-spoilers": {
-        "description": "Ocultar spoilers em críticas.",
-        "title": "Desfocar spoilers"
+        "description": "Oculte sinopses e episódios por ver até tocar.",
+        "title": "Proteção contra spoilers"
       },
       "import-imdb": {
         "description": "Traga as suas avaliações, listas e check-ins do IMDb para o ShowSeek.",
@@ -2291,9 +2292,9 @@
   },
   "whatsNew": {
     "title": "O que há de novo no ShowSeek?",
-    "continueWatchingFrom": {
-      "title": "Continue depois do episódio mais avançado",
-      "description": "Salta episódios? O Progresso de visualização pode agora continuar a partir do episódio a seguir ao mais avançado que viu, e o cartão da série mostra quantos saltou. Ative em Definições › Conteúdo › Continuar a ver a partir de."
+    "spoilerProtection": {
+      "title": "Proteção contra spoilers para episódios",
+      "description": "Ainda não está a par? A proteção contra spoilers agora também oculta os títulos, imagens e resumos dos episódios que ainda não viu. Toque em qualquer elemento oculto para o revelar. Já desfocava o enredo? Já está ativada. Caso contrário, ative em Definições › Preferências › Proteção contra spoilers."
     }
   },
   "shuffle": {
@@ -2598,5 +2599,10 @@
     "emptyTitle": "Nenhum título oculto",
     "emptyDescription": "Mantenha premido um filme ou série e escolha Não tenho interesse para o retirar de Descobrir e das recomendações.",
     "unhide": "Mostrar"
+  },
+  "spoilers": {
+    "tapToReveal": "Toque para revelar",
+    "reveal": "Revelar spoilers",
+    "titleHidden": "Título oculto"
   }
 }

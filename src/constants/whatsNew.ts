@@ -27,15 +27,15 @@ export interface WhatsNewAnnouncement {
  * strings in every locale. Set it to null to show nothing.
  */
 export const CURRENT_WHATS_NEW: WhatsNewAnnouncement | null = {
-  id: '2026-11-continue-watching-from',
+  id: '2026-11-spoiler-protection',
   sections: [
     {
-      id: 'continue-watching-from',
-      titleKey: 'whatsNew.continueWatchingFrom.title',
-      descriptionKey: 'whatsNew.continueWatchingFrom.description',
+      id: 'spoiler-protection',
+      titleKey: 'whatsNew.spoilerProtection.title',
+      descriptionKey: 'whatsNew.spoilerProtection.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/continue-watching-from.png'),
+        source: require('@/assets/images/whats-new/spoiler-protection.png'),
       },
     },
   ],

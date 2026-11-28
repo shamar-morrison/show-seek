@@ -34,9 +34,9 @@ jest.mock('@/src/components/tv/seasonScreenStyles', () => ({
 
 // Mock MediaImage
 jest.mock('@/src/components/ui/MediaImage', () => ({
-  MediaImage: ({ testID }: { testID?: string }) => {
+  MediaImage: ({ testID, blurRadius }: { testID?: string; blurRadius?: number }) => {
     const { View } = require('react-native');
-    return <View testID={testID || 'media-image'} />;
+    return <View testID={testID || 'media-image'} blurRadius={blurRadius} />;
   },
 }));
 
@@ -167,5 +167,43 @@ describe('EpisodeItem', () => {
     const { getByText } = renderWithProviders(<EpisodeItem {...defaultProps} />);
 
     expect(getByText('• 45m')).toBeTruthy();
+  });
+
+  describe('spoiler protection', () => {
+    it('hides the title, blurs the still and covers the summary of a hidden episode', () => {
+      const { getByText, getByTestId, queryByText } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isSpoilerHidden onRevealSpoiler={jest.fn()} />
+      );
+
+      expect(queryByText('Pilot')).toBeNull();
+      expect(getByText('Title hidden')).toBeTruthy();
+      expect(getByTestId('media-image').props.blurRadius).toBe(40);
+      expect(getByTestId('episode-overview-1-1-reveal')).toBeTruthy();
+      // The episode number still shows, so the user knows where they are.
+      expect(getByText('Episode 1')).toBeTruthy();
+    });
+
+    it('reveals from the still or the summary without opening the episode', () => {
+      const onRevealSpoiler = jest.fn();
+      const { getByTestId } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isSpoilerHidden onRevealSpoiler={onRevealSpoiler} />
+      );
+
+      fireEvent.press(getByTestId('episode-still-1-1-reveal'));
+      fireEvent.press(getByTestId('episode-overview-1-1-reveal'));
+
+      expect(onRevealSpoiler).toHaveBeenCalledTimes(2);
+      expect(defaultProps.onPress).not.toHaveBeenCalled();
+    });
+
+    it('shows everything when not hidden', () => {
+      const { getByText, getByTestId, queryByTestId } = renderWithProviders(
+        <EpisodeItem {...defaultProps} isSpoilerHidden={false} />
+      );
+
+      expect(getByText('Pilot')).toBeTruthy();
+      expect(getByTestId('media-image').props.blurRadius).toBeUndefined();
+      expect(queryByTestId('episode-overview-1-1-reveal')).toBeNull();
+    });
   });
 });

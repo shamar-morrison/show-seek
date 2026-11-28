@@ -1,3 +1,4 @@
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import { getImageUrl, TMDB_IMAGE_SIZES } from '@/src/api/tmdb';
 import { ReleaseCalendarSkeleton } from '@/src/components/calendar/ReleaseCalendarSkeleton';
 import { CategoryTabs } from '@/src/components/ui/CategoryTabs';
@@ -96,6 +97,9 @@ export const ReleaseCalendar = React.memo(function ReleaseCalendar({
   const styles = useStyles();
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
+  // Upcoming episodes haven't aired, so Spoiler protection leaves their titles out (the S2E5
+  // code stays).
+  const { enabled: hideEpisodeTitles } = useSpoilerProtection();
   // Defer only the initial mount (navigation transition). Media filter
   // switches reuse the mounted FlashList so cells recycle instead of the whole
   // list unmounting and remounting on every switch.
@@ -251,6 +255,7 @@ export const ReleaseCalendar = React.memo(function ReleaseCalendar({
               onShowPress={handleGroupedShowPress}
               onEpisodePress={handleSingleReleasePress}
               resolvePosterPath={resolvePosterPath}
+              hideEpisodeTitles={hideEpisodeTitles}
             />
           </View>
         );
@@ -263,6 +268,7 @@ export const ReleaseCalendar = React.memo(function ReleaseCalendar({
             item={item.item}
             onPress={handleSingleReleasePress}
             resolvePosterPath={resolvePosterPath}
+            hideEpisodeTitles={hideEpisodeTitles}
           />
         </View>
       );
@@ -272,6 +278,7 @@ export const ReleaseCalendar = React.memo(function ReleaseCalendar({
       activeMediaFilter,
       handleGroupedShowPress,
       handleSingleReleasePress,
+      hideEpisodeTitles,
       resolvePosterPath,
       styles,
     ]
@@ -405,6 +412,7 @@ function buildMediaTestId(mediaFilter: CalendarMediaFilter, suffix: string) {
 
 interface SingleReleaseCardProps {
   mediaFilterKey: CalendarMediaFilter;
+  hideEpisodeTitles: boolean;
   item: Extract<CalendarDisplayItem, { type: 'single' }>;
   onPress: (release: UpcomingRelease) => void;
   resolvePosterPath: (
@@ -419,6 +427,7 @@ const SingleReleaseCard = React.memo(function SingleReleaseCard({
   item,
   onPress,
   resolvePosterPath,
+  hideEpisodeTitles,
 }: SingleReleaseCardProps) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -456,7 +465,7 @@ const SingleReleaseCard = React.memo(function SingleReleaseCard({
                   episode: item.release.nextEpisode.episodeNumber,
                 })}
               </Text>
-              {item.release.nextEpisode.episodeName ? (
+              {item.release.nextEpisode.episodeName && !hideEpisodeTitles ? (
                 <Text numberOfLines={1} style={styles.episodeName}>
                   {item.release.nextEpisode.episodeName}
                 </Text>
@@ -471,6 +480,7 @@ const SingleReleaseCard = React.memo(function SingleReleaseCard({
 
 interface GroupedReleaseCardProps {
   mediaFilterKey: CalendarMediaFilter;
+  hideEpisodeTitles: boolean;
   item: CalendarGroupedDisplayItem;
   onShowPress: (item: CalendarGroupedDisplayItem) => void;
   onEpisodePress: (release: UpcomingRelease) => void;
@@ -487,6 +497,7 @@ const GroupedReleaseCard = React.memo(function GroupedReleaseCard({
   onShowPress,
   onEpisodePress,
   resolvePosterPath,
+  hideEpisodeTitles,
 }: GroupedReleaseCardProps) {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
@@ -545,7 +556,7 @@ const GroupedReleaseCard = React.memo(function GroupedReleaseCard({
                     episode: episode.nextEpisode?.episodeNumber ?? 0,
                   })}
                 </Text>
-                {episode.nextEpisode?.episodeName ? (
+                {episode.nextEpisode?.episodeName && !hideEpisodeTitles ? (
                   <Text numberOfLines={1} style={styles.episodeRowTitle}>
                     {episode.nextEpisode.episodeName}
                   </Text>

@@ -146,6 +146,10 @@ export interface RelatedEpisodesSectionProps {
   watchedEpisodes: Record<string, boolean>;
   onEpisodePress: (episodeNumber: number) => void;
   style?: ViewStyle;
+  /** Spoiler protection is on: hide unwatched episodes' stills and titles. */
+  spoilerProtection?: boolean;
+  /** The user revealed the current episode's page, so its card is shown too. */
+  isCurrentRevealed?: boolean;
 }
 
 export type UpNextEpisode = NonNullable<TVShowDetails['next_episode_to_air']>;
@@ -154,4 +158,7 @@ export interface UpNextEpisodeSectionProps {
   episode: UpNextEpisode;
   onEpisodePress: (seasonNumber: number, episodeNumber: number) => void;
   style?: ViewStyle;
+  /** Spoiler protection: blur the still and hide the title of this unwatched episode. */
+  isSpoilerHidden?: boolean;
+  onRevealSpoiler?: () => void;
 }

@@ -48,6 +48,7 @@ const mockT: any = (key: string, options?: any) => {
   if (key === 'watching.timeRemainingMinutes') return `${options?.count}m left`;
   if (key === 'watching.timeRemainingHoursMinutes') return `${options?.hours}h ${options?.minutes}m left`;
   if (key === 'watching.skipped') return `${options?.count} skipped`;
+  if (key === 'media.episodeNumber') return `Episode ${options?.number}`;
   return key;
 };
 
@@ -201,5 +202,33 @@ describe('WatchingShowCard', () => {
       />
     );
     expect(queryByTestId('watching-card-skipped')).toBeNull();
+  });
+
+  it('shows only the episode code under spoiler protection', () => {
+    const show: InProgressShow = {
+      ...baseShow,
+      nextEpisode: { kind: 'unwatched', season: 2, episode: 5, title: 'The Twist' },
+    };
+
+    const { getByText, queryByText } = render(
+      <WatchingShowCard show={show} t={mockT} hideEpisodeTitle />
+    );
+
+    expect(queryByText(/The Twist/)).toBeNull();
+    expect(getByText(/S2E5/)).toBeTruthy();
+  });
+
+  it('shows a special as its episode number under spoiler protection', () => {
+    const show: InProgressShow = {
+      ...baseShow,
+      nextEpisode: { kind: 'upcoming', season: 0, episode: 3, title: 'Behind the Scenes' },
+    } as InProgressShow;
+
+    const { getByText, queryByText } = render(
+      <WatchingShowCard show={show} t={mockT} hideEpisodeTitle />
+    );
+
+    expect(queryByText(/Behind the Scenes/)).toBeNull();
+    expect(getByText(/Episode 3/)).toBeTruthy();
   });
 });
