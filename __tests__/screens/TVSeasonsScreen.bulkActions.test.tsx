@@ -7,6 +7,8 @@ const mockMarkEpisodeWatchedMutate = jest.fn();
 const mockMarkEpisodeUnwatchedMutate = jest.fn();
 const mockMarkAllWatchedMutate = jest.fn();
 const mockMarkAllUnwatchedMutate = jest.fn();
+const mockToastShow = jest.fn();
+const mockUndoEpisodeChange = jest.fn();
 const mockMarkShowAllWatchedMutate = jest.fn();
 const mockUseQuery = jest.fn();
 const mockUseMediaLists = jest.fn();
@@ -217,10 +219,17 @@ jest.mock('@/src/components/AddToListModal', () => {
 
 jest.mock('@/src/components/ui/Toast', () => {
   const React = require('react');
-  const MockToast = React.forwardRef(() => null);
+  const MockToast = React.forwardRef((_props: unknown, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({ show: mockToastShow }));
+    return null;
+  });
   MockToast.displayName = 'MockToast';
   return { __esModule: true, default: MockToast };
 });
+
+jest.mock('@/src/hooks/useEpisodeUndo', () => ({
+  useUndoEpisodeChange: () => mockUndoEpisodeChange,
+}));
 
 jest.mock('@/src/components/tv/EpisodeItem', () => ({
   EpisodeItem: () => null,
@@ -383,6 +392,71 @@ describe('TVSeasonsScreen bulk-action deferral', () => {
     });
 
     expect(queryByTestId('bulk-loading-modal')).toBeNull();
+  });
+
+  describe('undo', () => {
+    const record = (overrides: Record<string, unknown> = {}) => ({
+      tvShowId: 101,
+      restore: {},
+      remove: [],
+      rewatches: {},
+      previousMetadata: null,
+      addedToWatching: false,
+      removedFromShouldWatch: [],
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      mockUndoEpisodeChange.mockResolvedValue(undefined);
+    });
+
+    it('offers Undo after marking a season, which reverses exactly what it marked', () => {
+      const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
+      act(() => {
+        fireEvent.press(getByTestId('trigger-mark-1'));
+        jest.runOnlyPendingTimers();
+      });
+
+      const marked = record({ remove: ['1_1', '1_2'] });
+      act(() => {
+        mockMarkAllWatchedMutate.mock.calls[0][1].onSuccess(marked);
+      });
+
+      const [message, options] = mockToastShow.mock.calls.at(-1);
+      expect(message).toBe('Marked 2 episodes as watched');
+      options.action.onPress();
+      expect(mockUndoEpisodeChange).toHaveBeenCalledWith(marked);
+    });
+
+    it('stays quiet when marking a season changed nothing', () => {
+      const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
+      act(() => {
+        fireEvent.press(getByTestId('trigger-mark-1'));
+        jest.runOnlyPendingTimers();
+      });
+
+      act(() => {
+        mockMarkAllWatchedMutate.mock.calls[0][1].onSuccess(record());
+      });
+
+      expect(mockToastShow).not.toHaveBeenCalled();
+    });
+
+    it('offers Undo after unmarking a season', () => {
+      const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
+      act(() => {
+        fireEvent.press(getByTestId('trigger-unmark-1'));
+        jest.runOnlyPendingTimers();
+      });
+
+      act(() => {
+        mockMarkAllUnwatchedMutate.mock.calls[0][1].onSuccess(
+          record({ restore: { '1_1': {}, '1_2': {}, '1_3': {} } })
+        );
+      });
+
+      expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Marked 3 episodes as unwatched');
+    });
   });
 
   it('ignores stale onSettled callbacks from previous bulk actions', () => {

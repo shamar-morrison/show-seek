@@ -26,7 +26,7 @@ import { useHeaderSearch } from '@/src/hooks/useHeaderSearch';
 import { useListDetailMultiSelectActions } from '@/src/hooks/useListDetailMultiSelectActions';
 import { InlineUpdatingIndicator } from '@/src/components/ui/InlineUpdatingIndicator';
 import { ActiveFiltersBar } from '@/src/components/library/ActiveFiltersBar';
-import { useLists, useRemoveFromList } from '@/src/hooks/useLists';
+import { useLists, useRemoveFromList, useRestoreListItems } from '@/src/hooks/useLists';
 import {
   compareMissingLast,
   compareListItemTitles,
@@ -70,6 +70,7 @@ export default function WatchStatusDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: lists, isLoading, isError, error, refetch } = useLists();
   const removeMutation = useRemoveFromList();
+  const restoreListItems = useRestoreListItems();
   const { t } = useTranslation();
   const movieLabel = t('media.movie');
   const tvShowLabel = t('media.tvShow');
@@ -96,6 +97,7 @@ export default function WatchStatusDetailScreen() {
     handleShowToast,
     addToListModalRef,
     selectedMediaItems,
+    selectedListEntries,
     selectedCount,
     isSelectionMode,
     isItemSelected,
@@ -239,6 +241,8 @@ export default function WatchStatusDetailScreen() {
     clearSelection,
     showToast: handleShowToast,
     removeItemFromSource: removeSelectedItemFromList,
+    selectedListEntries,
+    restoreItemsToSource: (entries) => restoreListItems(id!, entries, list?.name),
     isSearchActive,
     deactivateSearch,
     dismissListActionsModal,

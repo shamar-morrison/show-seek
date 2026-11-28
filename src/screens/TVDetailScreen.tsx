@@ -902,7 +902,7 @@ export default function TVDetailScreen() {
         <AddToListModal
           ref={seasonAddToListModalRef}
           mediaItem={seasonForList}
-          onShowToast={(message) => toastRef.current?.show(message)}
+          onShowToast={showToastWithAction}
           onDismiss={handleCloseSeasonAddToList}
         />
       )}

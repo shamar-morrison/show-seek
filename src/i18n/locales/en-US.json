@@ -1,5 +1,7 @@
 {
   "common": {
+    "undo": "Undo",
+    "undoFailed": "Couldn't undo. Please try again.",
     "loading": "Loading...",
     "error": "Something went wrong",
     "retry": "Retry",
@@ -735,6 +737,12 @@
     "episodeWatchedTimes_one": "Watched {{count}} time",
     "episodeWatchedTimes_other": "Watched {{count}} times",
     "watchCountShort": "{{count}}×",
+    "undoMarkedEpisodes": "Marked {{count}} episodes as watched",
+    "undoMarkedEpisodes_one": "Marked {{count}} episode as watched",
+    "undoMarkedEpisodes_other": "Marked {{count}} episodes as watched",
+    "undoUnmarkedEpisodes": "Marked {{count}} episodes as unwatched",
+    "undoUnmarkedEpisodes_one": "Marked {{count}} episode as unwatched",
+    "undoUnmarkedEpisodes_other": "Marked {{count}} episodes as unwatched",
     "editWatchDate": "Edit watch date",
     "editWatchedTime": "Edit watched time"
   },

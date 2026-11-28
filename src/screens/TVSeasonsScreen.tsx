@@ -36,6 +36,13 @@ import {
   useShowEpisodeTracking,
 } from '@/src/hooks/useEpisodeTracking';
 import { useShowRewatches } from '@/src/hooks/useEpisodeRewatches';
+import { useUndoEpisodeChange } from '@/src/hooks/useEpisodeUndo';
+import {
+  countUndoEpisodes,
+  needsEpisodeUndo,
+  type EpisodeUndoRecord,
+} from '@/src/types/episodeUndo';
+import { showUndoToast } from '@/src/utils/undoToast';
 import { useLists, useMediaLists } from '@/src/hooks/useLists';
 import { useHeaderSearch } from '@/src/hooks/useHeaderSearch';
 import { useCurrentTab } from '@/src/hooks/useNavigation';
@@ -275,6 +282,17 @@ export default function TVSeasonsScreen() {
     router.push(path as any);
   }, [currentTab, tvId, router]);
 
+  const undoEpisodeChange = useUndoEpisodeChange();
+
+  /** Offers Undo for an episode action, once it has saved. */
+  const offerEpisodeUndo = useCallback(
+    (record: EpisodeUndoRecord | null | undefined, message: string) => {
+      if (!record) return;
+      showUndoToast(toastRef.current, message, () => undoEpisodeChange(record), t);
+    },
+    [t, undoEpisodeChange]
+  );
+
   const handleMarkWatched = useCallback(
     (
       params: MarkEpisodeWatchedParams,
@@ -283,9 +301,22 @@ export default function TVSeasonsScreen() {
       if (isAccountRequired()) {
         return;
       }
-      markWatched.mutate(params, callbacks);
+      markWatched.mutate(params, {
+        onSuccess: (record) => {
+          callbacks?.onSuccess?.();
+          // A plain mark is undone by tapping again; offer Undo when it did more.
+          if (record && needsEpisodeUndo(record)) {
+            const count = countUndoEpisodes(record);
+            offerEpisodeUndo(
+              record,
+              count > 1 ? t('watched.undoMarkedEpisodes', { count }) : t('library.markedAsWatched')
+            );
+          }
+        },
+        onError: callbacks?.onError,
+      });
     },
-    [isAccountRequired, markWatched]
+    [isAccountRequired, markWatched, offerEpisodeUndo, t]
   );
 
   const handleMarkUnwatched = useCallback(
@@ -293,9 +324,12 @@ export default function TVSeasonsScreen() {
       if (isAccountRequired()) {
         return;
       }
-      markUnwatched.mutate(params);
+      // Marking it again records a new date, so unwatching always offers Undo.
+      markUnwatched.mutate(params, {
+        onSuccess: (record) => offerEpisodeUndo(record, t('library.markedAsUnwatched')),
+      });
     },
-    [isAccountRequired, markUnwatched]
+    [isAccountRequired, markUnwatched, offerEpisodeUndo, t]
   );
 
   const handleMarkAllWatched = useCallback(
@@ -331,6 +365,12 @@ export default function TVSeasonsScreen() {
             },
           },
           {
+            onSuccess: (record) => {
+              const count = countUndoEpisodes(record);
+              if (count > 0) {
+                offerEpisodeUndo(record, t('watched.undoMarkedEpisodes', { count }));
+              }
+            },
             onSettled: () => {
               setOptimisticBulkAction((current) => {
                 if (
@@ -349,6 +389,8 @@ export default function TVSeasonsScreen() {
     [
       isAccountRequired,
       markAllWatched,
+      offerEpisodeUndo,
+      t,
       showStatus,
       preferences.autoAddToWatching,
       listMembership,
@@ -379,6 +421,14 @@ export default function TVSeasonsScreen() {
       deferredBulkActionTimeoutRef.current = setTimeout(() => {
         deferredBulkActionTimeoutRef.current = null;
         markAllUnwatched.mutate(params, {
+          onSuccess: (record) => {
+            if (record) {
+              offerEpisodeUndo(
+                record,
+                t('watched.undoUnmarkedEpisodes', { count: countUndoEpisodes(record) })
+              );
+            }
+          },
           onSettled: () => {
             setOptimisticBulkAction((current) => {
               if (
@@ -393,7 +443,7 @@ export default function TVSeasonsScreen() {
         });
       }, 0);
     },
-    [isAccountRequired, markAllUnwatched]
+    [isAccountRequired, markAllUnwatched, offerEpisodeUndo, t]
   );
 
   const toggleSeason = useCallback((seasonNumber: number) => {
@@ -1565,7 +1615,7 @@ export default function TVSeasonsScreen() {
       <AddToListModal
         ref={addToListModalRef}
         mediaItem={seasonListItem}
-        onShowToast={(message) => toastRef.current?.show(message)}
+        onShowToast={(message, action) => toastRef.current?.show(message, { action })}
         onDismiss={handleCloseSeasonAddToList}
       />
       <Toast ref={toastRef} />

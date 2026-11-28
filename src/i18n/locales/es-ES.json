@@ -1,5 +1,7 @@
 {
   "common": {
+    "undo": "Deshacer",
+    "undoFailed": "No se pudo deshacer. Inténtalo de nuevo.",
     "loading": "Cargando...",
     "error": "Algo salió mal",
     "retry": "Reintentar",
@@ -735,6 +737,12 @@
     "episodeWatchedTimes_one": "Visto {{count}} vez",
     "episodeWatchedTimes_other": "Visto {{count}} veces",
     "watchCountShort": "{{count}}×",
+    "undoMarkedEpisodes": "{{count}} episodios marcados como vistos",
+    "undoMarkedEpisodes_one": "{{count}} episodio marcado como visto",
+    "undoMarkedEpisodes_other": "{{count}} episodios marcados como vistos",
+    "undoUnmarkedEpisodes": "{{count}} episodios marcados como no vistos",
+    "undoUnmarkedEpisodes_one": "{{count}} episodio marcado como no visto",
+    "undoUnmarkedEpisodes_other": "{{count}} episodios marcados como no vistos",
     "editWatchDate": "Editar fecha de visionado",
     "editWatchedTime": "Editar hora de visionado"
   },

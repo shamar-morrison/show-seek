@@ -61,6 +61,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('@/src/hooks/useLists', () => ({
   useLists: () => mockUseLists(),
+  useRestoreListItems: () => jest.fn(),
   useRemoveFromList: () => ({
     isPending: false,
     mutateAsync: (...args: unknown[]) => mockRemoveMutateAsync(...args),

@@ -51,8 +51,8 @@ interface MarkAsWatchedModalProps {
   watchCount: number;
   /** Callback when user selects a watch date */
   onMarkAsWatched: (date: Date) => Promise<void>;
-  /** Toast after a watch is saved (defaults to "Marked as watched") */
-  successMessage?: string;
+  /** Toast after a watch is saved (defaults to "Marked as watched"); null when the caller shows its own */
+  successMessage?: string | null;
   /** Callback when user wants to clear all watch history; without it, the option is hidden */
   onClearAll?: () => Promise<void>;
   /** Callback to show a toast message */
@@ -115,7 +115,7 @@ export default function MarkAsWatchedModal({
         t('trakt.localWatchedEditWarning')
       );
       await onMarkAsWatched(new Date());
-      onShowToast?.(successMessage ?? t('library.markedAsWatched'));
+      if (successMessage !== null) onShowToast?.(successMessage ?? t('library.markedAsWatched'));
       onClose();
     } catch (error) {
       onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));
@@ -135,7 +135,7 @@ export default function MarkAsWatchedModal({
         t('trakt.localWatchedEditWarning')
       );
       await onMarkAsWatched(parsedReleaseDate);
-      onShowToast?.(successMessage ?? t('library.markedAsWatched'));
+      if (successMessage !== null) onShowToast?.(successMessage ?? t('library.markedAsWatched'));
       onClose();
     } catch (error) {
       onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));
@@ -156,7 +156,7 @@ export default function MarkAsWatchedModal({
           t('trakt.localWatchedEditWarning')
         );
         await onMarkAsWatched(date);
-        onShowToast?.(successMessage ?? t('library.markedAsWatched'));
+        if (successMessage !== null) onShowToast?.(successMessage ?? t('library.markedAsWatched'));
         onClose();
       } catch (error) {
         onShowToast?.(error instanceof Error ? error.message : t('errors.saveFailed'));

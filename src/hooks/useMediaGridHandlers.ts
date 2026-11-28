@@ -1,5 +1,5 @@
 import { AddToListModalRef } from '@/src/components/AddToListModal';
-import { ToastRef } from '@/src/components/ui/Toast';
+import { ToastRef, type ToastAction } from '@/src/components/ui/Toast';
 import { useCurrentTab } from '@/src/context/TabContext';
 import { ListMediaItem } from '@/src/services/ListService';
 import { getListItemUiKey } from '@/src/utils/listItemKeys';
@@ -86,6 +86,8 @@ export function useMediaGridHandlers(isLoading: boolean) {
     [selectedItems]
   );
 
+  /** The selected entries as stored, added dates included (for Undo after removing them). */
+  const selectedListEntries = useMemo(() => Object.values(selectedItems), [selectedItems]);
   const selectedCount = selectedMediaItems.length;
 
   const isItemSelected = useCallback(
@@ -100,8 +102,8 @@ export function useMediaGridHandlers(isLoading: boolean) {
     setSelectedItems({});
   }, []);
 
-  const handleShowToast = useCallback((message: string) => {
-    toastRef.current?.show(message);
+  const handleShowToast = useCallback((message: string, action?: ToastAction) => {
+    toastRef.current?.show(message, { action });
   }, []);
 
   return {
@@ -110,6 +112,7 @@ export function useMediaGridHandlers(isLoading: boolean) {
     handleShowToast,
     addToListModalRef,
     selectedMediaItems,
+    selectedListEntries,
     selectedCount,
     isSelectionMode,
     isItemSelected,

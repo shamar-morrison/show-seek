@@ -1,7 +1,7 @@
 import CreateListModal, { CreateListModalRef } from '@/src/components/CreateListModal';
 import { AnimatedCheck } from '@/src/components/ui/AnimatedCheck';
 import { LIST_MEMBERSHIP_INDEX_QUERY_KEY } from '@/src/constants/queryKeys';
-import { hasListItemByRef, toListItemRef } from '@/src/utils/listItemKeys';
+import { findListItemByRef, hasListItemByRef, toListItemRef } from '@/src/utils/listItemKeys';
 import { maybeWarnTraktManagedListEdit } from '@/src/utils/traktManagedEdits';
 import { canListHoldEntry, isDefaultList } from '@/src/constants/lists';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
@@ -20,7 +20,7 @@ import {
 } from '@/src/hooks/useNotInterested';
 import type { ToastAction } from '@/src/components/ui/Toast';
 import { NOT_INTERESTED_MAX_ENTRIES } from '@/src/types/notInterested';
-import { ListMediaItem, UserList } from '@/src/services/ListService';
+import { ListMediaItem, listService, UserList } from '@/src/services/ListService';
 import { getListEntrySummary } from '@/src/utils/listEntryDisplay';
 import { getListIconComponent } from '@/src/utils/listIcons';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
@@ -488,6 +488,9 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
       let totalOperations = 0;
       let failedOperations = 0;
       let firstError: Error | null = null;
+      // What this save changed, so Undo can put it back exactly.
+      const removedEntries: { listId: string; listName: string; entry: ListMediaItem }[] = [];
+      const addedListIds: string[] = [];
 
       for (const list of changedLists) {
         const wasInList = !!initialMembershipRef.current[list.id];
@@ -495,11 +498,13 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
 
         if (wasInList && !isNowInList) {
           totalOperations++;
+          const entry = findListItemByRef(list.items, toListItemRef(mediaItem));
           try {
             await removeMutation.mutateAsync({
               listId: list.id,
               item: toListItemRef(mediaItem),
             });
+            if (entry) removedEntries.push({ listId: list.id, listName: list.name, entry });
           } catch (error) {
             failedOperations++;
             if (!firstError) {
@@ -510,6 +515,7 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
           totalOperations++;
           try {
             await addMutation.mutateAsync({ listId: list.id, mediaItem, listName: list.name });
+            addedListIds.push(list.id);
           } catch (error) {
             failedOperations++;
             if (!firstError) {
@@ -524,7 +530,36 @@ const AddToListModal = forwardRef<AddToListModalRef, AddToListModalProps>(
       if (failedOperations === 0) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         if (onShowToast) {
-          onShowToast(t('library.listsUpdated'));
+          // Undo takes it back out of the lists it went into, and puts it back (with its old
+          // date and place) in the lists it left.
+          const itemRef = toListItemRef(mediaItem);
+          const undo = async () => {
+            try {
+              for (const listId of addedListIds) {
+                await listService.removeFromList(listId, itemRef);
+              }
+              for (const { listId, listName, entry } of removedEntries) {
+                const { addedAt, ...item } = entry;
+                await listService.addToList(listId, item, listName, { addedAt });
+              }
+            } finally {
+              await reconcileListQueries();
+            }
+          };
+          onShowToast(
+            t('library.listsUpdated'),
+            removedEntries.length + addedListIds.length > 0
+              ? {
+                  label: t('common.undo'),
+                  onPress: () => {
+                    undo().catch((error) => {
+                      console.error('[AddToListModal] Undo failed', error);
+                      onShowToast(t('common.undoFailed'));
+                    });
+                  },
+                }
+              : undefined
+          );
         }
         didCompleteRef.current = true;
         await sheetRef.current?.dismiss();

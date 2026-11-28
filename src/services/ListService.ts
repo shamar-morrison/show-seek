@@ -636,9 +636,15 @@ class ListService {
   }
 
   /**
-   * Add a media item to a specific list
+   * Add a media item to a specific list. `options.addedAt` puts back an item that was removed
+   * (Undo), keeping its original date so its place in "Recently added" doesn't change.
    */
-  async addToList(listId: string, mediaItem: Omit<ListMediaItem, 'addedAt'>, listName?: string) {
+  async addToList(
+    listId: string,
+    mediaItem: Omit<ListMediaItem, 'addedAt'>,
+    listName?: string,
+    options?: { addedAt?: number }
+  ) {
     let failureStage: 'update' | 'fallback-create' | 'overflow-page' | null = null;
 
     try {
@@ -649,7 +655,7 @@ class ListService {
 
       const itemToAdd: ListMediaItem = {
         ...sanitizedItem,
-        addedAt: Date.now(),
+        addedAt: options?.addedAt ?? Date.now(),
       } as ListMediaItem;
       const itemKey = getListItemKey(mediaItem);
       if (!itemKey) {
@@ -742,10 +748,13 @@ class ListService {
         knownAfterWrite.keys.add(itemKey);
       }
 
-      void trackAddToList({
-        listKind: normalizeListKind(listId),
-        mediaType: mediaItem.media_type,
-      });
+      // A restored item isn't a new add.
+      if (options?.addedAt === undefined) {
+        void trackAddToList({
+          listKind: normalizeListKind(listId),
+          mediaType: mediaItem.media_type,
+        });
+      }
     } catch (error) {
       const message = getFirestoreErrorMessage(error);
       const firebaseCode = (error as { code?: string })?.code;

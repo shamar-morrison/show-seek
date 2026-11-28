@@ -223,15 +223,18 @@ export const useEpisodeWatchActions = (
     [mutateAsync, readCurrent, tvShowId]
   );
 
+  /** Adds a watch; returns its id (for Undo). */
   const addWatch = useCallback(
-    async (watchedAt: Date) => {
+    async (watchedAt: Date): Promise<string> => {
+      const watchId = createWatchId();
       await save((watches) => {
         if (watches.length > MAX_REWATCHES_PER_EPISODE) {
           throw new EpisodeRewatchLimitError();
         }
-        return [...watches, { id: createWatchId(), watchedAt: watchedAt.getTime() }];
+        return [...watches, { id: watchId, watchedAt: watchedAt.getTime() }];
       }, true);
       void recordEngagement();
+      return watchId;
     },
     [save]
   );

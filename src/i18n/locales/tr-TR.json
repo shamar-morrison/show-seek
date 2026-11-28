@@ -1,5 +1,7 @@
 {
   "common": {
+    "undo": "Geri al",
+    "undoFailed": "Geri alınamadı. Lütfen tekrar dene.",
     "loading": "Yükleniyor...",
     "error": "Bir şeyler ters gitti",
     "retry": "Tekrar dene",
@@ -735,6 +737,12 @@
     "episodeWatchedTimes_one": "{{count}} kez izlendi",
     "episodeWatchedTimes_other": "{{count}} kez izlendi",
     "watchCountShort": "{{count}}×",
+    "undoMarkedEpisodes": "{{count}} bölüm izlendi olarak işaretlendi",
+    "undoMarkedEpisodes_one": "{{count}} bölüm izlendi olarak işaretlendi",
+    "undoMarkedEpisodes_other": "{{count}} bölüm izlendi olarak işaretlendi",
+    "undoUnmarkedEpisodes": "{{count}} bölüm izlenmedi olarak işaretlendi",
+    "undoUnmarkedEpisodes_one": "{{count}} bölüm izlenmedi olarak işaretlendi",
+    "undoUnmarkedEpisodes_other": "{{count}} bölüm izlenmedi olarak işaretlendi",
     "editWatchDate": "İzleme tarihini düzenle",
     "editWatchedTime": "İzleme saatini düzenle"
   },

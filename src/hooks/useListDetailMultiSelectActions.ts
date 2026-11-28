@@ -1,6 +1,7 @@
 import { DEFAULT_MULTI_SELECT_ACTION_BAR_HEIGHT } from '@/src/components/library/MultiSelectActionBar';
 import { useTrakt } from '@/src/context/TraktContext';
 import { usePreferences } from '@/src/hooks/usePreferences';
+import type { ToastAction } from '@/src/components/ui/Toast';
 import { ListMediaItem } from '@/src/services/ListService';
 import { toListItemRef, type ListItemRef } from '@/src/utils/listItemKeys';
 import { maybeWarnTraktManagedListEdit } from '@/src/utils/traktManagedEdits';
@@ -18,13 +19,29 @@ interface UseListDetailMultiSelectActionsParams {
   isSelectionMode: boolean;
   isRemoving: boolean;
   clearSelection: () => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, action?: ToastAction) => void;
   removeItemFromSource: (item: ListItemRef) => Promise<unknown>;
+  /**
+   * The selected entries as stored (with their added dates) and how to put removed ones back.
+   * With both, removing offers Undo.
+   */
+  selectedListEntries?: ListMediaItem[];
+  restoreItemsToSource?: (entries: ListMediaItem[]) => Promise<unknown>;
   isSearchActive: boolean;
   deactivateSearch: () => void;
   dismissListActionsModal: () => void;
   insetsBottom: number;
 }
+
+/** Whether two list entries are the same title, season or episode. */
+const isSameListEntry = (
+  a: Pick<ListMediaItem, 'id' | 'media_type' | 'season_number' | 'episode_number'>,
+  b: Pick<ListMediaItem, 'id' | 'media_type' | 'season_number' | 'episode_number'>
+) =>
+  a.id === b.id &&
+  a.media_type === b.media_type &&
+  (a.season_number ?? null) === (b.season_number ?? null) &&
+  (a.episode_number ?? null) === (b.episode_number ?? null);
 
 export interface BulkRemoveProgress {
   processed: number;
@@ -41,6 +58,8 @@ export function useListDetailMultiSelectActions({
   clearSelection,
   showToast,
   removeItemFromSource,
+  selectedListEntries,
+  restoreItemsToSource,
   isSearchActive,
   deactivateSearch,
   dismissListActionsModal,
@@ -106,10 +125,16 @@ export function useListDetailMultiSelectActions({
             setIsBulkRemoving(true);
             setBulkRemoveProgress({ processed: 0, total });
 
+            // The stored entries of the removed items, so Undo puts them back as they were.
+            const removedEntries: ListMediaItem[] = [];
             try {
               for (const item of selectedMediaItems) {
                 try {
                   await removeItemFromSource(toListItemRef(item));
+                  const entry = selectedListEntries?.find((candidate) =>
+                    isSameListEntry(candidate, item)
+                  );
+                  if (entry) removedEntries.push(entry);
                 } catch {
                   failed += 1;
                 } finally {
@@ -119,7 +144,21 @@ export function useListDetailMultiSelectActions({
               }
 
               if (failed === 0) {
-                showToast(t('library.itemsRemoved', { count: total }));
+                const canUndo = !!restoreItemsToSource && removedEntries.length === total;
+                showToast(
+                  t('library.itemsRemoved', { count: total }),
+                  canUndo
+                    ? {
+                        label: t('common.undo'),
+                        onPress: () => {
+                          restoreItemsToSource(removedEntries).catch((error) => {
+                            console.error('[useListDetailMultiSelectActions] Undo failed', error);
+                            showToast(t('common.undoFailed'));
+                          });
+                        },
+                      }
+                    : undefined
+                );
               } else {
                 showToast(t('library.changesFailedToSave', { failed, total }));
               }
@@ -138,7 +177,9 @@ export function useListDetailMultiSelectActions({
     isTraktConnected,
     isRemoving,
     removeItemFromSource,
+    restoreItemsToSource,
     selectedCount,
+    selectedListEntries,
     selectedMediaItems,
     showToast,
     sourceListId,

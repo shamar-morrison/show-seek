@@ -119,7 +119,7 @@ describe('useEpisodeRewatches', () => {
     const { result } = renderEpisode(client);
     await waitFor(() => expect(result.current.watches.count).toBe(1));
 
-    let pending: Promise<void> = Promise.resolve();
+    let pending: Promise<unknown> = Promise.resolve();
     act(() => {
       pending = result.current.actions.addWatch(new Date(500));
     });

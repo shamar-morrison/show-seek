@@ -25,8 +25,10 @@ let mockLists: { id: string; items: Record<string, unknown> }[] = [];
 let mockIsWatched = false;
 let mockWatchCount = 0;
 const mockAddWatch = jest.fn();
+const mockDeleteWatch = jest.fn();
 const mockToastShow = jest.fn();
 let mockMarkAsWatchedModalProps: any = null;
+const mockUndoEpisodeChange = jest.fn();
 let mockPreferences: {
   showOriginalTitles: boolean;
   allowUnreleasedEpisodeWatches: boolean;
@@ -274,9 +276,17 @@ jest.mock('@/src/hooks/useEpisodeRewatches', () => {
   return {
     EpisodeRewatchLimitError,
     useEpisodeWatches: () => ({ watches: [], count: mockWatchCount, isLoading: false }),
-    useEpisodeWatchActions: () => ({ addWatch: mockAddWatch, isPending: false }),
+    useEpisodeWatchActions: () => ({
+      addWatch: mockAddWatch,
+      deleteWatch: mockDeleteWatch,
+      isPending: false,
+    }),
   };
 });
+
+jest.mock('@/src/hooks/useEpisodeUndo', () => ({
+  useUndoEpisodeChange: () => mockUndoEpisodeChange,
+}));
 
 jest.mock('@/src/components/MarkAsWatchedModal', () => ({
   __esModule: true,
@@ -475,7 +485,8 @@ describe('EpisodeDetailScreen', () => {
     mockIsWatched = false;
     mockWatchCount = 0;
     mockMarkAsWatchedModalProps = null;
-    mockAddWatch.mockResolvedValue(undefined);
+    mockAddWatch.mockResolvedValue('new-watch');
+    mockDeleteWatch.mockResolvedValue(undefined);
     mockSeasonProgress = null;
     mockStills = [];
     mockRelatedEpisodesProps = null;
@@ -748,6 +759,86 @@ describe('EpisodeDetailScreen', () => {
     expect(mockMarkEpisodeUnwatchedMutate).toHaveBeenCalledTimes(1);
   });
 
+  describe('undo', () => {
+    const record = (overrides: Record<string, unknown> = {}) => ({
+      tvShowId: 10,
+      restore: {},
+      remove: ['1_2'],
+      rewatches: {},
+      previousMetadata: null,
+      addedToWatching: false,
+      removedFromShouldWatch: [],
+      ...overrides,
+    });
+    const lastToast = () => mockToastShow.mock.calls.at(-1);
+
+    beforeEach(() => {
+      mockUndoEpisodeChange.mockResolvedValue(undefined);
+    });
+
+    it('offers Undo after unwatching, which puts the episode back', async () => {
+      mockIsWatched = true;
+      mockWatchCount = 1;
+      const unwatched = record({ remove: [], restore: { '1_2': { watchedAt: 5 } } });
+      mockMarkEpisodeUnwatchedMutate.mockImplementation((_params, options) =>
+        options?.onSuccess?.(unwatched)
+      );
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Unwatched'));
+
+      const [message, options] = lastToast();
+      expect(message).toBe('Marked as unwatched');
+      options.action.onPress();
+      expect(mockUndoEpisodeChange).toHaveBeenCalledWith(unwatched);
+    });
+
+    it('offers Undo when a quick mark also marked earlier episodes', () => {
+      mockPreferences = { ...mockPreferences, quickMarkAsWatched: true };
+      mockMarkEpisodeWatchedMutate.mockImplementation((_params, options) =>
+        options?.onSuccess?.(record({ remove: ['1_2', '1_1'] }))
+      );
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Watched'));
+
+      const [message, options] = lastToast();
+      expect(message).toBe('Marked 2 episodes as watched');
+      expect(options.action.label).toBe('Undo');
+    });
+
+    it('stays quiet after a plain quick mark, which tapping again undoes', () => {
+      mockPreferences = { ...mockPreferences, quickMarkAsWatched: true };
+      mockMarkEpisodeWatchedMutate.mockImplementation((_params, options) =>
+        options?.onSuccess?.(record())
+      );
+      const { getByText } = render(<EpisodeDetailScreen />);
+
+      fireEvent.press(getByText('Mark as Watched'));
+
+      expect(mockToastShow).not.toHaveBeenCalled();
+    });
+
+    it('confirms a date-sheet mark itself: plainly, or with Undo when it did more', async () => {
+      const { getByText } = render(<EpisodeDetailScreen />);
+      fireEvent.press(getByText('Mark as Watched'));
+      expect(mockMarkAsWatchedModalProps.successMessage).toBeNull();
+
+      mockMarkEpisodeWatchedMutateAsync.mockResolvedValueOnce(record());
+      await act(async () => {
+        await mockMarkAsWatchedModalProps.onMarkAsWatched(new Date());
+      });
+      expect(lastToast()).toEqual(['Marked as watched']);
+
+      mockMarkEpisodeWatchedMutateAsync.mockResolvedValueOnce(record({ addedToWatching: true }));
+      await act(async () => {
+        await mockMarkAsWatchedModalProps.onMarkAsWatched(new Date());
+      });
+      expect(lastToast()[0]).toBe('Marked as watched');
+      expect(lastToast()[1].action.label).toBe('Undo');
+    });
+  });
+
   describe('first watch date', () => {
     it('asks when the episode was watched, offering the air date', async () => {
       const { getByText } = render(<EpisodeDetailScreen />);
@@ -757,7 +848,8 @@ describe('EpisodeDetailScreen', () => {
       expect(mockMarkEpisodeWatchedMutate).not.toHaveBeenCalled();
       expect(mockMarkAsWatchedModalProps.visible).toBe(true);
       expect(mockMarkAsWatchedModalProps.releaseDateLabel).toBe('Air date');
-      expect(mockMarkAsWatchedModalProps.successMessage).toBeUndefined();
+      // The page shows its own toast (with Undo when the mark did more).
+      expect(mockMarkAsWatchedModalProps.successMessage).toBeNull();
 
       const date = new Date('2025-06-02T20:00:00Z');
       await act(async () => {
@@ -835,9 +927,15 @@ describe('EpisodeDetailScreen', () => {
 
       fireEvent.press(getByTestId('episode-watch-again-action'));
 
-      await waitFor(() => expect(mockToastShow).toHaveBeenCalledWith('Rewatch added'));
+      await waitFor(() =>
+        expect(mockToastShow).toHaveBeenCalledWith('Rewatch added', expect.any(Object))
+      );
       expect(mockAddWatch).toHaveBeenCalledWith(expect.any(Date));
       expect(mockMarkAsWatchedModalProps.visible).toBe(false);
+
+      // Undo deletes exactly the watch just added.
+      mockToastShow.mock.calls.at(-1)[1].action.onPress();
+      expect(mockDeleteWatch).toHaveBeenCalledWith('new-watch');
     });
 
     it('asks before unwatching an episode watched more than once', () => {

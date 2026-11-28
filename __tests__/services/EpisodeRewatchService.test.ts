@@ -243,3 +243,27 @@ describe('applyEpisodeWatches', () => {
     expect(batches).toHaveLength(0);
   });
 });
+
+describe('restoreRewatches', () => {
+  it('puts deleted rewatches back with their ids and flags the show', async () => {
+    await episodeRewatchService.restoreRewatches(42, { '1_2': { w1: 300 } });
+
+    expect(batches).toHaveLength(1);
+    expect(batches[0].set).toHaveBeenCalledWith(
+      REWATCHES,
+      { episodes: { '1_2': { w1: 300 } }, updatedAt: '__serverTimestamp__' },
+      { merge: true }
+    );
+    expect(batches[0].set).toHaveBeenCalledWith(
+      TRACKING,
+      { metadata: { hasRewatches: true } },
+      { merge: true }
+    );
+  });
+
+  it('writes nothing when there are no rewatches to restore', async () => {
+    await episodeRewatchService.restoreRewatches(42, {});
+
+    expect(batches).toHaveLength(0);
+  });
+});

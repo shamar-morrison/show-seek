@@ -63,6 +63,7 @@ import {
   useLists,
   useMediaLists,
   useRemoveFromList,
+  useRestoreListItems,
 } from '@/src/hooks/useLists';
 
 type Deferred<T> = {
@@ -750,5 +751,50 @@ describe('useMediaLists', () => {
     expect(mockGetUserLists).not.toHaveBeenCalled();
     expect(result.current.membership).toEqual({});
     expect(result.current.isLoading).toBe(false);
+  });
+});
+
+describe('useRestoreListItems', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuthState.user = { uid: 'test-user-id' };
+  });
+
+  it('puts entries back with their added dates, then refreshes the lists', async () => {
+    mockAddToList.mockResolvedValue(undefined);
+    const client = createQueryClient();
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useRestoreListItems(), { wrapper: createWrapper(client) });
+
+    await act(async () => {
+      await result.current(
+        'watchlist',
+        [{ id: 1, media_type: 'movie', title: 'Alien', addedAt: 10 } as never],
+        'Should Watch'
+      );
+    });
+
+    expect(mockAddToList).toHaveBeenCalledWith(
+      'watchlist',
+      { id: 1, media_type: 'movie', title: 'Alien' },
+      'Should Watch',
+      { addedAt: 10 }
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['lists', 'test-user-id'] });
+  });
+
+  it('refreshes the lists even when a restore fails', async () => {
+    mockAddToList.mockRejectedValue(new Error('offline'));
+    const client = createQueryClient();
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useRestoreListItems(), { wrapper: createWrapper(client) });
+
+    await act(async () => {
+      await expect(
+        result.current('watchlist', [{ id: 1, media_type: 'movie', addedAt: 10 } as never])
+      ).rejects.toThrow('offline');
+    });
+
+    expect(invalidate).toHaveBeenCalled();
   });
 });

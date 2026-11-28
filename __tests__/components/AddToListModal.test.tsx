@@ -1,5 +1,5 @@
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
-import { ListMediaItem } from '@/src/services/ListService';
+import { ListMediaItem, listService } from '@/src/services/ListService';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import React, { createRef } from 'react';
 
@@ -864,6 +864,85 @@ describe('AddToListModal (bulk mode)', () => {
     await waitFor(() => {
       expect(mockAddMutateAsync).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('offers Undo after a save that took the title out of a list, restoring it exactly', async () => {
+    const selected = createMediaItem(1);
+    const stored = { ...selected, addedAt: 1234 };
+    const onShowToast = jest.fn();
+    const addSpy = jest.spyOn(listService, 'addToList').mockResolvedValue(undefined);
+    const removeSpy = jest.spyOn(listService, 'removeFromList').mockResolvedValue(undefined);
+    mockListsState.data = [
+      { id: 'watchlist', name: 'Watchlist', items: { 'movie-1': stored }, createdAt: 1 },
+      { id: 'favorites', name: 'Favorites', items: {}, createdAt: 2 },
+    ];
+    mockRemoveMutateAsync.mockResolvedValue(undefined);
+    mockAddMutateAsync.mockResolvedValue(undefined);
+
+    const ref = createRef<AddToListModalRef>();
+    const { getByTestId } = render(
+      <AddToListModal ref={ref} mediaItem={selected} onShowToast={onShowToast} />
+    );
+    await act(async () => {
+      await ref.current?.present();
+    });
+
+    fireEvent.press(getByTestId('add-to-list-row-watchlist'));
+    fireEvent.press(getByTestId('add-to-list-row-favorites'));
+    await act(async () => {
+      fireEvent.press(getByTestId('add-to-list-save-button'));
+    });
+
+    await waitFor(() => expect(onShowToast).toHaveBeenCalled());
+    const [message, action] = onShowToast.mock.calls.at(-1);
+    expect(message).toBe('Lists updated');
+    await act(async () => {
+      action.onPress();
+    });
+
+    // The list it was added to loses it again; the one it left gets it back with its old date.
+    await waitFor(() =>
+      expect(addSpy).toHaveBeenCalledWith('watchlist', selected, 'Watchlist', { addedAt: 1234 })
+    );
+    expect(removeSpy).toHaveBeenCalledWith('favorites', { id: 1, media_type: 'movie' });
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
+  });
+
+  it('offers Undo after a save that only added the title, taking it back out', async () => {
+    const selected = createMediaItem(1);
+    const onShowToast = jest.fn();
+    const addSpy = jest.spyOn(listService, 'addToList').mockResolvedValue(undefined);
+    const removeSpy = jest.spyOn(listService, 'removeFromList').mockResolvedValue(undefined);
+    mockListsState.data = [{ id: 'favorites', name: 'Favorites', items: {}, createdAt: 2 }];
+    mockAddMutateAsync.mockResolvedValue(undefined);
+
+    const ref = createRef<AddToListModalRef>();
+    const { getByTestId } = render(
+      <AddToListModal ref={ref} mediaItem={selected} onShowToast={onShowToast} />
+    );
+    await act(async () => {
+      await ref.current?.present();
+    });
+
+    fireEvent.press(getByTestId('add-to-list-row-favorites'));
+    await act(async () => {
+      fireEvent.press(getByTestId('add-to-list-save-button'));
+    });
+
+    await waitFor(() => expect(onShowToast).toHaveBeenCalled());
+    const [message, action] = onShowToast.mock.calls.at(-1);
+    expect(message).toBe('Lists updated');
+    await act(async () => {
+      action.onPress();
+    });
+
+    await waitFor(() =>
+      expect(removeSpy).toHaveBeenCalledWith('favorites', { id: 1, media_type: 'movie' })
+    );
+    expect(addSpy).not.toHaveBeenCalled();
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
   });
 
   it('shows a partial failure banner for single-item saves with mixed outcomes', async () => {

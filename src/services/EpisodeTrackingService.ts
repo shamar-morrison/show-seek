@@ -635,6 +635,66 @@ class EpisodeTrackingService {
   }
 
   /**
+   * Puts a show's episodes back as they were before an action (Undo): deletes the episodes it
+   * marked and rewrites the ones it removed or changed exactly, where they live, then restores
+   * the show's `lastUpdated` so Watch Progress order is as before. `metadata` is the show's
+   * metadata before the action, or null when the show wasn't tracked.
+   */
+  async restoreEpisodes(
+    tvShowId: number,
+    {
+      restore,
+      remove,
+      metadata,
+    }: {
+      restore: Record<string, WatchedEpisode>;
+      remove: string[];
+      metadata: Pick<EpisodeTrackingMetadata, 'tvShowName' | 'posterPath' | 'lastUpdated'> | null;
+    }
+  ): Promise<void> {
+    try {
+      const user = auth.currentUser;
+      if (!user || user.isAnonymous) throw new Error('Please sign in to continue');
+      const trackingRef = this.getShowTrackingRef(user.uid, tvShowId);
+      let documentExists = false;
+
+      if (remove.length > 0) {
+        const snapshot = await raceWithTimeout(
+          auditedGetDoc(trackingRef, {
+            path: `users/${user.uid}/episode_tracking/${tvShowId}`,
+            queryKey: 'episodeTrackingByShow',
+            callsite: 'EpisodeTrackingService.restoreEpisodes',
+          }),
+          { ms: 10000 }
+        );
+        documentExists = snapshot.exists();
+        if (documentExists) {
+          await this.deleteWatchedEpisodes(user.uid, tvShowId, remove, snapshot.data());
+        }
+      }
+
+      if (!metadata) return;
+      const previousMetadata = {
+        tvShowName: metadata.tvShowName,
+        posterPath: metadata.posterPath,
+        lastUpdated: metadata.lastUpdated,
+      };
+
+      if (Object.keys(restore).length > 0) {
+        await this.resolveLayout(user.uid, tvShowId);
+        await this.writeWatchedEpisodes(user.uid, tvShowId, restore, previousMetadata);
+      } else if (documentExists) {
+        await raceWithTimeout(
+          updateDoc(trackingRef, { 'metadata.lastUpdated': previousMetadata.lastUpdated }),
+          { ms: 10000 }
+        );
+      }
+    } catch (error) {
+      throw new Error(getFirestoreErrorMessage(error));
+    }
+  }
+
+  /**
    * Mark all episodes in a season as watched (batch operation)
    */
   async markAllEpisodesWatched(

@@ -1,5 +1,5 @@
 import MovieDetailScreen from '@/src/screens/MovieDetailScreen';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 
 const mockPush = jest.fn();
@@ -188,10 +188,17 @@ jest.mock('@/src/hooks/useTraktReviews', () => ({
   useTraktReviews: () => ({ reviews: [], isLoading: false, isError: false }),
 }));
 
+const mockAddWatch = jest.fn();
+const mockDeleteWatch = jest.fn();
+const mockToastShow = jest.fn();
+let mockMarkAsWatchedModalProps: any = null;
+
 jest.mock('@/src/hooks/useWatchedMovies', () => ({
+  createWatchId: () => 'watch-1',
   useWatchedMovies: () => ({ count: 0, isLoading: false }),
-  useAddWatch: () => ({ mutateAsync: jest.fn() }),
+  useAddWatch: () => ({ mutateAsync: mockAddWatch }),
   useClearWatches: () => ({ mutateAsync: jest.fn() }),
+  useDeleteWatch: () => ({ mutateAsync: mockDeleteWatch }),
 }));
 
 jest.mock('@/src/services/CollectionTrackingService', () => ({
@@ -210,7 +217,10 @@ jest.mock('@/src/components/AddToListModal', () => {
   };
 });
 
-jest.mock('@/src/components/MarkAsWatchedModal', () => () => null);
+jest.mock('@/src/components/MarkAsWatchedModal', () => (props: any) => {
+  mockMarkAsWatchedModalProps = props;
+  return null;
+});
 jest.mock('@/src/components/NotesModal', () => {
   const React = require('react');
   const NoteModal = React.forwardRef((_props: any, _ref: any) => null);
@@ -281,7 +291,7 @@ jest.mock('@/src/components/ui/AppErrorState', () => {
 jest.mock('@/src/components/ui/Toast', () => {
   const React = require('react');
   const Toast = React.forwardRef((_props: any, ref: any) => {
-    React.useImperativeHandle(ref, () => ({ show: jest.fn() }));
+    React.useImperativeHandle(ref, () => ({ show: mockToastShow }));
     return null;
   });
   Toast.displayName = 'Toast';
@@ -474,6 +484,26 @@ describe('MovieDetailScreen', () => {
 
     expect(() => rerender(<MovieDetailScreen />)).not.toThrow();
     expect(getByText('Loaded Movie Overview')).toBeTruthy();
+  });
+
+  it('offers Undo after marking the movie watched, which deletes that watch', async () => {
+    mockAddWatch.mockResolvedValue(undefined);
+    mockDeleteWatch.mockResolvedValue(undefined);
+    render(<MovieDetailScreen />);
+
+    expect(mockMarkAsWatchedModalProps.successMessage).toBeNull();
+    const watchedAt = new Date('2025-01-02T00:00:00Z');
+    await act(async () => {
+      await mockMarkAsWatchedModalProps.onMarkAsWatched(watchedAt);
+    });
+
+    expect(mockAddWatch).toHaveBeenCalledWith({ watchedAt, watchId: 'watch-1' });
+    const [, options] = mockToastShow.mock.calls.at(-1);
+    expect(options.action).toBeDefined();
+    await act(async () => {
+      options.action.onPress();
+    });
+    expect(mockDeleteWatch).toHaveBeenCalledWith('watch-1');
   });
 
   it('navigates to poster picker on poster press', () => {

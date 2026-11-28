@@ -108,7 +108,8 @@ describe('useListDetailMultiSelectActions', () => {
 
     expect(result.current.isBulkRemoving).toBe(false);
     expect(result.current.bulkRemoveProgress).toBeNull();
-    expect(showToast).toHaveBeenCalledWith('2 items removed');
+    // Without the stored entries there's nothing to restore from, so no Undo.
+    expect(showToast).toHaveBeenCalledWith('2 items removed', undefined);
     expect(clearSelection).toHaveBeenCalledTimes(1);
     expect(removeItemFromSource).toHaveBeenCalledTimes(2);
     expect(removeItemFromSource).toHaveBeenNthCalledWith(1, { id: 1, media_type: 'movie' });
@@ -182,5 +183,61 @@ describe('useListDetailMultiSelectActions', () => {
     });
 
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  describe('undo', () => {
+    const entries = [
+      { id: 1, media_type: 'movie', title: 'Alien', addedAt: 10 },
+      { id: 2, media_type: 'season', season_number: 0, title: 'Specials', addedAt: 20 },
+    ] as never[];
+
+    const removeAll = async (params: HookParams) => {
+      const { result } = renderHook(() => useListDetailMultiSelectActions(params));
+      act(() => {
+        result.current.handleRemoveSelectedItems();
+      });
+      await act(async () => {
+        await getConfirmButton().onPress?.();
+      });
+    };
+
+    it('offers Undo that puts every removed entry back as stored', async () => {
+      const showToast = jest.fn();
+      const restoreItemsToSource = jest.fn().mockResolvedValue(undefined);
+
+      await removeAll(
+        createParams({
+          showToast,
+          removeItemFromSource: jest.fn().mockResolvedValue(undefined),
+          selectedListEntries: entries,
+          restoreItemsToSource,
+        })
+      );
+
+      const [message, action] = showToast.mock.calls.at(-1);
+      expect(message).toBe('2 items removed');
+      action.onPress();
+      expect(restoreItemsToSource).toHaveBeenCalledWith(entries);
+    });
+
+    it('says so when the undo fails', async () => {
+      const showToast = jest.fn();
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      await removeAll(
+        createParams({
+          showToast,
+          removeItemFromSource: jest.fn().mockResolvedValue(undefined),
+          selectedListEntries: entries,
+          restoreItemsToSource: jest.fn().mockRejectedValue(new Error('offline')),
+        })
+      );
+
+      await act(async () => {
+        showToast.mock.calls.at(-1)[1].onPress();
+        await new Promise((resolve) => setImmediate(resolve));
+      });
+      expect(showToast).toHaveBeenLastCalledWith("Couldn't undo. Please try again.");
+    });
   });
 });

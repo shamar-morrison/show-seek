@@ -248,6 +248,71 @@ describe('EpisodeTrackingService overflow pages', () => {
     );
   });
 
+  describe('restoreEpisodes (Undo)', () => {
+    const before = { tvShowName: 'Soap', posterPath: null, lastUpdated: 7 };
+
+    it('deletes the episodes an action marked and puts lastUpdated back', async () => {
+      (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_1', '1_2']) }));
+
+      await episodeTrackingService.restoreEpisodes(42, {
+        restore: {},
+        remove: ['1_2'],
+        metadata: before,
+      });
+
+      expect(updateDoc).toHaveBeenNthCalledWith(
+        1,
+        { path: SHOW },
+        { 'episodes.1_2': '__deleteField__', 'metadata.lastUpdated': expect.any(Number) }
+      );
+      expect(updateDoc).toHaveBeenNthCalledWith(2, { path: SHOW }, { 'metadata.lastUpdated': 7 });
+    });
+
+    it('writes removed entries back exactly, with the old lastUpdated', async () => {
+      (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_1']) }));
+      const stored = { ...episodesOf(['1_3'])['1_3'], watchedAt: 123, runtimeMinutes: 41 };
+
+      await episodeTrackingService.restoreEpisodes(42, {
+        restore: { '1_3': stored },
+        remove: [],
+        metadata: before,
+      });
+
+      expect(setDoc).toHaveBeenCalledWith(
+        { path: SHOW },
+        { episodes: { '1_3': stored }, metadata: before },
+        { merge: true }
+      );
+      expect(updateDoc).not.toHaveBeenCalled();
+    });
+
+    it('leaves a show that was not tracked before without its marked episodes', async () => {
+      (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_1']) }));
+
+      await episodeTrackingService.restoreEpisodes(42, {
+        restore: {},
+        remove: ['1_1'],
+        metadata: null,
+      });
+
+      expect(updateDoc).toHaveBeenCalledTimes(1);
+      expect(setDoc).not.toHaveBeenCalled();
+    });
+
+    it('does nothing to a show deleted in the meantime', async () => {
+      (getDoc as jest.Mock).mockResolvedValue({ exists: () => false, data: () => undefined });
+
+      await episodeTrackingService.restoreEpisodes(42, {
+        restore: {},
+        remove: ['1_1'],
+        metadata: before,
+      });
+
+      expect(updateDoc).not.toHaveBeenCalled();
+      expect(setDoc).not.toHaveBeenCalled();
+    });
+  });
+
   it('leaves the rewatch document alone for shows without rewatches', async () => {
     (getDoc as jest.Mock).mockResolvedValue(showDoc({ episodes: episodesOf(['1_5']) }));
 

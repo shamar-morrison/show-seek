@@ -24,7 +24,7 @@ import { useHeaderSearch } from '@/src/hooks/useHeaderSearch';
 import { useListDetailMultiSelectActions } from '@/src/hooks/useListDetailMultiSelectActions';
 import { InlineUpdatingIndicator } from '@/src/components/ui/InlineUpdatingIndicator';
 import { ActiveFiltersBar } from '@/src/components/library/ActiveFiltersBar';
-import { useLists, useRemoveFromList } from '@/src/hooks/useLists';
+import { useLists, useRemoveFromList, useRestoreListItems } from '@/src/hooks/useLists';
 import {
   compareMissingLast,
   compareListItemTitles,
@@ -61,6 +61,7 @@ export default function FavoritesScreen() {
   const router = useRouter();
   const { data: lists, isLoading, isError, error, refetch } = useLists();
   const removeMutation = useRemoveFromList();
+  const restoreListItems = useRestoreListItems();
   const { t } = useTranslation();
   const movieLabel = t('media.movie');
   const tvShowLabel = t('media.tvShow');
@@ -86,6 +87,7 @@ export default function FavoritesScreen() {
     handleShowToast,
     addToListModalRef,
     selectedMediaItems,
+    selectedListEntries,
     selectedCount,
     isSelectionMode,
     isItemSelected,
@@ -223,6 +225,9 @@ export default function FavoritesScreen() {
     clearSelection,
     showToast: handleShowToast,
     removeItemFromSource: removeSelectedItemFromList,
+    selectedListEntries,
+    restoreItemsToSource: (entries) =>
+      restoreListItems(DEFAULT_LIST_IDS[3], entries, favoritesList?.name),
     isSearchActive,
     deactivateSearch,
     dismissListActionsModal,

@@ -26,7 +26,12 @@ import { useHeaderSearch } from '@/src/hooks/useHeaderSearch';
 import { useListDetailMultiSelectActions } from '@/src/hooks/useListDetailMultiSelectActions';
 import { InlineUpdatingIndicator } from '@/src/components/ui/InlineUpdatingIndicator';
 import { ActiveFiltersBar } from '@/src/components/library/ActiveFiltersBar';
-import { useDeleteList, useLists, useRemoveFromList } from '@/src/hooks/useLists';
+import {
+  useDeleteList,
+  useLists,
+  useRemoveFromList,
+  useRestoreListItems,
+} from '@/src/hooks/useLists';
 import {
   compareMissingLast,
   compareListItemTitles,
@@ -74,6 +79,7 @@ export default function CustomListDetailScreen() {
   const { data: lists, isLoading, isFetching, isError, error, refetch } = useLists();
   const deleteMutation = useDeleteList();
   const removeMutation = useRemoveFromList();
+  const restoreListItems = useRestoreListItems();
   const { t } = useTranslation();
   const movieLabel = t('media.movie');
   const tvShowLabel = t('media.tvShow');
@@ -101,6 +107,7 @@ export default function CustomListDetailScreen() {
     handleShowToast,
     addToListModalRef,
     selectedMediaItems,
+    selectedListEntries,
     selectedCount,
     isSelectionMode,
     isItemSelected,
@@ -296,6 +303,8 @@ export default function CustomListDetailScreen() {
     clearSelection,
     showToast: handleShowToast,
     removeItemFromSource: removeSelectedItemFromList,
+    selectedListEntries,
+    restoreItemsToSource: (entries) => restoreListItems(id!, entries, list?.name),
     isSearchActive,
     deactivateSearch,
     dismissListActionsModal,

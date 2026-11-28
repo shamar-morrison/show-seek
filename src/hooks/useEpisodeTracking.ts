@@ -7,10 +7,13 @@ import { useMemo } from 'react';
 import type { Episode, Season } from '../api/tmdb';
 import { auth } from '../firebase/config';
 import { episodeTrackingService } from '../services/EpisodeTrackingService';
-import { listService, type UserList } from '../services/ListService';
+import { episodeRewatchService } from '../services/EpisodeRewatchService';
+import { listService, type ListMediaItem, type UserList } from '../services/ListService';
+import type { ShowRewatches } from '../types/episodeRewatches';
+import type { EpisodeUndoRecord } from '../types/episodeUndo';
 import type { TVShowEpisodeTracking } from '../types/episodeTracking';
 import { DEFAULT_PREFERENCES, type UserPreferences } from '../types/preferences';
-import { hasListItemByRef, type ListItemRef } from '../utils/listItemKeys';
+import { findListItemByRef, hasListItemByRef, type ListItemRef } from '../utils/listItemKeys';
 
 const getUserId = () => {
   const currentUser = auth.currentUser;
@@ -36,7 +39,66 @@ export const invalidateEpisodeTrackingQueries = (
     queryClient.invalidateQueries({ queryKey: getShowRewatchesQueryKey(userId, tvShowId) }),
   ]);
 
-const invalidateListQueries = (queryClient: ReturnType<typeof useQueryClient>, userId: string) =>
+/** The show's tracking as cached, read once when it isn't (or is stale). */
+const readShowTracking = (queryClient: ReturnType<typeof useQueryClient>, tvShowId: number) =>
+  queryClient.fetchQuery<TVShowEpisodeTracking | null>({
+    queryKey: getShowEpisodeTrackingQueryKey(getUserId(), tvShowId),
+    queryFn: () => episodeTrackingService.getShowTracking(tvShowId),
+    staleTime: READ_QUERY_CACHE_WINDOWS.statusStaleTimeMs,
+  });
+
+/** The show's tracking for an undo record, or undefined when it can't be read. */
+const readShowTrackingForUndo = async (
+  queryClient: ReturnType<typeof useQueryClient>,
+  tvShowId: number
+): Promise<TVShowEpisodeTracking | null | undefined> => {
+  try {
+    return await readShowTracking(queryClient, tvShowId);
+  } catch (error) {
+    console.warn('[useEpisodeTracking] Could not read tracking for undo:', error);
+    return undefined;
+  }
+};
+
+/** The show's rewatches of `episodeKeys`, from the cache (read once if needed). */
+const readRewatchesForUndo = async (
+  queryClient: ReturnType<typeof useQueryClient>,
+  tracking: TVShowEpisodeTracking | null | undefined,
+  tvShowId: number,
+  episodeKeys: string[]
+): Promise<ShowRewatches> => {
+  if (!tracking?.metadata?.hasRewatches) return {};
+  const all = await queryClient.fetchQuery<ShowRewatches>({
+    queryKey: getShowRewatchesQueryKey(getUserId(), tvShowId),
+    queryFn: () => episodeRewatchService.getShowRewatches(tvShowId),
+    staleTime: READ_QUERY_CACHE_WINDOWS.statusStaleTimeMs,
+  });
+  return Object.fromEntries(episodeKeys.filter((key) => all[key]).map((key) => [key, all[key]]));
+};
+
+/** The watched entries of `episodeKeys`, as they are now. */
+const pickWatchedEntries = (
+  tracking: TVShowEpisodeTracking | null | undefined,
+  episodeKeys: string[]
+) =>
+  Object.fromEntries(
+    episodeKeys
+      .filter((key) => tracking?.episodes?.[key])
+      .map((key) => [key, tracking!.episodes[key]])
+  );
+
+/**
+ * The episodes of a season that aren't watched yet. Writing a watched episode again would reset
+ * its watch date to now, so bulk marks only write these.
+ */
+const filterUnwatchedEpisodes = (
+  tracking: TVShowEpisodeTracking | null,
+  seasonNumber: number,
+  episodes: Episode[]
+) =>
+  episodes.filter((episode) => !tracking?.episodes?.[`${seasonNumber}_${episode.episode_number}`]);
+
+export const invalidateListQueries = (queryClient: ReturnType<typeof useQueryClient>, userId: string) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: ['lists', userId] }),
     queryClient.invalidateQueries({
@@ -162,7 +224,7 @@ const maybeAutoAddToWatching = async ({
     | 'useMarkEpisodeWatched'
     | 'useMarkAllEpisodesWatched'
     | 'useMarkShowAllEpisodesWatched';
-}) => {
+}): Promise<boolean> => {
   const shouldAutoAdd = autoAddOptions?.shouldAutoAdd ?? true;
 
   if (
@@ -170,14 +232,14 @@ const maybeAutoAddToWatching = async ({
     !autoAddOptions?.listMembership ||
     autoAddOptions.listMembership['currently-watching']
   ) {
-    return;
+    return false;
   }
 
   const isPremium = autoAddOptions.isPremium ?? false;
   const currentCount = autoAddOptions.currentListCount ?? 0;
   if (!isPremium && currentCount >= MAX_FREE_ITEMS_PER_LIST) {
     console.log(`[${logPrefix}] Skipping auto-add: list limit reached for free user`);
-    return;
+    return false;
   }
 
   try {
@@ -198,9 +260,11 @@ const maybeAutoAddToWatching = async ({
     );
 
     console.log(`[${logPrefix}] Auto-added to Watching list:`, showMetadata.tvShowName);
+    return true;
   } catch (autoAddError) {
     // Log but don't throw - auto-add is non-critical
     console.error(`[${logPrefix}] Auto-add to Watching list failed:`, autoAddError);
+    return false;
   }
 };
 
@@ -208,7 +272,7 @@ const maybeAutoAddToWatching = async ({
  * Removes episodes that were just marked watched from Should Watch, when the "Auto-remove from
  * Should Watch" setting is on (it is by default), in one write. Only episodes the cached lists
  * show in Should Watch are removed, so nothing is written when none of them is there.
- * Non-critical: failures are logged, never thrown.
+ * Non-critical: failures are logged, never thrown. Returns the entries it removed (for Undo).
  */
 const maybeAutoRemoveFromShouldWatch = async ({
   queryClient,
@@ -223,19 +287,19 @@ const maybeAutoRemoveFromShouldWatch = async ({
     | 'useMarkEpisodeWatched'
     | 'useMarkAllEpisodesWatched'
     | 'useMarkShowAllEpisodesWatched';
-}) => {
+}): Promise<ListMediaItem[]> => {
   const userId = getUserId();
-  if (!userId || episodes.length === 0) return;
+  if (!userId || episodes.length === 0) return [];
 
   const preferences = queryClient.getQueryData<UserPreferences>(['preferences', userId]);
   const shouldAutoRemove =
     preferences?.autoRemoveFromShouldWatch ?? DEFAULT_PREFERENCES.autoRemoveFromShouldWatch;
-  if (!shouldAutoRemove) return;
+  if (!shouldAutoRemove) return [];
 
   const shouldWatch = queryClient
     .getQueryData<UserList[]>(['lists', userId])
     ?.find((list) => list.id === 'watchlist');
-  if (!shouldWatch?.items) return;
+  if (!shouldWatch?.items) return [];
 
   const listedEpisodes = episodes
     .map(
@@ -247,13 +311,18 @@ const maybeAutoRemoveFromShouldWatch = async ({
       })
     )
     .filter((ref) => hasListItemByRef(shouldWatch.items, ref));
-  if (listedEpisodes.length === 0) return;
+  if (listedEpisodes.length === 0) return [];
 
+  const removedEntries = listedEpisodes
+    .map((ref) => findListItemByRef(shouldWatch.items, ref))
+    .filter((entry): entry is ListMediaItem => !!entry);
   try {
     await listService.removeManyFromList('watchlist', listedEpisodes);
     console.log(`[${logPrefix}] Auto-removed from Should Watch:`, listedEpisodes.length);
+    return removedEntries;
   } catch (autoRemoveError) {
     console.error(`[${logPrefix}] Auto-remove from Should Watch failed:`, autoRemoveError);
+    return [];
   }
 };
 
@@ -349,7 +418,12 @@ export const useMarkEpisodeWatched = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: MarkEpisodeWatchedParams) => {
+    mutationFn: async (params: MarkEpisodeWatchedParams): Promise<EpisodeUndoRecord | null> => {
+      // The show as it was, for Undo (and to know which earlier episodes are watched).
+      const before = await readShowTrackingForUndo(queryClient, params.tvShowId);
+      const episodeKey = `${params.seasonNumber}_${params.episodeNumber}`;
+      const previousEntry = before?.episodes?.[episodeKey];
+
       // First, mark the episode as watched (primary action)
       await episodeTrackingService.markEpisodeWatched(
         params.tvShowId,
@@ -361,7 +435,7 @@ export const useMarkEpisodeWatched = () => {
       );
 
       // Then, handle auto-add to Watching list (non-blocking)
-      await maybeAutoAddToWatching({
+      const addedToWatching = await maybeAutoAddToWatching({
         tvShowId: params.tvShowId,
         showMetadata: params.showMetadata,
         autoAddOptions: params.autoAddOptions,
@@ -374,13 +448,19 @@ export const useMarkEpisodeWatched = () => {
         { seasonNumber: params.seasonNumber, episodeNumber: params.episodeNumber },
       ];
       if (
+        before !== undefined &&
         previousEpisodesOptions?.shouldMarkPrevious &&
         previousEpisodesOptions.seasonEpisodes.length > 0 &&
         params.episodeNumber > 1
       ) {
         try {
-          const previousEpisodes = previousEpisodesOptions.seasonEpisodes.filter(
-            (ep) => ep.episode_number < params.episodeNumber
+          // Only earlier episodes not watched yet: watched ones keep their dates.
+          const previousEpisodes = filterUnwatchedEpisodes(
+            before,
+            params.seasonNumber,
+            previousEpisodesOptions.seasonEpisodes.filter(
+              (ep) => ep.episode_number < params.episodeNumber
+            )
           );
 
           if (previousEpisodes.length > 0) {
@@ -411,12 +491,26 @@ export const useMarkEpisodeWatched = () => {
         }
       }
 
-      await maybeAutoRemoveFromShouldWatch({
+      const removedFromShouldWatch = await maybeAutoRemoveFromShouldWatch({
         queryClient,
         tvShowId: params.tvShowId,
         episodes: watchedEpisodes,
         logPrefix: 'useMarkEpisodeWatched',
       });
+
+      if (before === undefined) return null;
+      const markedKeys = watchedEpisodes.map(
+        ({ seasonNumber, episodeNumber }) => `${seasonNumber}_${episodeNumber}`
+      );
+      return {
+        tvShowId: params.tvShowId,
+        restore: previousEntry ? { [episodeKey]: previousEntry } : {},
+        remove: markedKeys.filter((key) => key !== episodeKey || !previousEntry),
+        rewatches: {},
+        previousMetadata: before?.metadata ?? null,
+        addedToWatching,
+        removedFromShouldWatch,
+      };
     },
     onSuccess: async (_result, params) => {
       // Record engagement for in-app review prompt
@@ -440,12 +534,35 @@ export const useMarkEpisodeUnwatched = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: MarkEpisodeUnwatchedParams) =>
-      episodeTrackingService.markEpisodeUnwatched(
+    mutationFn: async (params: MarkEpisodeUnwatchedParams): Promise<EpisodeUndoRecord | null> => {
+      // The entry and its rewatches as they were, for Undo.
+      const episodeKey = `${params.seasonNumber}_${params.episodeNumber}`;
+      const before = await readShowTrackingForUndo(queryClient, params.tvShowId);
+      const rewatches =
+        before === undefined
+          ? {}
+          : await readRewatchesForUndo(queryClient, before, params.tvShowId, [episodeKey]).catch(
+              () => undefined
+            );
+
+      await episodeTrackingService.markEpisodeUnwatched(
         params.tvShowId,
         params.seasonNumber,
         params.episodeNumber
-      ),
+      );
+
+      const restore = pickWatchedEntries(before, [episodeKey]);
+      if (before === undefined || rewatches === undefined || !restore[episodeKey]) return null;
+      return {
+        tvShowId: params.tvShowId,
+        restore,
+        remove: [],
+        rewatches,
+        previousMetadata: before?.metadata ?? null,
+        addedToWatching: false,
+        removedFromShouldWatch: [],
+      };
+    },
     onSuccess: async (_result, params) => {
       const userId = getUserId();
       if (userId) {
@@ -465,22 +582,27 @@ export const useMarkAllEpisodesWatched = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: MarkAllEpisodesWatchedParams) => {
-      await episodeTrackingService.markAllEpisodesWatched(
-        params.tvShowId,
-        params.seasonNumber,
-        params.episodes,
-        params.showMetadata
-      );
+    mutationFn: async (params: MarkAllEpisodesWatchedParams): Promise<EpisodeUndoRecord> => {
+      // Episodes already watched keep their dates.
+      const before = await readShowTracking(queryClient, params.tvShowId);
+      const episodesToMark = filterUnwatchedEpisodes(before, params.seasonNumber, params.episodes);
+      if (episodesToMark.length > 0) {
+        await episodeTrackingService.markAllEpisodesWatched(
+          params.tvShowId,
+          params.seasonNumber,
+          episodesToMark,
+          params.showMetadata
+        );
+      }
 
-      await maybeAutoAddToWatching({
+      const addedToWatching = await maybeAutoAddToWatching({
         tvShowId: params.tvShowId,
         showMetadata: params.showMetadata,
         autoAddOptions: params.autoAddOptions,
         logPrefix: 'useMarkAllEpisodesWatched',
       });
 
-      await maybeAutoRemoveFromShouldWatch({
+      const removedFromShouldWatch = await maybeAutoRemoveFromShouldWatch({
         queryClient,
         tvShowId: params.tvShowId,
         episodes: params.episodes.map((episode) => ({
@@ -489,6 +611,16 @@ export const useMarkAllEpisodesWatched = () => {
         })),
         logPrefix: 'useMarkAllEpisodesWatched',
       });
+
+      return {
+        tvShowId: params.tvShowId,
+        restore: {},
+        remove: episodesToMark.map((episode) => `${params.seasonNumber}_${episode.episode_number}`),
+        rewatches: {},
+        previousMetadata: before?.metadata ?? null,
+        addedToWatching,
+        removedFromShouldWatch,
+      };
     },
     onSuccess: async (_result, params) => {
       const userId = getUserId();
@@ -509,12 +641,38 @@ export const useMarkAllEpisodesUnwatched = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: MarkAllEpisodesUnwatchedParams) =>
-      episodeTrackingService.markAllEpisodesUnwatched(
+    mutationFn: async (
+      params: MarkAllEpisodesUnwatchedParams
+    ): Promise<EpisodeUndoRecord | null> => {
+      // The entries and their rewatches as they were, for Undo.
+      const episodeKeys = params.episodes.map(
+        (episode) => `${params.seasonNumber}_${episode.episode_number}`
+      );
+      const before = await readShowTrackingForUndo(queryClient, params.tvShowId);
+      const rewatches =
+        before === undefined
+          ? {}
+          : await readRewatchesForUndo(queryClient, before, params.tvShowId, episodeKeys).catch(
+              () => undefined
+            );
+
+      await episodeTrackingService.markAllEpisodesUnwatched(
         params.tvShowId,
         params.seasonNumber,
         params.episodes
-      ),
+      );
+
+      if (before === undefined || rewatches === undefined) return null;
+      return {
+        tvShowId: params.tvShowId,
+        restore: pickWatchedEntries(before, episodeKeys),
+        remove: [],
+        rewatches,
+        previousMetadata: before?.metadata ?? null,
+        addedToWatching: false,
+        removedFromShouldWatch: [],
+      };
+    },
     onSuccess: async (_result, params) => {
       const userId = getUserId();
       if (userId) {

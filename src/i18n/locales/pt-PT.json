@@ -1,5 +1,7 @@
 {
   "common": {
+    "undo": "Anular",
+    "undoFailed": "Não foi possível anular. Tente novamente.",
     "loading": "A carregar...",
     "error": "Algo correu mal",
     "retry": "Tentar novamente",
@@ -735,6 +737,12 @@
     "episodeWatchedTimes_one": "Visto {{count}} vez",
     "episodeWatchedTimes_other": "Visto {{count}} vezes",
     "watchCountShort": "{{count}}×",
+    "undoMarkedEpisodes": "{{count}} episódios marcados como vistos",
+    "undoMarkedEpisodes_one": "{{count}} episódio marcado como visto",
+    "undoMarkedEpisodes_other": "{{count}} episódios marcados como vistos",
+    "undoUnmarkedEpisodes": "{{count}} episódios marcados como não vistos",
+    "undoUnmarkedEpisodes_one": "{{count}} episódio marcado como não visto",
+    "undoUnmarkedEpisodes_other": "{{count}} episódios marcados como não vistos",
     "editWatchDate": "Editar data de visualização",
     "editWatchedTime": "Editar hora de visualização"
   },

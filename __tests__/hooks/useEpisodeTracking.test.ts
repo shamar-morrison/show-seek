@@ -6,6 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 
 const mockInvalidateQueries = jest.fn();
 const mockGetQueryData = jest.fn();
+// The show's tracking as the hooks read it; nothing watched unless a test says otherwise.
+const mockFetchQuery = jest.fn(
+  async (_options?: { queryKey: unknown[] }): Promise<unknown> => null
+);
 
 // Mock dependencies
 jest.mock('@/src/services/EpisodeTrackingService', () => ({
@@ -57,6 +61,7 @@ jest.mock('@/src/firebase/config', () => ({
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(() => ({
     getQueryData: mockGetQueryData,
+    fetchQuery: mockFetchQuery,
     setQueryData: jest.fn(),
     invalidateQueries: mockInvalidateQueries,
   })),
@@ -896,5 +901,254 @@ describe('useMarkShowAllEpisodesUnwatched', () => {
 
     expect(episodeTrackingService.markMultipleEpisodesUnwatched).toHaveBeenCalledTimes(1);
     expect(episodeTrackingService.markAllEpisodesUnwatched).not.toHaveBeenCalled();
+  });
+});
+
+describe('bulk marks keep watched episodes as they are', () => {
+  const showMetadata = { tvShowName: 'Test Show', posterPath: null };
+  const episodeOf = (episodeNumber: number): Episode =>
+    ({
+      id: episodeNumber,
+      name: `Episode ${episodeNumber}`,
+      episode_number: episodeNumber,
+      season_number: 1,
+      air_date: '2024-01-01',
+      overview: '',
+      still_path: null,
+      runtime: null,
+      vote_average: 8,
+    }) as Episode;
+  const seasonEpisodes = [1, 2, 3, 4, 5].map(episodeOf);
+  const trackingWith = (keys: string[]) => ({
+    episodes: Object.fromEntries(keys.map((key) => [key, { watchedAt: 1 }])),
+    metadata: { tvShowName: 'Test Show', posterPath: null, lastUpdated: 1 },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('marks only the earlier episodes not watched yet', async () => {
+    mockFetchQuery.mockResolvedValueOnce(trackingWith(['1_1', '1_3']));
+    const { result } = renderHook(() => useMarkEpisodeWatched());
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 5,
+        episodeData: { episodeId: 5, episodeName: 'Episode 5', episodeAirDate: '2024-01-01' },
+        showMetadata,
+        previousEpisodesOptions: { seasonEpisodes, shouldMarkPrevious: true },
+      });
+    });
+
+    const [, , marked] = (episodeTrackingService.markAllEpisodesWatched as jest.Mock).mock.calls[0];
+    expect(marked.map((episode: Episode) => episode.episode_number)).toEqual([2, 4]);
+  });
+
+  it('marks only the season episodes not watched yet', async () => {
+    mockFetchQuery.mockResolvedValueOnce(trackingWith(['1_2']));
+    const { result } = renderHook(() => useMarkAllEpisodesWatched());
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodes: seasonEpisodes,
+        showMetadata,
+      });
+    });
+
+    const [, , marked] = (episodeTrackingService.markAllEpisodesWatched as jest.Mock).mock.calls[0];
+    expect(marked.map((episode: Episode) => episode.episode_number)).toEqual([1, 3, 4, 5]);
+  });
+
+  it('writes nothing when every season episode is already watched', async () => {
+    mockFetchQuery.mockResolvedValueOnce(trackingWith(['1_1', '1_2', '1_3', '1_4', '1_5']));
+    const { result } = renderHook(() => useMarkAllEpisodesWatched());
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodes: seasonEpisodes,
+        showMetadata,
+      });
+    });
+
+    expect(episodeTrackingService.markAllEpisodesWatched).not.toHaveBeenCalled();
+  });
+});
+
+describe('undo records', () => {
+  const showMetadata = { tvShowName: 'Test Show', posterPath: null };
+  const metadata = { tvShowName: 'Test Show', posterPath: null, lastUpdated: 5 };
+  const episodeOf = (episodeNumber: number): Episode =>
+    ({
+      id: episodeNumber,
+      name: `Episode ${episodeNumber}`,
+      episode_number: episodeNumber,
+      season_number: 1,
+      air_date: '2024-01-01',
+      overview: '',
+      still_path: null,
+      runtime: null,
+      vote_average: 8,
+    }) as Episode;
+  const entry = (key: string) => {
+    const [seasonNumber, episodeNumber] = key.split('_').map(Number);
+    return {
+      episodeId: episodeNumber,
+      tvShowId: 123,
+      seasonNumber,
+      episodeNumber,
+      watchedAt: 100 + episodeNumber,
+      episodeName: `Episode ${episodeNumber}`,
+      episodeAirDate: '2024-01-01',
+    };
+  };
+  const trackingWith = (keys: string[], extra: Record<string, unknown> = {}) => ({
+    episodes: Object.fromEntries(keys.map((key) => [key, entry(key)])),
+    metadata: { ...metadata, ...extra },
+  });
+  const answer = (tracking: unknown, rewatches: unknown = {}) =>
+    mockFetchQuery.mockImplementation(async (options) =>
+      options?.queryKey[0] === 'episodeRewatches' ? rewatches : tracking
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetQueryData.mockImplementation(() => undefined);
+  });
+
+  afterAll(() => {
+    mockFetchQuery.mockImplementation(async () => null);
+  });
+
+  it('records the episode and the earlier ones a mark added', async () => {
+    answer(trackingWith(['1_1']));
+    const { result } = renderHook(() => useMarkEpisodeWatched());
+
+    let record: unknown;
+    await act(async () => {
+      record = await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 3,
+        episodeData: { episodeId: 3, episodeName: 'Episode 3', episodeAirDate: '2024-01-01' },
+        showMetadata,
+        previousEpisodesOptions: {
+          seasonEpisodes: [1, 2, 3].map(episodeOf),
+          shouldMarkPrevious: true,
+        },
+      });
+    });
+
+    expect(record).toEqual({
+      tvShowId: 123,
+      restore: {},
+      remove: ['1_3', '1_2'],
+      rewatches: {},
+      previousMetadata: metadata,
+      addedToWatching: false,
+      removedFromShouldWatch: [],
+    });
+  });
+
+  it('records the show being added to Watching and Should Watch entries removed', async () => {
+    answer(null);
+    const shouldWatchEntry = {
+      id: 123,
+      media_type: 'episode',
+      season_number: 1,
+      episode_number: 1,
+      addedAt: 9,
+    };
+    mockGetQueryData.mockImplementation((key: unknown[]) =>
+      key[0] === 'lists'
+        ? [{ id: 'watchlist', items: { 'episode-123-1-1': shouldWatchEntry } }]
+        : undefined
+    );
+    const { result } = renderHook(() => useMarkEpisodeWatched());
+
+    let record: any;
+    await act(async () => {
+      record = await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 1,
+        episodeData: { episodeId: 1, episodeName: 'Episode 1', episodeAirDate: '2024-01-01' },
+        showMetadata,
+        autoAddOptions: { shouldAutoAdd: true, listMembership: {}, isPremium: true },
+      });
+    });
+
+    expect(record.previousMetadata).toBeNull();
+    expect(record.remove).toEqual(['1_1']);
+    expect(record.addedToWatching).toBe(true);
+    expect(record.removedFromShouldWatch).toEqual([shouldWatchEntry]);
+  });
+
+  it("records an unwatched episode's entry and rewatches", async () => {
+    answer(trackingWith(['1_2'], { hasRewatches: true }), { '1_2': { w1: 300 }, '1_3': { w2: 1 } });
+    const { result } = renderHook(() => useMarkEpisodeUnwatched());
+
+    let record: any;
+    await act(async () => {
+      record = await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 2,
+      });
+    });
+
+    expect(record.restore).toEqual({ '1_2': entry('1_2') });
+    expect(record.rewatches).toEqual({ '1_2': { w1: 300 } });
+    expect(record.remove).toEqual([]);
+  });
+
+  it('records the season episodes a mark added and the ones an unmark removed', async () => {
+    answer(trackingWith(['1_1']));
+    const marked = renderHook(() => useMarkAllEpisodesWatched());
+    let record: any;
+    await act(async () => {
+      record = await marked.result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodes: [1, 2, 3].map(episodeOf),
+        showMetadata,
+      });
+    });
+    expect(record.remove).toEqual(['1_2', '1_3']);
+
+    answer(trackingWith(['1_1', '1_3']));
+    const unmarked = renderHook(() => useMarkAllEpisodesUnwatched());
+    await act(async () => {
+      record = await unmarked.result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodes: [1, 2, 3].map(episodeOf),
+      });
+    });
+    expect(record.restore).toEqual({ '1_1': entry('1_1'), '1_3': entry('1_3') });
+  });
+
+  it('offers no undo when the show could not be read first', async () => {
+    mockFetchQuery.mockRejectedValueOnce(new Error('offline'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => useMarkEpisodeUnwatched());
+
+    let record: unknown = 'unset';
+    await act(async () => {
+      record = await result.current.mutateAsync({
+        tvShowId: 123,
+        seasonNumber: 1,
+        episodeNumber: 2,
+      });
+    });
+
+    expect(record).toBeNull();
+    expect(episodeTrackingService.markEpisodeUnwatched).toHaveBeenCalled();
   });
 });

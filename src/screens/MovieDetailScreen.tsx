@@ -76,10 +76,14 @@ import { useTraktReviews } from '@/src/hooks/useTraktReviews';
 import {
   createWatchId,
   useAddWatch,
+  useDeleteWatch,
   useClearWatches,
   useWatchedMovies,
 } from '@/src/hooks/useWatchedMovies';
 import { collectionTrackingService } from '@/src/services/CollectionTrackingService';
+import { listService as movieListService, type ListMediaItem } from '@/src/services/ListService';
+import { findListItemByRef } from '@/src/utils/listItemKeys';
+import { showUndoToast } from '@/src/utils/undoToast';
 import { ReminderTiming } from '@/src/types/reminder';
 import { formatTmdbDate, parseTmdbDate } from '@/src/utils/dateUtils';
 import { getLanguageName } from '@/src/utils/languages';
@@ -291,6 +295,7 @@ export default function MovieDetailScreen() {
   const { count: watchCount, isLoading: isLoadingWatched } = useWatchedMovies(movieId);
   const addWatchMutation = useAddWatch(movieId);
   const clearWatchesMutation = useClearWatches(movieId);
+  const deleteWatchMutation = useDeleteWatch(movieId);
 
   // Trakt reviews
   const {
@@ -591,8 +596,13 @@ export default function MovieDetailScreen() {
     await cancelReminderMutation.mutateAsync(reminder.id);
   };
 
-  const runPostWatchActions = async (isFirstWatch: boolean) => {
+  /** Runs the lists and collections side of a watch; returns what it changed, for Undo. */
+  const runPostWatchActions = async (
+    isFirstWatch: boolean
+  ): Promise<{ addedToAlreadyWatched: boolean; removedFromShouldWatch: ListMediaItem | null }> => {
     let didMutateLists = false;
+    let addedToAlreadyWatched = false;
+    let removedFromShouldWatch: ListMediaItem | null = null;
 
     // Update collection tracking if movie belongs to a tracked collection.
     if (movie?.belongs_to_collection) {
@@ -607,27 +617,34 @@ export default function MovieDetailScreen() {
 
     // Auto-add to "Already Watched" list on first watch.
     if (isFirstWatch && preferences?.autoAddToAlreadyWatched && movie) {
-      didMutateLists =
-        (await tryAutoAddToAlreadyWatched({
-          movieId,
-          movie,
-          releaseDate: displayReleaseDate || movie.release_date,
-          runtime: movie.runtime,
-          membership,
-          lists,
-          isPremium,
-          t,
-        })) || didMutateLists;
+      addedToAlreadyWatched = await tryAutoAddToAlreadyWatched({
+        movieId,
+        movie,
+        releaseDate: displayReleaseDate || movie.release_date,
+        runtime: movie.runtime,
+        membership,
+        lists,
+        isPremium,
+        t,
+      });
+      didMutateLists = addedToAlreadyWatched || didMutateLists;
     }
 
     // Auto-remove from "Should Watch" list on any successful watch action.
     if (preferences?.autoRemoveFromShouldWatch) {
-      didMutateLists =
-        (await tryAutoRemoveFromShouldWatch({
-          movieId,
-          movieTitle: movie?.title,
-          membership,
-        })) || didMutateLists;
+      // The entry as it was, so Undo can put it back with its date.
+      const shouldWatchEntry =
+        findListItemByRef(lists?.find((list) => list.id === 'watchlist')?.items, {
+          id: movieId,
+          media_type: 'movie',
+        }) ?? null;
+      const removed = await tryAutoRemoveFromShouldWatch({
+        movieId,
+        movieTitle: movie?.title,
+        membership,
+      });
+      if (removed) removedFromShouldWatch = shouldWatchEntry;
+      didMutateLists = removed || didMutateLists;
     }
 
     if (didMutateLists && userId) {
@@ -639,14 +656,54 @@ export default function MovieDetailScreen() {
         }),
       ]);
     }
+    return { addedToAlreadyWatched, removedFromShouldWatch };
+  };
+
+  /**
+   * Marks the movie watched, then offers Undo: deleting the watch (which also takes it out of
+   * tracked collections when it was the only one) and putting its lists back.
+   */
+  const saveWatchWithUndo = async (watchedAt: Date) => {
+    const isFirstWatch = watchCount === 0;
+    const watchId = createWatchId();
+    await addWatchMutation.mutateAsync({ watchedAt, watchId });
+    const changes = await runPostWatchActions(isFirstWatch);
+
+    showUndoToast(
+      toastRef.current,
+      t('library.markedAsWatched'),
+      async () => {
+        try {
+          await deleteWatchMutation.mutateAsync(watchId);
+          if (changes.addedToAlreadyWatched) {
+            await movieListService.removeFromList('already-watched', {
+              id: movieId,
+              media_type: 'movie',
+            });
+          }
+          if (changes.removedFromShouldWatch) {
+            const { addedAt, ...entry } = changes.removedFromShouldWatch;
+            await movieListService.addToList('watchlist', entry, undefined, { addedAt });
+          }
+        } finally {
+          if (userId) {
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['lists', userId] }),
+              queryClient.invalidateQueries({
+                queryKey: [LIST_MEMBERSHIP_INDEX_QUERY_KEY, userId],
+                refetchType: 'active',
+              }),
+              queryClient.invalidateQueries({ queryKey: ['collectionTracking'] }),
+            ]);
+          }
+        }
+      },
+      t
+    );
   };
 
   // Handle marking the movie as watched with a specific date
-  const handleMarkAsWatched = async (date: Date) => {
-    const isFirstWatch = watchCount === 0;
-    await addWatchMutation.mutateAsync({ watchedAt: date, watchId: createWatchId() });
-    await runPostWatchActions(isFirstWatch);
-  };
+  const handleMarkAsWatched = (date: Date) => saveWatchWithUndo(date);
 
   // Handle clearing all watch history
   const handleClearWatches = async () => {
@@ -664,14 +721,7 @@ export default function MovieDetailScreen() {
       setIsSavingWatch(true);
       (async () => {
         try {
-          const isFirstWatch = watchCount === 0;
-          await addWatchMutation.mutateAsync({
-            watchedAt: new Date(),
-            watchId: createWatchId(),
-          });
-          await runPostWatchActions(isFirstWatch);
-
-          toastRef.current?.show(t('library.markedAsWatched'));
+          await saveWatchWithUndo(new Date());
         } catch (error) {
           toastRef.current?.show(error instanceof Error ? error.message : t('errors.saveFailed'));
         } finally {
@@ -1147,6 +1197,7 @@ export default function MovieDetailScreen() {
             releaseDate={displayReleaseDate || movie.release_date || null}
             watchCount={watchCount}
             onMarkAsWatched={handleMarkAsWatched}
+            successMessage={null}
             onClearAll={handleClearWatches}
             onShowToast={(message) => toastRef.current?.show(message)}
           />

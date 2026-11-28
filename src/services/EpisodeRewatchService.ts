@@ -70,6 +70,31 @@ class EpisodeRewatchService {
   }
 
   /**
+   * Puts back rewatches that unwatching deleted (Undo), keeping their ids, and flags the show.
+   * The episodes must already be watched again.
+   */
+  async restoreRewatches(tvShowId: number, rewatches: ShowRewatches): Promise<void> {
+    if (Object.keys(rewatches).length === 0) return;
+    try {
+      const user = requireSignedInUser();
+      const batch = writeBatch(db);
+      batch.set(
+        getEpisodeRewatchesRef(user.uid, tvShowId),
+        { episodes: rewatches, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      batch.set(
+        doc(db, 'users', user.uid, 'episode_tracking', String(tvShowId)),
+        { metadata: { hasRewatches: true } },
+        { merge: true }
+      );
+      await raceWithTimeout(batch.commit());
+    } catch (error) {
+      rethrowFirestoreError('EpisodeRewatchService.restoreRewatches', error);
+    }
+  }
+
+  /**
    * Writes an episode's watches. The earliest becomes the first watch (the tracking entry's
    * `watchedAt`) and the rest rewatches. When both documents change, additions go first and
    * removals last, so an interrupted change can leave a duplicate date but never loses one.

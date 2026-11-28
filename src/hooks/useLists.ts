@@ -17,7 +17,7 @@ import {
   type ListItemRef,
 } from '@/src/utils/listItemKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { calendarTvQueryOptions } from '@/src/services/calendarEnrichment';
 import { useAuth } from '../context/auth';
 import { usePremium } from '../context/PremiumContext';
@@ -294,6 +294,37 @@ export const useAddToList = () => {
       }
     },
   });
+};
+
+/**
+ * Puts list entries back exactly as they were (Undo), keeping their added dates, then refreshes
+ * the lists.
+ */
+export const useRestoreListItems = () => {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user && !user.isAnonymous ? user.uid : undefined;
+
+  return useCallback(
+    async (listId: string, entries: ListMediaItem[], listName?: string) => {
+      try {
+        for (const { addedAt, ...item } of entries) {
+          await listService.addToList(listId, item, listName, { addedAt });
+        }
+      } finally {
+        if (userId) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['lists', userId] }),
+            queryClient.invalidateQueries({
+              queryKey: [LIST_MEMBERSHIP_INDEX_QUERY_KEY, userId],
+              refetchType: 'active',
+            }),
+          ]);
+        }
+      }
+    },
+    [queryClient, userId]
+  );
 };
 
 export const useRemoveFromList = () => {

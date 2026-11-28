@@ -113,6 +113,34 @@ describe('ListService', () => {
       });
     });
 
+    it('puts a removed item back with its original added date, without counting a new add', async () => {
+      const mockDocRef = { path: 'users/test-user-id/lists/watchlist' };
+      (doc as jest.Mock).mockReturnValue(mockDocRef);
+      (updateDoc as jest.Mock).mockResolvedValue(undefined);
+
+      await listService.addToList(
+        'watchlist',
+        {
+          id: 123,
+          title: 'Test Movie',
+          poster_path: '/poster.jpg',
+          media_type: 'movie' as const,
+          vote_average: 8.5,
+          release_date: '2024-01-01',
+        },
+        undefined,
+        { addedAt: 1700000000000 }
+      );
+
+      expect(updateDoc).toHaveBeenCalledWith(
+        mockDocRef,
+        expect.objectContaining({
+          'items.movie-123': expect.objectContaining({ id: 123, addedAt: 1700000000000 }),
+        })
+      );
+      expect(mockTrackAddToList).not.toHaveBeenCalled();
+    });
+
     it('should fallback to setDoc with createdAt when updateDoc fails with not-found', async () => {
       const mockDocRef = { path: 'users/test-user-id/lists/watchlist' };
       (doc as jest.Mock).mockReturnValue(mockDocRef);

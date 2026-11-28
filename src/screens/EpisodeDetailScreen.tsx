@@ -66,6 +66,13 @@ import { useProgressiveRender } from '@/src/hooks/useProgressiveRender';
 import { useRefreshEpisodeListEntries } from '@/src/hooks/useRefreshEpisodeListEntries';
 import { useEpisodeRating, useSeasonRating } from '@/src/hooks/useRatings';
 import { MAX_REWATCHES_PER_EPISODE } from '@/src/types/episodeRewatches';
+import { useUndoEpisodeChange } from '@/src/hooks/useEpisodeUndo';
+import {
+  countUndoEpisodes,
+  needsEpisodeUndo,
+  type EpisodeUndoRecord,
+} from '@/src/types/episodeUndo';
+import { showUndoToast } from '@/src/utils/undoToast';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { formatTmdbDate, hasEpisodeAired } from '@/src/utils/dateUtils';
 import { buildEpisodeListItem } from '@/src/utils/episodeListItem';
@@ -176,11 +183,11 @@ export default function EpisodeDetailScreen() {
   const markUnwatched = useMarkEpisodeUnwatched();
   // Rewatches: every watch after the first, like a movie's watch history.
   const { count: watchCount } = useEpisodeWatches(tvId, seasonNumber, episodeNumber);
-  const { addWatch, isPending: isAddingWatch } = useEpisodeWatchActions(
-    tvId,
-    seasonNumber,
-    episodeNumber
-  );
+  const {
+    addWatch,
+    deleteWatch,
+    isPending: isAddingWatch,
+  } = useEpisodeWatchActions(tvId, seasonNumber, episodeNumber);
   // The "When did you watch?" sheet, for the first watch or a rewatch.
   const [watchDateSheet, setWatchDateSheet] = useState<'first' | 'rewatch' | null>(null);
 
@@ -439,6 +446,29 @@ export default function EpisodeDetailScreen() {
     ]
   );
 
+  const undoEpisodeChange = useUndoEpisodeChange();
+
+  /** Offers Undo for an episode action, once it has saved. */
+  const offerEpisodeUndo = useCallback(
+    (record: EpisodeUndoRecord | null | undefined, message: string) => {
+      if (!record) return;
+      showUndoToast(toastRef.current, message, () => undoEpisodeChange(record), t);
+    },
+    [t, undoEpisodeChange]
+  );
+
+  /** Undo for a mark that did more than tapping again undoes (earlier episodes, lists). */
+  const offerMarkedUndo = useCallback(
+    (record: EpisodeUndoRecord) => {
+      const count = countUndoEpisodes(record);
+      offerEpisodeUndo(
+        record,
+        count > 1 ? t('watched.undoMarkedEpisodes', { count }) : t('library.markedAsWatched')
+      );
+    },
+    [offerEpisodeUndo, t]
+  );
+
   const handleMarkWatched = useCallback(() => {
     if (isAccountRequired()) return;
     if (!episode || !tvShow) return;
@@ -447,12 +477,12 @@ export default function EpisodeDetailScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     if (isWatched) {
+      // Marking it again records a new date, so unwatching always offers Undo.
       const unwatch = () =>
-        markUnwatched.mutate({
-          tvShowId: tvId,
-          seasonNumber,
-          episodeNumber,
-        });
+        markUnwatched.mutate(
+          { tvShowId: tvId, seasonNumber, episodeNumber },
+          { onSuccess: (record) => offerEpisodeUndo(record, t('library.markedAsUnwatched')) }
+        );
       if (watchCount > 1) {
         // Unwatching removes every watch, so say so first.
         Alert.alert(
@@ -468,7 +498,13 @@ export default function EpisodeDetailScreen() {
       }
     } else if (preferences?.quickMarkAsWatched) {
       const params = buildMarkWatchedParams();
-      if (params) markWatched.mutate(params);
+      if (params) {
+        markWatched.mutate(params, {
+          onSuccess: (record) => {
+            if (record && needsEpisodeUndo(record)) offerMarkedUndo(record);
+          },
+        });
+      }
     } else {
       // Like a movie: ask when it was watched.
       setWatchDateSheet('first');
@@ -481,6 +517,8 @@ export default function EpisodeDetailScreen() {
     markWatched,
     markUnwatched,
     buildMarkWatchedParams,
+    offerEpisodeUndo,
+    offerMarkedUndo,
     tvId,
     seasonNumber,
     episodeNumber,
@@ -491,28 +529,37 @@ export default function EpisodeDetailScreen() {
     t,
   ]);
 
-  /** Marks the episode watched at the date picked in the sheet. */
+  /** Marks the episode watched at the date picked in the sheet, then says so (with Undo if needed). */
   const saveFirstWatch = useCallback(
     async (watchedAt: Date) => {
       const params = buildMarkWatchedParams(watchedAt.getTime());
-      if (params) await markWatched.mutateAsync(params);
+      if (!params) return;
+      const record = await markWatched.mutateAsync(params);
+      if (record && needsEpisodeUndo(record)) {
+        offerMarkedUndo(record);
+      } else {
+        toastRef.current?.show(t('library.markedAsWatched'));
+      }
     },
-    [buildMarkWatchedParams, markWatched]
+    [buildMarkWatchedParams, markWatched, offerMarkedUndo, t]
   );
 
   /** Saves a rewatch, in words the user can read if the episode is full. */
   const saveRewatch = useCallback(
     async (watchedAt: Date) => {
+      let watchId: string;
       try {
-        await addWatch(watchedAt);
+        watchId = await addWatch(watchedAt);
       } catch (error) {
         if (error instanceof EpisodeRewatchLimitError) {
           throw new Error(t('watched.rewatchLimit', { count: MAX_REWATCHES_PER_EPISODE + 1 }));
         }
         throw error;
       }
+      // Undo deletes exactly this watch.
+      showUndoToast(toastRef.current, t('watched.rewatchAdded'), () => deleteWatch(watchId), t);
     },
-    [addWatch, t]
+    [addWatch, deleteWatch, t]
   );
 
   const handleWatchAgain = useCallback(() => {
@@ -524,12 +571,10 @@ export default function EpisodeDetailScreen() {
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    saveRewatch(new Date())
-      .then(() => toastRef.current?.show(t('watched.rewatchAdded')))
-      .catch((error) => {
-        console.error('[EpisodeDetailScreen] Failed to add rewatch', error);
-        toastRef.current?.show(error instanceof Error ? error.message : t('errors.saveFailed'));
-      });
+    saveRewatch(new Date()).catch((error) => {
+      console.error('[EpisodeDetailScreen] Failed to add rewatch', error);
+      toastRef.current?.show(error instanceof Error ? error.message : t('errors.saveFailed'));
+    });
   }, [
     isAccountRequired,
     isWatched,
@@ -1220,7 +1265,7 @@ export default function EpisodeDetailScreen() {
           releaseDateLabel={t('watched.airDate')}
           watchCount={watchCount}
           onMarkAsWatched={watchDateSheet === 'rewatch' ? saveRewatch : saveFirstWatch}
-          successMessage={watchDateSheet === 'rewatch' ? t('watched.rewatchAdded') : undefined}
+          successMessage={null}
           onShowToast={(message) => toastRef.current?.show(message)}
         />
       )}
@@ -1228,7 +1273,7 @@ export default function EpisodeDetailScreen() {
       <AddToListModal
         ref={addToListModalRef}
         mediaItem={episodeListItem}
-        onShowToast={(message) => toastRef.current?.show(message)}
+        onShowToast={(message, action) => toastRef.current?.show(message, { action })}
       />
       <ListActionsModal ref={personFavoriteSheetRef} actions={personFavoriteActions} />
       <Toast ref={toastRef} />
