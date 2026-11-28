@@ -1873,9 +1873,17 @@
   },
   "whatsNew": {
     "title": "What's New in ShowSeek?",
+    "notInterested": {
+      "title": "Hide what you'll never watch",
+      "description": "Seeing a movie or show you'll never watch? Long-press it and choose Not interested to keep it out of Discover and your recommendations. Changed your mind? Bring it back in Settings › Content › Hidden titles."
+    },
     "spoilerProtection": {
       "title": "Spoiler protection for episodes",
       "description": "Haven't caught up yet? Spoiler protection now also hides the titles, images and summaries of episodes you haven't watched. Tap anything hidden to reveal it. Already blurring plots? It's on for you. Otherwise, turn it on in Settings › Preferences › Spoiler protection."
+    },
+    "episodeRewatches": {
+      "title": "Rewatch episodes",
+      "description": "Watching an episode again? Tap Watch again on the episode's page to log it. Tap \"Watched 2 times\" to see every date and edit or delete any of them, just like movies."
     }
   },
   "posterPicker": {

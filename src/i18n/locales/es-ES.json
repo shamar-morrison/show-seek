@@ -2256,9 +2256,17 @@
   },
   "whatsNew": {
     "title": "¿Qué hay de nuevo en ShowSeek?",
+    "notInterested": {
+      "title": "Oculta lo que nunca vas a ver",
+      "description": "¿Ves una película o serie que nunca vas a ver? Mantenla pulsada y elige No me interesa para que no aparezca en Descubrir ni en tus recomendaciones. ¿Cambiaste de idea? Recupérala en Ajustes › Contenido › Títulos ocultos."
+    },
     "spoilerProtection": {
       "title": "Protección contra spoilers en episodios",
       "description": "¿Aún no te has puesto al día? La protección contra spoilers ahora también oculta los títulos, imágenes y resúmenes de los episodios que no has visto. Toca cualquier elemento oculto para revelarlo. Si ya difuminabas la trama, ya está activada. Si no, actívala en Ajustes › Preferencias › Protección contra spoilers."
+    },
+    "episodeRewatches": {
+      "title": "Vuelve a ver episodios",
+      "description": "¿Estás volviendo a ver un episodio? Toca Volver a ver en la página del episodio para registrarlo. Toca «Visto 2 veces» para ver cada fecha y editarla o eliminarla, igual que con las películas."
     }
   },
   "posterPicker": {

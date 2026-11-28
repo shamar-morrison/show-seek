@@ -1873,9 +1873,17 @@
   },
   "whatsNew": {
     "title": "ShowSeek'te neler yeni?",
+    "notInterested": {
+      "title": "Asla izlemeyeceklerini gizle",
+      "description": "Asla izlemeyeceğin bir film veya dizi mi gördün? Ona uzun basıp İlgilenmiyorum'u seçerek Keşfet'ten ve önerilerinden çıkar. Fikrini mi değiştirdin? Ayarlar › İçerik › Gizli başlıklar bölümünden geri getirebilirsin."
+    },
     "spoilerProtection": {
       "title": "Bölümler için sürpriz koruması",
       "description": "Henüz yetişemediniz mi? Sürpriz koruması artık izlemediğiniz bölümlerin başlıklarını, görsellerini ve özetlerini de gizliyor. Gizli bir öğeyi görmek için ona dokunun. Konuları zaten bulanıklaştırıyorsanız açık. Değilse Ayarlar › Tercihler › Sürpriz koruması bölümünden açın."
+    },
+    "episodeRewatches": {
+      "title": "Bölümleri tekrar izle",
+      "description": "Bir bölümü tekrar mı izliyorsun? Kaydetmek için bölüm sayfasında Tekrar izle'ye dokun. Her tarihi görmek, düzenlemek veya silmek için \"2 kez izlendi\" yazısına dokun; tıpkı filmlerde olduğu gibi."
     }
   },
   "posterPicker": {

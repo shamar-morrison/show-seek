@@ -2021,9 +2021,17 @@
   },
   "whatsNew": {
     "title": "Quoi de neuf sur ShowSeek ?",
+    "notInterested": {
+      "title": "Masquez ce que vous ne regarderez jamais",
+      "description": "Un film ou une série que vous ne regarderez jamais ? Appuyez longuement dessus et choisissez « Ça ne m'intéresse pas » pour ne plus le voir dans Découvrir et vos recommandations. Changé d'avis ? Retrouvez-le dans Paramètres › Contenu › Titres masqués."
+    },
     "spoilerProtection": {
       "title": "Protection anti-spoilers pour les épisodes",
       "description": "Pas encore à jour ? La protection anti-spoilers masque désormais aussi les titres, images et résumés des épisodes que vous n'avez pas vus. Touchez un élément masqué pour l'afficher. Vous floutiez déjà les intrigues ? Elle est déjà activée. Sinon, activez-la dans Paramètres › Préférences › Protection anti-spoilers."
+    },
+    "episodeRewatches": {
+      "title": "Revoir des épisodes",
+      "description": "Vous revoyez un épisode ? Touchez Revoir sur la page de l'épisode pour l'enregistrer. Touchez « Vu 2 fois » pour voir chaque date, la modifier ou la supprimer, comme pour les films."
     }
   },
   "posterPicker": {

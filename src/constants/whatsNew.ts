@@ -27,8 +27,18 @@ export interface WhatsNewAnnouncement {
  * strings in every locale. Set it to null to show nothing.
  */
 export const CURRENT_WHATS_NEW: WhatsNewAnnouncement | null = {
-  id: '2026-11-spoiler-protection',
+  // Not interested, episode spoiler protection and episode rewatches ship together.
+  id: '2026-11-not-interested-spoilers-rewatches',
   sections: [
+    {
+      id: 'not-interested',
+      titleKey: 'whatsNew.notInterested.title',
+      descriptionKey: 'whatsNew.notInterested.description',
+      visual: {
+        type: 'image',
+        source: require('@/assets/images/whats-new/not-interested.png'),
+      },
+    },
     {
       id: 'spoiler-protection',
       titleKey: 'whatsNew.spoilerProtection.title',
@@ -36,6 +46,15 @@ export const CURRENT_WHATS_NEW: WhatsNewAnnouncement | null = {
       visual: {
         type: 'image',
         source: require('@/assets/images/whats-new/spoiler-protection.png'),
+      },
+    },
+    {
+      id: 'episode-rewatches',
+      titleKey: 'whatsNew.episodeRewatches.title',
+      descriptionKey: 'whatsNew.episodeRewatches.description',
+      visual: {
+        type: 'image',
+        source: require('@/assets/images/whats-new/episode-rewatches.png'),
       },
     },
   ],
