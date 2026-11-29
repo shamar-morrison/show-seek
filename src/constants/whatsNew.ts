@@ -27,34 +27,33 @@ export interface WhatsNewAnnouncement {
  * strings in every locale. Set it to null to show nothing.
  */
 export const CURRENT_WHATS_NEW: WhatsNewAnnouncement | null = {
-  // Not interested, episode spoiler protection and episode rewatches ship together.
-  id: '2026-11-not-interested-spoilers-rewatches',
+  id: '2026-11-list-order-grid-undo',
   sections: [
     {
-      id: 'not-interested',
-      titleKey: 'whatsNew.notInterested.title',
-      descriptionKey: 'whatsNew.notInterested.description',
+      id: 'manual-order',
+      titleKey: 'whatsNew.manualOrder.title',
+      descriptionKey: 'whatsNew.manualOrder.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/not-interested.png'),
+        source: require('@/assets/images/whats-new/manual-order.png'),
       },
     },
     {
-      id: 'spoiler-protection',
-      titleKey: 'whatsNew.spoilerProtection.title',
-      descriptionKey: 'whatsNew.spoilerProtection.description',
+      id: 'list-grid-card',
+      titleKey: 'whatsNew.listGridCard.title',
+      descriptionKey: 'whatsNew.listGridCard.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/spoiler-protection.png'),
+        source: require('@/assets/images/whats-new/list-grid-card.png'),
       },
     },
     {
-      id: 'episode-rewatches',
-      titleKey: 'whatsNew.episodeRewatches.title',
-      descriptionKey: 'whatsNew.episodeRewatches.description',
+      id: 'undo',
+      titleKey: 'whatsNew.undo.title',
+      descriptionKey: 'whatsNew.undo.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/episode-rewatches.png'),
+        source: require('@/assets/images/whats-new/undo.png'),
       },
     },
   ],

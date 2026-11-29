@@ -1899,17 +1899,17 @@
   },
   "whatsNew": {
     "title": "ShowSeek'te neler yeni?",
-    "notInterested": {
-      "title": "Asla izlemeyeceklerini gizle",
-      "description": "Asla izlemeyeceğin bir film veya dizi mi gördün? Ona uzun basıp İlgilenmiyorum'u seçerek Keşfet'ten ve önerilerinden çıkar. Fikrini mi değiştirdin? Ayarlar › İçerik › Gizli başlıklar bölümünden geri getirebilirsin."
+    "manualOrder": {
+      "title": "Listelerini istediğin gibi sırala",
+      "description": "Özel listelerini ve Favorilerini elle sırala. Bir listenin ⋯ menüsünü aç, Yeniden sırala'ya dokun ve başlıkları sürükle ya da birini doğrudan bir sıraya taşı. Liste artık Özel sıralama ile görünür."
     },
-    "spoilerProtection": {
-      "title": "Bölümler için sürpriz koruması",
-      "description": "Henüz yetişemediniz mi? Sürpriz koruması artık izlemediğiniz bölümlerin başlıklarını, görsellerini ve özetlerini de gizliyor. Gizli bir öğeyi görmek için ona dokunun. Konuları zaten bulanıklaştırıyorsanız açık. Değilse Ayarlar › Tercihler › Sürpriz koruması bölümünden açın."
+    "listGridCard": {
+      "title": "Listeni ızgara olarak paylaş",
+      "description": "Paylaşım kartı artık listende ne olduğunu gösteriyor: posterleri sırayla, bir sıralama gibi numaralı. Listenin ⋯ menüsünde bulabilirsin. Başlıkları göndermeyi mi tercih edersin? Metin olarak paylaş'a dokun."
     },
-    "episodeRewatches": {
-      "title": "Bölümleri tekrar izle",
-      "description": "Bir bölümü tekrar mı izliyorsun? Kaydetmek için bölüm sayfasında Tekrar izle'ye dokun. Her tarihi görmek, düzenlemek veya silmek için \"2 kez izlendi\" yazısına dokun; tıpkı filmlerde olduğu gibi."
+    "undo": {
+      "title": "Bir hatayı geri al",
+      "description": "Bir bölümü yanlışlıkla izlenmedi mi yaptın ya da bir listeden başlık mı çıkardın? Çıkan mesajdaki Geri al'a dokun; izleme tarihleri dahil her şey eski haline döner."
     }
   },
   "posterPicker": {

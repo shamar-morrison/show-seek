@@ -2047,17 +2047,17 @@
   },
   "whatsNew": {
     "title": "Quoi de neuf sur ShowSeek ?",
-    "notInterested": {
-      "title": "Masquez ce que vous ne regarderez jamais",
-      "description": "Un film ou une série que vous ne regarderez jamais ? Appuyez longuement dessus et choisissez « Ça ne m'intéresse pas » pour ne plus le voir dans Découvrir et vos recommandations. Changé d'avis ? Retrouvez-le dans Paramètres › Contenu › Titres masqués."
+    "manualOrder": {
+      "title": "Classez vos listes à votre façon",
+      "description": "Classez à la main vos listes personnalisées et vos Favoris. Ouvrez le menu ⋯ d'une liste, touchez Réorganiser et faites glisser les titres, ou envoyez-en un directement à une position. La liste s'affiche alors en Ordre personnalisé."
     },
-    "spoilerProtection": {
-      "title": "Protection anti-spoilers pour les épisodes",
-      "description": "Pas encore à jour ? La protection anti-spoilers masque désormais aussi les titres, images et résumés des épisodes que vous n'avez pas vus. Touchez un élément masqué pour l'afficher. Vous floutiez déjà les intrigues ? Elle est déjà activée. Sinon, activez-la dans Paramètres › Préférences › Protection anti-spoilers."
+    "listGridCard": {
+      "title": "Partagez votre liste en grille",
+      "description": "La Carte de partage montre désormais le contenu de votre liste : ses affiches dans l'ordre, numérotées comme un classement. Elle se trouve dans le menu ⋯ de la liste. Vous préférez envoyer les titres ? Touchez Partager en texte."
     },
-    "episodeRewatches": {
-      "title": "Revoir des épisodes",
-      "description": "Vous revoyez un épisode ? Touchez Revoir sur la page de l'épisode pour l'enregistrer. Touchez « Vu 2 fois » pour voir chaque date, la modifier ou la supprimer, comme pour les films."
+    "undo": {
+      "title": "Annulez une erreur",
+      "description": "Vous avez marqué un épisode comme non vu par erreur, ou retiré un titre d'une liste ? Touchez Annuler sur le message qui s'affiche et tout redevient comme avant, dates comprises."
     }
   },
   "posterPicker": {

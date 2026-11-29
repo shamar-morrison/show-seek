@@ -2282,17 +2282,17 @@
   },
   "whatsNew": {
     "title": "¿Qué hay de nuevo en ShowSeek?",
-    "notInterested": {
-      "title": "Oculta lo que nunca vas a ver",
-      "description": "¿Ves una película o serie que nunca vas a ver? Mantenla presionada y elige No me interesa para que no aparezca en Descubrir ni en tus recomendaciones. ¿Cambiaste de idea? Recupérala en Configuración › Contenido › Títulos ocultos."
+    "manualOrder": {
+      "title": "Ordena tus listas a tu manera",
+      "description": "Ordena a mano tus listas personalizadas y Favoritos. Abre el menú ⋯ de una lista, toca Reordenar y arrastra los títulos a su lugar, o mueve uno directamente a una posición. La lista se mostrará en Orden personalizado."
     },
-    "spoilerProtection": {
-      "title": "Protección contra spoilers en episodios",
-      "description": "¿Aún no te pones al día? La protección contra spoilers ahora también oculta los títulos, imágenes y resúmenes de los episodios que no has visto. Toca cualquier elemento oculto para revelarlo. Si ya difuminabas la trama, ya está activada. Si no, actívala en Configuración › Preferencias › Protección contra spoilers."
+    "listGridCard": {
+      "title": "Comparte tu lista en cuadrícula",
+      "description": "La Tarjeta para compartir ahora muestra lo que hay en tu lista: sus pósters en orden y numerados como un ranking. Está en el menú ⋯ de la lista. ¿Prefieres enviar los títulos? Toca Compartir como texto."
     },
-    "episodeRewatches": {
-      "title": "Vuelve a ver episodios",
-      "description": "¿Estás volviendo a ver un episodio? Toca Volver a ver en la página del episodio para registrarlo. Toca \"Visto 2 veces\" para ver cada fecha y editarla o eliminarla, igual que con las películas."
+    "undo": {
+      "title": "Deshaz un error",
+      "description": "¿Desmarcaste un episodio por error o quitaste un título de una lista? Toca Deshacer en el mensaje que aparece y todo vuelve a estar como antes, fechas incluidas."
     }
   },
   "posterPicker": {

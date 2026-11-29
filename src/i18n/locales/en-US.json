@@ -1899,17 +1899,17 @@
   },
   "whatsNew": {
     "title": "What's New in ShowSeek?",
-    "notInterested": {
-      "title": "Hide what you'll never watch",
-      "description": "Seeing a movie or show you'll never watch? Long-press it and choose Not interested to keep it out of Discover and your recommendations. Changed your mind? Bring it back in Settings › Content › Hidden titles."
+    "manualOrder": {
+      "title": "Put your lists in order",
+      "description": "Rank custom lists and Favorites by hand. Open a list's ⋯ menu, tap Reorder and drag titles into place, or move one straight to a position. The list then shows in Custom order."
     },
-    "spoilerProtection": {
-      "title": "Spoiler protection for episodes",
-      "description": "Haven't caught up yet? Spoiler protection now also hides the titles, images and summaries of episodes you haven't watched. Tap anything hidden to reveal it. Already blurring plots? It's on for you. Otherwise, turn it on in Settings › Preferences › Spoiler protection."
+    "listGridCard": {
+      "title": "Share your list as a grid",
+      "description": "Share Card now shows what's in your list: its posters in order, numbered like a ranking. Find it in the list's ⋯ menu. Rather send the titles? Tap Share as text."
     },
-    "episodeRewatches": {
-      "title": "Rewatch episodes",
-      "description": "Watching an episode again? Tap Watch again on the episode's page to log it. Tap \"Watched 2 times\" to see every date and edit or delete any of them, just like movies."
+    "undo": {
+      "title": "Undo a slip",
+      "description": "Unwatched an episode by mistake, or took a title off a list? Tap Undo on the message that pops up and everything goes back as it was, watch dates included."
     }
   },
   "posterPicker": {

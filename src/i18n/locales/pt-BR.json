@@ -2295,17 +2295,17 @@
   },
   "whatsNew": {
     "title": "O que há de novo no ShowSeek?",
-    "notInterested": {
-      "title": "Oculte o que você nunca vai assistir",
-      "description": "Viu um filme ou série que nunca vai assistir? Toque e segure e escolha Não tenho interesse para tirá-lo de Descobrir e das suas recomendações. Mudou de ideia? Traga de volta em Configurações › Conteúdo › Títulos ocultos."
+    "manualOrder": {
+      "title": "Organize suas listas do seu jeito",
+      "description": "Ordene à mão suas listas personalizadas e Favoritos. Abra o menu ⋯ de uma lista, toque em Reordenar e arraste os títulos, ou mova um direto para uma posição. A lista passa a aparecer em Ordem personalizada."
     },
-    "spoilerProtection": {
-      "title": "Proteção contra spoilers para episódios",
-      "description": "Ainda não está em dia? A proteção contra spoilers agora também oculta os títulos, imagens e resumos dos episódios que você não assistiu. Toque em qualquer item oculto para revelá-lo. Já desfocava o enredo? Ela já está ativada. Se não, ative em Configurações › Preferências › Proteção contra spoilers."
+    "listGridCard": {
+      "title": "Compartilhe sua lista em grade",
+      "description": "O Cartão para compartilhar agora mostra o que há na sua lista: os pôsteres em ordem, numerados como um ranking. Ele fica no menu ⋯ da lista. Prefere enviar os títulos? Toque em Compartilhar como texto."
     },
-    "episodeRewatches": {
-      "title": "Assista episódios de novo",
-      "description": "Assistindo um episódio de novo? Toque em Assistir de novo na página do episódio para registrar. Toque em \"Assistido 2 vezes\" para ver cada data e editar ou excluir qualquer uma, como nos filmes."
+    "undo": {
+      "title": "Desfaça um deslize",
+      "description": "Desmarcou um episódio sem querer ou tirou um título de uma lista? Toque em Desfazer na mensagem que aparece e tudo volta a ser como era, datas incluídas."
     }
   },
   "shuffle": {
