@@ -57,9 +57,12 @@ often a whole-season mark. The earliest watch becomes the first watch, the rest 
 - A show's rewatches and its episodes are written in the same commit, so an interrupted import
   never leaves half of a change (a half-written episode would look complete to a retry, which
   then couldn't finish it). Very long shows whose episodes span several documents can't commit
-  at once: their rewatch additions go first and removals last, so an interruption can leave a
-  duplicate date but never loses one. The show's tracking document gets
-  `metadata.hasRewatches`.
+  at once: their episodes are written first, then every rewatch change in one write. A merge
+  only happens when Trakt has more plays than the episode has watches, and then every existing
+  watch takes a Trakt date, so the result depends on Trakt's plays alone. If the rewatch write
+  is interrupted, the episode holds fewer watches than Trakt has plays, and the next import or
+  sync redoes the merge (a date dropped in between was being replaced anyway). The show's
+  tracking document gets `metadata.hasRewatches`.
 - Check-ins count as plays. Trakt's progress reset (`reset_at`) is ignored: it hides progress
   on Trakt but deletes no plays.
 - Rewatch keys use the same season/episode numbers as the episode tracking the import writes.
@@ -69,9 +72,14 @@ often a whole-season mark. The earliest watch becomes the first watch, the rest 
   or after a temporary failure (rate limit, network, server, sign-in), stay pending: the next
   sync runs the watched step for them even without new watch activity. A show Trakt rejects
   (e.g. 404) is skipped until its play counts change, so it can't hold up every sync.
-- A history longer than the pagination limit (5,000 plays) comes back cut short. An episode
-  only gets its plays when all of them came back; otherwise it keeps the latest-date rule, so a
-  partial history never sets a wrong first watch.
+- The account sync reads at most 5,000 plays of a show's history (the shared pagination limit).
+  An episode only gets its plays when all of them came back; otherwise it keeps the latest-date
+  rule it had before this change, so a partial history never sets a wrong first watch. This is
+  deliberate: only shows like daily soaps pass 5,000 plays, and reading them in full could take
+  hundreds of requests every time their play counts change (each new episode), against Trakt's
+  rate limits and the sync's time limit. The ZIP import has no such limit and brings in every
+  play. A history page that isn't a list fails the read (the show stays pending) instead of
+  passing for "no plays".
 
 ## Phases
 

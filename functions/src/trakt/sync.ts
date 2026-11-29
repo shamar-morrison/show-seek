@@ -55,8 +55,6 @@ import {
   attachEpisodeHistory,
   buildRewatchDocWrite,
   collectShowPlays,
-  commitRewatchAdditions,
-  commitRewatchRemovals,
   getShowRewatchesRef,
   hasRewatchSets,
   planEpisodeImport,
@@ -475,8 +473,6 @@ export const reconcileEpisodeTracking = async (
   let changedEpisodes = 0;
   let importedEpisodes = 0;
   let importedRewatches = 0;
-  // Rewatch ids that became first watches, deleted once every other write is done.
-  const rewatchRemovals = new Map<string, Record<string, string[]>>();
 
   try {
     for (const traktShow of traktShows) {
@@ -614,12 +610,10 @@ export const reconcileEpisodeTracking = async (
             [tracking.ref, trackingWrite],
           ]);
         } else {
-          // Spans pages, so it can't commit at once: rewatch additions first and removals last,
-          // so an interruption can leave a duplicate date but never loses one.
-          await commitRewatchAdditions(db, userId, remoteDoc.showId, rewatchWrites);
-          if (Object.keys(rewatchWrites.remove).length > 0) {
-            rewatchRemovals.set(remoteDoc.showId, rewatchWrites.remove);
-          }
+          // Spans pages, so it can't commit at once: the episodes first, then every rewatch
+          // change in one write. Merged watches all take Trakt dates, so if the second write is
+          // interrupted the episode holds fewer watches than Trakt has plays, and the next
+          // import or sync redoes the merge (docs/trakt-episode-rewatches-plan.md).
           await commitEpisodeWrites(
             db,
             tracking,
@@ -629,6 +623,9 @@ export const reconcileEpisodeTracking = async (
               true
             ) as Record<string, unknown>
           );
+          if (rewatchDocWrite) {
+            await rewatchesRef().set(rewatchDocWrite, { merge: true });
+          }
         }
       } else if (rewatchDocWrite) {
         // Only rewatches change (the episode's first watch and the show's flag stay).
@@ -644,7 +641,6 @@ export const reconcileEpisodeTracking = async (
   }
 
   await batch.commit();
-  await commitRewatchRemovals(db, userId, rewatchRemovals);
 
   return {
     changedCount: changedEpisodes,

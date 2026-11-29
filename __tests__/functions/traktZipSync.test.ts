@@ -834,6 +834,44 @@ describe('Trakt ZIP import: episode rewatches', () => {
     expect(episodeAt('1_1')).toBe(ms('2024-01-01T00:00:00.000Z'));
   });
 
+  it('finishes a long show on retry when its rewatch write was interrupted', async () => {
+    // A show whose episodes span two documents can't commit at once.
+    const seasonMark = MockTimestamp.fromMillis(ms('2026-03-27T04:46:46.197Z'));
+    store.set(trackingPath, {
+      episodes: { '1_1': { watched: true, watchedAt: seasonMark } },
+      metadata: { tvShowName: 'FROM' },
+      pageCount: 1,
+    });
+    store.set(`${trackingPath}/episode_pages/1`, {
+      episodes: { '9_9': { watched: true, watchedAt: seasonMark } },
+    });
+    const realSet = MockDocRef.prototype.set;
+    const setSpy = jest.spyOn(MockDocRef.prototype, 'set').mockImplementation(async function (
+      this: MockDocRef,
+      ...args: Parameters<MockDocRef['set']>
+    ) {
+      if (this.path === rewatchPath) {
+        throw new Error('interrupted');
+      }
+      return realSet.apply(this, args);
+    });
+
+    await expect(importShows([fromShow()])).rejects.toThrow('interrupted');
+    setSpy.mockRestore();
+
+    // The episode was written first, so it holds fewer watches than Trakt has plays...
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+    expect(store.get(rewatchPath)).toBeUndefined();
+
+    // ...and the retry redoes the merge.
+    await importShows([fromShow()]);
+
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+    expect(Object.values(rewatchesOf('1_1')).sort()).toEqual(
+      [ms('2025-08-15T21:00:00.000Z'), ms('2026-02-06T19:37:00.000Z'), ms('2026-02-06T20:07:00.000Z')].sort()
+    );
+  });
+
   it('matches watches from ShowSeek instead of counting them twice, taking the play dates', async () => {
     store.set(trackingPath, {
       episodes: {

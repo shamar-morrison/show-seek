@@ -22,8 +22,9 @@ import {
 
 /**
  * Trakt plays into episode rewatches (see docs/trakt-episode-rewatches-plan.md). The import's
- * episode reconcile asks `planEpisodeImport` what to do with each episode, then writes rewatch
- * additions before the episode's first watch changes and removals last.
+ * episode reconcile asks `planEpisodeImport` what to do with each episode, then writes a show's
+ * rewatch changes as one write (`buildRewatchDocWrite`), in the same commit as its episodes, or
+ * right after them for a show whose episodes span several documents.
  */
 
 /** A show's plays by episode key, for the episodes whose plays (history) are known. */
@@ -148,40 +149,6 @@ export function buildRewatchDocWrite(
   });
   if (Object.keys(episodes).length === 0) return null;
   return { episodes, updatedAt: Timestamp.now() };
-}
-
-/** Writes a show's rewatch additions, for a show spanning pages: before its episodes change. */
-export async function commitRewatchAdditions(
-  db: FirebaseFirestore.Firestore,
-  userId: string,
-  showId: string,
-  writes: ShowRewatchWrites
-): Promise<void> {
-  if (!hasRewatchSets(writes)) return;
-  await getShowRewatchesRef(db, userId, showId).set(
-    { episodes: writes.set, updatedAt: Timestamp.now() },
-    { merge: true }
-  );
-}
-
-/** Deletes rewatch ids that became first watches; written after everything else. */
-export async function commitRewatchRemovals(
-  db: FirebaseFirestore.Firestore,
-  userId: string,
-  removalsByShow: Map<string, Record<string, string[]>>
-): Promise<void> {
-  for (const [showId, removals] of removalsByShow) {
-    const episodes: Record<string, Record<string, FieldValue>> = {};
-    Object.entries(removals).forEach(([episodeKey, ids]) => {
-      if (ids.length === 0) return;
-      episodes[episodeKey] = Object.fromEntries(ids.map((id) => [id, FieldValue.delete()]));
-    });
-    if (Object.keys(episodes).length === 0) continue;
-    await getShowRewatchesRef(db, userId, showId).set(
-      { episodes, updatedAt: Timestamp.now() },
-      { merge: true }
-    );
-  }
 }
 
 const hasRewatchedEpisode = (show: TraktWatchedShow) =>

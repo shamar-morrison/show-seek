@@ -485,16 +485,32 @@ export const traktPaginatedRequest = async <T>({
   accessToken,
   endpoint,
   limit = 100,
+  rejectMalformedPages = false,
 }: {
   accessToken: string;
   endpoint: string;
   limit?: number;
+  /**
+   * Throw (retryable) on a page that isn't an array instead of reading it as empty, for callers
+   * that must tell an empty result from a broken one. Other callers keep the lenient default.
+   */
+  rejectMalformedPages?: boolean;
 }): Promise<T[]> => {
+  const rejectMalformedPage = (page: number, data: unknown) => {
+    if (!rejectMalformedPages || Array.isArray(data)) return;
+    throw new TraktSyncError(
+      `Trakt returned ${data === null ? 'null' : typeof data} instead of a list on page ${page}.`,
+      'upstream_unavailable',
+      true,
+      { endpoint }
+    );
+  };
   const firstPageEndpoint = appendPaginationParams(endpoint, 1, limit);
   const { data: firstPageData, headers } = await traktRequestRaw<unknown>({
     accessToken,
     endpoint: firstPageEndpoint,
   });
+  rejectMalformedPage(1, firstPageData);
 
   if (!Array.isArray(firstPageData)) {
     if (firstPageData !== null && firstPageData !== undefined) {
@@ -538,6 +554,7 @@ export const traktPaginatedRequest = async <T>({
         accessToken,
         endpoint: pageEndpoint,
       });
+      rejectMalformedPage(page, pageData);
 
       if (Array.isArray(pageData)) {
         allItems.push(...(pageData as T[]));
@@ -580,6 +597,8 @@ export const getShowEpisodeHistory = (
   traktPaginatedRequest<TraktHistoryItem>({
     accessToken,
     endpoint: `/sync/history/shows/${traktShowId}`,
+    // A broken page must not pass for "no plays", or the show would count as read.
+    rejectMalformedPages: true,
   });
 
 export const getRatings = (accessToken: string): Promise<TraktRating[]> =>

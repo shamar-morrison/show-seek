@@ -32,7 +32,7 @@ jest.mock(
   { virtual: true }
 );
 
-import { __test__, runTraktSync } from '@/functions/src/trakt';
+import { __test__, getShowEpisodeHistory, runTraktSync, TraktSyncError } from '@/functions/src/trakt';
 import {
   assertNoUndefined,
   firestoreFn,
@@ -352,6 +352,53 @@ describe('Trakt sync Firestore sanitization', () => {
       );
 
       warnSpy.mockRestore();
+    });
+
+    describe('malformed pages', () => {
+      const page = (body: unknown, pageCount: string | null = null) => ({
+        headers: {
+          get: (h: string) => (h.toLowerCase() === 'x-pagination-page-count' ? pageCount : null),
+        },
+        json: jest.fn().mockResolvedValue(body),
+        ok: true,
+        status: 200,
+      });
+
+      it('reads a non-array page as empty for lenient callers', async () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        (global.fetch as jest.Mock).mockResolvedValueOnce(page({ error: 'odd' }));
+
+        await expect(
+          __test__.traktPaginatedRequest<any>({ accessToken: 'test-token', endpoint: '/sync/watched/movies' })
+        ).resolves.toEqual([]);
+
+        warnSpy.mockRestore();
+      });
+
+      it('fails a show history read on a non-array page instead of treating it as no plays', async () => {
+        (global.fetch as jest.Mock).mockResolvedValueOnce(page({ error: 'odd' }));
+
+        const read = getShowEpisodeHistory('test-token', 188205);
+
+        await expect(read).rejects.toBeInstanceOf(TraktSyncError);
+        await expect(read).rejects.toMatchObject({ category: 'upstream_unavailable', retryable: true });
+      });
+
+      it('fails a show history read when a later page is malformed', async () => {
+        (global.fetch as jest.Mock)
+          .mockResolvedValueOnce(page([{ id: 1 }], '2'))
+          .mockResolvedValueOnce(page(null, '2'));
+
+        await expect(getShowEpisodeHistory('test-token', 188205)).rejects.toMatchObject({
+          retryable: true,
+        });
+      });
+
+      it('accepts an empty history as a show with no plays', async () => {
+        (global.fetch as jest.Mock).mockResolvedValueOnce(page([], '1'));
+
+        await expect(getShowEpisodeHistory('test-token', 188205)).resolves.toEqual([]);
+      });
     });
 
     it('traktRequestRaw throws TraktSyncError when response is 200 OK but JSON parsing fails', async () => {
