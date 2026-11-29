@@ -132,10 +132,13 @@ export interface TraktIncrementalState {
   bootstrapCompletedAt: FirebaseFirestore.Timestamp;
   customLists: Record<string, TraktIncrementalCustomListState>;
   /**
-   * Show plays (by Trakt show id) when each show's episode play history was last read, so a
-   * sync reads it again only when the count changes. Only shows with a rewatched episode.
+   * Shows with a rewatched episode whose play history is up to date: a signature of their
+   * per-episode play counts by Trakt show id, so a sync reads a show's history again only when
+   * they change.
    */
-  episodeHistoryPlays?: Record<string, number>;
+  episodeHistoryReads?: Record<string, string>;
+  /** Some shows still wait for a history read; the next sync runs the watched step for them. */
+  episodeHistoryPending?: boolean;
   lastActivities: TraktLastActivities;
   /** TRAKT_LISTS_SCHEMA_VERSION when the watchlist and lists were last fully read; absent before. */
   listsSchemaVersion?: number;

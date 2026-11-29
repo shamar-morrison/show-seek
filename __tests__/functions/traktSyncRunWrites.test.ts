@@ -527,18 +527,24 @@ describe('Trakt sync episode rewatches', () => {
 
     await runSyncTask();
 
-    expect(rewatchSet).toHaveBeenCalledWith(
-      {
-        episodes: {
-          '1_1': {
-            'trakt-12016762059': Date.parse('2026-02-06T19:37:00.000Z'),
-            'trakt-14671752993': Date.parse('2025-08-15T21:00:00.000Z'),
-            'trakt-14671752994': Date.parse('2026-02-06T20:07:00.000Z'),
-          },
+    // The rewatches commit in the same batch as the episode, never on their own.
+    expect(rewatchSet).not.toHaveBeenCalled();
+    const rewatchCall = batchSet.mock.calls.find(
+      ([ref]) => ref?.path === 'users/user-1/episode_rewatches/124364'
+    );
+    expect(rewatchCall?.[1]).toEqual({
+      episodes: {
+        '1_1': {
+          'trakt-12016762059': Date.parse('2026-02-06T19:37:00.000Z'),
+          'trakt-14671752993': Date.parse('2025-08-15T21:00:00.000Z'),
+          'trakt-14671752994': Date.parse('2026-02-06T20:07:00.000Z'),
         },
-        updatedAt: expect.anything(),
       },
-      { merge: true }
+      updatedAt: expect.anything(),
+    });
+    const rewatchIndex = batchSet.mock.calls.indexOf(rewatchCall!);
+    expect(batchSet.mock.calls[rewatchIndex + 1][0].path).toBe(
+      'users/user-1/episode_tracking/124364'
     );
     const trackingWrite = batchSet.mock.calls.find(
       ([ref]) => ref?.path === 'users/user-1/episode_tracking/124364'
@@ -548,7 +554,8 @@ describe('Trakt sync episode rewatches', () => {
     );
     expect(trackingWrite.metadata.hasRewatches).toBe(true);
     const stateWrite = batchSet.mock.calls.find(([, data]) => data?.traktIncrementalState)?.[1];
-    expect(stateWrite.traktIncrementalState.episodeHistoryPlays).toEqual({ '188205': 4 });
+    expect(Object.keys(stateWrite.traktIncrementalState.episodeHistoryReads)).toEqual(['188205']);
+    expect(stateWrite.traktIncrementalState.episodeHistoryPending).toBe(false);
   });
 
 });

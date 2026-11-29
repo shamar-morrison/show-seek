@@ -54,15 +54,24 @@ often a whole-season mark. The earliest watch becomes the first watch, the rest 
 - Nothing is removed: a play deleted on Trakt stays in ShowSeek, as imports work today.
 - An episode keeps at most 100 rewatches. Watches already in ShowSeek always stay; Trakt plays
   beyond the limit are left out, oldest first.
-- Rewatches are written before the episode's first watch changes, and any removals last, so an
-  interrupted import can leave a duplicate date but never loses one. The show's tracking
-  document gets `metadata.hasRewatches`.
+- A show's rewatches and its episodes are written in the same commit, so an interrupted import
+  never leaves half of a change (a half-written episode would look complete to a retry, which
+  then couldn't finish it). Very long shows whose episodes span several documents can't commit
+  at once: their rewatch additions go first and removals last, so an interruption can leave a
+  duplicate date but never loses one. The show's tracking document gets
+  `metadata.hasRewatches`.
 - Check-ins count as plays. Trakt's progress reset (`reset_at`) is ignored: it hides progress
   on Trakt but deletes no plays.
 - Rewatch keys use the same season/episode numbers as the episode tracking the import writes.
-- The account sync only fetches play history when Trakt reports new watch activity, only for
-  shows with an episode played more than once whose play count changed since the last sync,
-  with a cap per run (the rest are picked up next time).
+- The account sync only fetches play history for shows with an episode played more than once
+  whose per-episode play counts changed since the last read (a signature of the counts, so a
+  play moving between episodes is caught too), at most 40 shows per sync. Shows past the cap,
+  or after a temporary failure (rate limit, network, server, sign-in), stay pending: the next
+  sync runs the watched step for them even without new watch activity. A show Trakt rejects
+  (e.g. 404) is skipped until its play counts change, so it can't hold up every sync.
+- A history longer than the pagination limit (5,000 plays) comes back cut short. An episode
+  only gets its plays when all of them came back; otherwise it keeps the latest-date rule, so a
+  partial history never sets a wrong first watch.
 
 ## Phases
 
@@ -75,4 +84,4 @@ Each phase ends with the type check, lint on the changed files and the full Jest
    into first watch and rewatches with the write order above; the import summary shows how many
    episode rewatches came in.
 3. **Account sync:** play history for shows whose play counts changed, merged the same way, with
-   the per-show play counts stored in the sync state.
+   the per-show signatures and a pending flag stored in the sync state.

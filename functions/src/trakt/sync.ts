@@ -53,9 +53,11 @@ import {
 import { buildTaskDispatchOptions } from './enrichment';
 import {
   attachEpisodeHistory,
+  buildRewatchDocWrite,
   collectShowPlays,
   commitRewatchAdditions,
   commitRewatchRemovals,
+  getShowRewatchesRef,
   hasRewatchSets,
   planEpisodeImport,
   readShowRewatches,
@@ -431,6 +433,19 @@ const createChunkedBatch = (db: FirebaseFirestore.Firestore) => {
         start();
       }
     },
+    /** Writes that must commit together: they always land in the same commit. */
+    setTogether(
+      writes: [FirebaseFirestore.DocumentReference, FirebaseFirestore.DocumentData][]
+    ) {
+      if (size > 0 && size + writes.length > 400) {
+        start();
+      }
+      writes.forEach(([ref, data]) => batch.set(ref, data, { merge: true }));
+      size += writes.length;
+      if (size >= 400) {
+        start();
+      }
+    },
     /** Commits the rest and waits for every started commit; throws the first failure. */
     async commit() {
       if (size > 0) {
@@ -561,11 +576,8 @@ export const reconcileEpisodeTracking = async (
         }
       });
 
-      // Rewatches first, so an interrupted import can leave a duplicate date but never lose one.
-      await commitRewatchAdditions(db, userId, remoteDoc.showId, rewatchWrites);
-      if (Object.keys(rewatchWrites.remove).length > 0) {
-        rewatchRemovals.set(remoteDoc.showId, rewatchWrites.remove);
-      }
+      const rewatchDocWrite = buildRewatchDocWrite(rewatchWrites);
+      const rewatchesRef = () => getShowRewatchesRef(db, userId, remoteDoc.showId);
 
       const metadataBase = {
         tvShowName: remoteDoc.metadata.tvShowName,
@@ -581,19 +593,33 @@ export const reconcileEpisodeTracking = async (
         });
 
         if (tracking.layout.pageCount === 0 && !plan.createsPages) {
-          // Fits in the show's document: batched as before.
-          batch.set(
-            tracking.ref,
-            stripUndefinedDeep(
-              {
-                episodes: plan.pageItems.get(0) ?? (!existingDoc ? {} : undefined),
-                metadata,
-              },
-              true
-            ) as FirebaseFirestore.DocumentData,
-            { merge: true }
-          );
+          // Fits in the show's document: batched as before, in the same commit as the show's
+          // rewatches, so an interrupted import never leaves half of an episode's change.
+          const trackingWrite = stripUndefinedDeep(
+            {
+              episodes: plan.pageItems.get(0) ?? (!existingDoc ? {} : undefined),
+              metadata,
+            },
+            true
+          ) as FirebaseFirestore.DocumentData;
+          batch.setTogether([
+            ...(rewatchDocWrite
+              ? [
+                  [rewatchesRef(), rewatchDocWrite] as [
+                    FirebaseFirestore.DocumentReference,
+                    FirebaseFirestore.DocumentData,
+                  ],
+                ]
+              : []),
+            [tracking.ref, trackingWrite],
+          ]);
         } else {
+          // Spans pages, so it can't commit at once: rewatch additions first and removals last,
+          // so an interruption can leave a duplicate date but never loses one.
+          await commitRewatchAdditions(db, userId, remoteDoc.showId, rewatchWrites);
+          if (Object.keys(rewatchWrites.remove).length > 0) {
+            rewatchRemovals.set(remoteDoc.showId, rewatchWrites.remove);
+          }
           await commitEpisodeWrites(
             db,
             tracking,
@@ -604,6 +630,9 @@ export const reconcileEpisodeTracking = async (
             ) as Record<string, unknown>
           );
         }
+      } else if (rewatchDocWrite) {
+        // Only rewatches change (the episode's first watch and the show's flag stay).
+        batch.set(rewatchesRef(), rewatchDocWrite, { merge: true });
       }
 
       existingDocs.delete(remoteDoc.showId);
@@ -867,11 +896,14 @@ export const isRunFatalSyncError = (error: unknown): boolean => {
  */
 export const getSyncSteps = ({
   bootstrap,
+  episodeHistoryPending = false,
   lastActivities,
   listsSchemaVersion,
   previousActivities,
 }: {
   bootstrap: boolean;
+  /** Shows still wait for an episode play history read (see attachEpisodeHistory). */
+  episodeHistoryPending?: boolean;
   lastActivities: TraktLastActivities;
   listsSchemaVersion: number | undefined;
   previousActivities: TraktLastActivities | undefined;
@@ -891,6 +923,7 @@ export const getSyncSteps = ({
       didActivityFieldChange(previousActivities?.shows, lastActivities.shows, 'rated_at'),
     shouldSyncWatched:
       bootstrap ||
+      episodeHistoryPending ||
       didActivityFieldChange(previousActivities?.movies, lastActivities.movies, 'watched_at') ||
       didActivityFieldChange(previousActivities?.shows, lastActivities.shows, 'watched_at') ||
       didActivityFieldChange(previousActivities?.episodes, lastActivities.episodes, 'watched_at'),
@@ -924,13 +957,15 @@ export const syncTraktImport = async (
     shouldSyncWatchlist,
   } = getSyncSteps({
     bootstrap,
+    episodeHistoryPending: currentIncrementalState?.episodeHistoryPending === true,
     lastActivities,
     listsSchemaVersion: currentIncrementalState?.listsSchemaVersion,
     previousActivities: currentIncrementalState?.lastActivities,
   });
   const listsToEnrich: string[] = [];
   let customListsState = currentIncrementalState?.customLists ?? {};
-  let episodeHistoryPlays = currentIncrementalState?.episodeHistoryPlays ?? {};
+  let episodeHistoryReads = currentIncrementalState?.episodeHistoryReads ?? {};
+  let episodeHistoryPending = currentIncrementalState?.episodeHistoryPending === true;
   // One TMDB lookup budget and season cache for the watchlist and every list in this run.
   const episodeNumbers = createEpisodeNumberSession();
   // A step that fails for a ShowSeek-side reason (e.g. a Firestore write) must not stop the
@@ -1003,19 +1038,22 @@ export const syncTraktImport = async (
 
       try {
         // Play dates for rewatched episodes (docs/trakt-episode-rewatches-plan.md).
-        const nextHistoryPlays = await attachEpisodeHistory(
+        const history = await attachEpisodeHistory(
           watched.shows,
-          episodeHistoryPlays,
+          episodeHistoryReads,
           (traktShowId) => getShowEpisodeHistory(accessToken, traktShowId)
         );
         const episodeTrackingResult = await reconcileEpisodeTracking(userId, watched.shows);
         // Kept only once the plays are saved, so a failed write reads them again next time.
-        episodeHistoryPlays = nextHistoryPlays;
+        episodeHistoryReads = history.reads;
+        episodeHistoryPending = history.pending;
         itemsSynced.episodes =
           summaryMode === 'bootstrap'
             ? episodeTrackingResult.itemCount
             : episodeTrackingResult.changedCount;
       } catch (error) {
+        // Nothing read this time is saved; the next sync runs the watched step again.
+        episodeHistoryPending = true;
         logWatchedStepError(error);
       }
     }
@@ -1115,7 +1153,8 @@ export const syncTraktImport = async (
     nextIncrementalState: {
       bootstrapCompletedAt: currentIncrementalState?.bootstrapCompletedAt ?? Timestamp.now(),
       customLists: customListsState,
-      episodeHistoryPlays,
+      episodeHistoryPending,
+      episodeHistoryReads,
       lastActivities,
       listsSchemaVersion: TRAKT_LISTS_SCHEMA_VERSION,
       schemaVersion: TRAKT_INCREMENTAL_SCHEMA_VERSION,
