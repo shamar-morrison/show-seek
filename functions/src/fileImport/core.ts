@@ -1283,7 +1283,13 @@ async function writeShow(
 /** Items written so far, to tell whether a show or movie added anything new. */
 function countWrites(stats: FileImportStats): number {
   const { imported } = stats;
-  return imported.watchedEpisodes + imported.watchedMovies + imported.listItems + imported.ratings;
+  return (
+    imported.watchedEpisodes +
+    (imported.episodeRewatches ?? 0) +
+    imported.watchedMovies +
+    imported.listItems +
+    imported.ratings
+  );
 }
 
 async function writeEpisodeTracking(
@@ -1334,6 +1340,8 @@ async function writeEpisodeTracking(
       );
 
       if (plan.kind !== 'merge') {
+        // Plays past the rewatch limit of an episode that's already full.
+        if (plan.kind === 'keep') overLimit += plan.overLimit;
         // One play, or nothing new: an episode already in ShowSeek is left alone.
         if (existingEpisode) {
           tracked += 1;

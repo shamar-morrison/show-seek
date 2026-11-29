@@ -49,7 +49,30 @@ describe('planEpisodeImport', () => {
       plays.slice(0, 1),
       'tvtime'
     );
-    expect(plan).toEqual({ kind: 'keep' });
+    expect(plan).toEqual({ kind: 'keep', overLimit: 0 });
+  });
+});
+
+describe('planEpisodeImport at the rewatch limit', () => {
+  it('counts the plays left out of an episode that is already full', () => {
+    const stored = Object.fromEntries(
+      Array.from({ length: 100 }, (_, index) => [`r${index}`, 2_000 + index])
+    );
+    const plays = Array.from({ length: 103 }, (_, index) => ({ watchedAt: 1_000 + index * 10 }));
+    expect(planEpisodeImport({ watchedAt: 1_000 }, stored, plays, 'tvtime')).toEqual({
+      kind: 'keep',
+      overLimit: 2,
+    });
+  });
+
+  it('counts nothing when every play is already there', () => {
+    const plan = planEpisodeImport(
+      { watchedAt: 1_000 },
+      { r: 2_000 },
+      [{ watchedAt: 1_000 }, { watchedAt: 2_000 }],
+      'tvtime'
+    );
+    expect(plan).toEqual({ kind: 'keep', overLimit: 0 });
   });
 });
 

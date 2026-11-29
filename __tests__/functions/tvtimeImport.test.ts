@@ -650,7 +650,8 @@ describe('importTvTimeChunk — shows', () => {
       );
     const result = await importPlays();
 
-    expect(result.imported).toMatchObject({ episodeRewatches: 1, watchedEpisodes: 0 });
+    // The show counts as imported: it only gained a rewatch, but that's a change.
+    expect(result.imported).toMatchObject({ episodeRewatches: 1, shows: 1, watchedEpisodes: 0 });
     expect(result.skipped).toEqual({});
     const tracking = getDoc('users/user-1/episode_tracking/1396')!;
     expect((tracking.episodes as any)['1_1']).toEqual({
@@ -664,7 +665,7 @@ describe('importTvTimeChunk — shows', () => {
 
     // Importing the same file again changes nothing.
     const again = await importPlays();
-    expect(again.imported).toMatchObject({ episodeRewatches: 0, watchedEpisodes: 0 });
+    expect(again.imported).toMatchObject({ episodeRewatches: 0, shows: 0, watchedEpisodes: 0 });
     expect(again.skipped).toEqual({ already_tracked_episode: 1 });
     expect(getDoc('users/user-1/episode_rewatches/1396')?.episodes).toEqual({
       '1_1': { 'tvtime-t1650000000000': 1_650_000_000_000 },

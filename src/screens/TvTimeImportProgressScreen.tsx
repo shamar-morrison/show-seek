@@ -450,7 +450,8 @@ function mergeRetry(
     return out as Partial<Record<T, number>>;
   };
   const imported = { ...previous.imported };
-  (Object.keys(imported) as (keyof TvTimeImportCounts)[]).forEach((key) => {
+  // The retry's keys: optional counts (episodeRewatches) may be new to this run.
+  (Object.keys(retry.imported) as (keyof TvTimeImportCounts)[]).forEach((key) => {
     imported[key] = (imported[key] ?? 0) + (retry.imported[key] ?? 0);
   });
   return {

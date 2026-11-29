@@ -39,7 +39,10 @@ ShowSeek has watches, matched watches take the file's dates. The earliest watch 
 
 1. **A long show's plays are sent in parts** (over 1,500 plays). A part must never split one
    episode's plays, or the later part would find the episode "already there" and drop its plays.
-   The TV Time, Simkl and Showly prepare steps cut only between episodes.
+   The TV Time, Simkl and Showly prepare steps cut only between episodes. Shows are ordered
+   (heaviest first) before they're split, so a show's parts are still sent in index order even
+   when a later part ends up bigger than part 0: the server decides "following" on the last part
+   and expands "watched up to" on part 0.
 2. **Two source episodes can map to one TMDB episode** (a two-part pilot TV Time lists twice,
    TMDB once). Only plays of the same source episode are rewatches. When different source
    episodes collide, the one with the most plays is kept, so no fake rewatch appears. The old

@@ -130,7 +130,9 @@ export function buildTvTimeChunks(
   shows: TvTimeShowEntity[],
   movies: TvTimeMovieEntity[]
 ): TvTimeChunk[] {
-  const parts = shows.flatMap(splitShow).sort((a, b) => b.plays.length - a.plays.length);
+  // Shows are ordered before they're split, so a show's parts stay in index order: the server
+  // relies on it (part 0 first, its last part last).
+  const parts = [...shows].sort((a, b) => b.plays.length - a.plays.length).flatMap(splitShow);
   const chunks: TvTimeChunk[] = [];
   let current: TvTimeChunk = { movies: [], shows: [] };
   let currentPlays = 0;

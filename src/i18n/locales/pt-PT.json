@@ -1041,7 +1041,7 @@
       "ratingsTitle": "Classificações",
       "ratingsDescription": "Classificações de séries e filmes, quando a sua exportação as inclui. As classificações de episódios não são suportadas.",
       "safeTitle": "Os seus dados do ShowSeek ficam como estão",
-      "safeDescription": "Nada do que já acompanha é alterado. Episódios, filmes e classificações que já estão no ShowSeek ficam como estão."
+      "safeDescription": "Nada do que já acompanha é removido, e os filmes e classificações que já estão no ShowSeek ficam como estão. Se o ficheiro tiver mais visualizações de um episódio do que o ShowSeek, as restantes são adicionadas como episódios revistos e o episódio fica com as datas do ficheiro."
     },
     "importingTitle": "A importar do TV Time",
     "progressBody": "A encontrar as suas séries e filmes e a adicioná-los ao ShowSeek.",
@@ -1161,7 +1161,7 @@
       "animeTitle": "Anime",
       "animeDescription": "O Simkl divide muitos anime em temporadas separadas que numeram os episódios de outra forma que o ShowSeek. Esses episódios só são adicionados quando podem ser colocados com exatidão; os restantes aparecem no fim para os adicionar.",
       "safeTitle": "Os seus dados do ShowSeek mantêm-se",
-      "safeDescription": "Nada do que já acompanha é alterado. Os episódios, filmes e classificações que já estão no ShowSeek ficam como estão."
+      "safeDescription": "Nada do que já acompanha é removido, e os filmes e classificações que já estão no ShowSeek ficam como estão. Se o ficheiro tiver mais visualizações de um episódio do que o ShowSeek, as restantes são adicionadas como episódios revistos e o episódio fica com as datas do ficheiro."
     },
     "importingTitle": "Importando do Simkl",
     "progressBody": "A encontrar as suas séries, anime e filmes e a adicioná-los ao ShowSeek.",

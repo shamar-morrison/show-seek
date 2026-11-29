@@ -1041,7 +1041,7 @@
       "ratingsTitle": "Valoraciones",
       "ratingsDescription": "Valoraciones de series y películas, si tu exportación las incluye. Las valoraciones de episodios no son compatibles.",
       "safeTitle": "Tus datos de ShowSeek no cambian",
-      "safeDescription": "No se modifica nada de lo que ya sigues. Los episodios, películas y valoraciones que ya están en ShowSeek se quedan como están."
+      "safeDescription": "No se elimina nada de lo que ya sigues, y las películas y valoraciones que ya están en ShowSeek se quedan como están. Si el archivo tiene más reproducciones de un episodio que las que tiene ShowSeek, las adicionales se añaden como episodios revisionados y el episodio toma las fechas del archivo."
     },
     "importingTitle": "Importando desde TV Time",
     "progressBody": "Emparejando tus series y películas y añadiéndolas a ShowSeek.",
@@ -1161,7 +1161,7 @@
       "animeTitle": "Anime",
       "animeDescription": "Simkl divide muchos anime en temporadas separadas que numeran los episodios de otra forma que ShowSeek. Esos episodios solo se añaden cuando se pueden ubicar con exactitud; el resto se muestra al final para que los añadas tú.",
       "safeTitle": "Tus datos de ShowSeek no cambian",
-      "safeDescription": "No se modifica nada de lo que ya sigues. Los episodios, películas y valoraciones que ya están en ShowSeek se dejan como están."
+      "safeDescription": "No se elimina nada de lo que ya sigues, y las películas y valoraciones que ya están en ShowSeek se quedan como están. Si el archivo tiene más reproducciones de un episodio que las que tiene ShowSeek, las adicionales se añaden como episodios revisionados y el episodio toma las fechas del archivo."
     },
     "importingTitle": "Importando desde Simkl",
     "progressBody": "Buscando tus series, anime y películas y añadiéndolos a ShowSeek.",

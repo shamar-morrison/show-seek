@@ -1041,7 +1041,7 @@
       "ratingsTitle": "Ratings",
       "ratingsDescription": "Show and movie ratings, where your export includes them. Episode ratings aren't supported.",
       "safeTitle": "Your ShowSeek data stays as it is",
-      "safeDescription": "Nothing you already track is changed. Episodes, movies and ratings already in ShowSeek are left alone."
+      "safeDescription": "Nothing you already track is removed, and movies and ratings already in ShowSeek are left alone. When the file has more plays of an episode than ShowSeek has watches, the extra plays are added as rewatches and the episode takes the file’s dates."
     },
     "importingTitle": "Importing from TV Time",
     "progressBody": "Matching your shows and movies and adding them to ShowSeek.",
@@ -1161,7 +1161,7 @@
       "animeTitle": "Anime",
       "animeDescription": "Simkl splits many anime into separate seasons that number episodes differently from ShowSeek. Those episodes are only added when they can be placed exactly; the rest are listed at the end so you can add them yourself.",
       "safeTitle": "Your ShowSeek data stays as it is",
-      "safeDescription": "Nothing you already track is changed. Episodes, movies and ratings already in ShowSeek are left alone."
+      "safeDescription": "Nothing you already track is removed, and movies and ratings already in ShowSeek are left alone. When the file has more plays of an episode than ShowSeek has watches, the extra plays are added as rewatches and the episode takes the file’s dates."
     },
     "importingTitle": "Importing from Simkl",
     "progressBody": "Matching your shows, anime and movies and adding them to ShowSeek.",

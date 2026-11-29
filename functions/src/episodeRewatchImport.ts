@@ -58,8 +58,8 @@ export type EpisodeImportPlan =
    * file imports: a new episode is added, one already in ShowSeek is left alone).
    */
   | { kind: 'usual' }
-  /** Nothing to write. */
-  | { kind: 'keep' }
+  /** Nothing to write; `overLimit` plays were left out of an episode already at the limit. */
+  | { kind: 'keep'; overLimit: number }
   | {
       kind: 'merge';
       /** The new first watch, or null when it stays. */
@@ -92,23 +92,24 @@ export function planEpisodeImport(
   const hasLocalRewatches = Object.keys(localRewatches).length > 0;
 
   if (!plays || (plays.length < 2 && !hasLocalRewatches)) {
-    return hasLocalRewatches ? { kind: 'keep' } : { kind: 'usual' };
+    return hasLocalRewatches ? { kind: 'keep', overLimit: 0 } : { kind: 'usual' };
   }
 
   const existing = localFirst !== null ? getEpisodeWatches(localFirst, localRewatches) : [];
-  const merged = mergeImportedPlays(existing, plays, prefix);
-  if (!merged) {
-    // Every play matched a watch already there. An untracked episode can't get here.
-    return { kind: 'keep' };
-  }
-
-  const plan = planEpisodeWatches(merged);
-  const changes = diffRewatches(storedRewatches, plan.rewatches);
   const distinctPlays = new Set(
     plays
       .filter((play) => Number.isFinite(play.watchedAt) && play.watchedAt > 0)
       .map((play) => play.watchedAt)
   ).size;
+  const merged = mergeImportedPlays(existing, plays, prefix);
+  if (!merged) {
+    // Every play matched a watch already there, or the episode is already at the rewatch
+    // limit (its extra plays are counted). An untracked episode can't get here.
+    return { kind: 'keep', overLimit: Math.max(0, distinctPlays - existing.length) };
+  }
+
+  const plan = planEpisodeWatches(merged);
+  const changes = diffRewatches(storedRewatches, plan.rewatches);
   return {
     overLimit: Math.max(0, Math.max(existing.length, distinctPlays) - merged.length),
     // Rewatches gained: an episode not watched yet takes its first watch from the plays too.

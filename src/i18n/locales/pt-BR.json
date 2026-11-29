@@ -1041,7 +1041,7 @@
       "ratingsTitle": "Avaliações",
       "ratingsDescription": "Avaliações de séries e filmes, quando sua exportação as inclui. Avaliações de episódios não são suportadas.",
       "safeTitle": "Seus dados do ShowSeek continuam como estão",
-      "safeDescription": "Nada do que você já acompanha é alterado. Episódios, filmes e avaliações que já estão no ShowSeek ficam como estão."
+      "safeDescription": "Nada do que você já acompanha é removido, e filmes e avaliações que já estão no ShowSeek ficam como estão. Se o arquivo tiver mais reproduções de um episódio do que o ShowSeek, as extras são adicionadas como episódios reassistidos e o episódio assume as datas do arquivo."
     },
     "importingTitle": "Importando do TV Time",
     "progressBody": "Encontrando suas séries e filmes e adicionando ao ShowSeek.",
@@ -1161,7 +1161,7 @@
       "animeTitle": "Anime",
       "animeDescription": "O Simkl divide muitos anime em temporadas separadas que numeram os episódios de outra forma que o ShowSeek. Esses episódios só são adicionados quando podem ser posicionados com exatidão; o resto aparece no final para você adicionar.",
       "safeTitle": "Seus dados do ShowSeek continuam iguais",
-      "safeDescription": "Nada do que você já acompanha é alterado. Episódios, filmes e avaliações que já estão no ShowSeek ficam como estão."
+      "safeDescription": "Nada do que você já acompanha é removido, e filmes e avaliações que já estão no ShowSeek ficam como estão. Se o arquivo tiver mais reproduções de um episódio do que o ShowSeek, as extras são adicionadas como episódios reassistidos e o episódio assume as datas do arquivo."
     },
     "importingTitle": "Importando do Simkl",
     "progressBody": "Encontrando suas séries, anime e filmes e adicionando ao ShowSeek.",

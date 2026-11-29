@@ -71,9 +71,12 @@ export function buildSimklChunks(
   movies: FileImportMovieEntity[],
   showWeights: number[] = shows.map((show) => show.plays.length)
 ): SimklChunk[] {
+  // Shows are ordered before they're split, so a show's parts stay in index order: the server
+  // relies on it (part 0 first, its last part last).
   const parts = shows
-    .flatMap((show, index) => splitShow(show, showWeights[index] ?? show.plays.length))
-    .sort((left, right) => right.weight - left.weight);
+    .map((show, index) => ({ show, weight: showWeights[index] ?? show.plays.length }))
+    .sort((left, right) => right.weight - left.weight)
+    .flatMap(({ show, weight }) => splitShow(show, weight));
   const chunks: SimklChunk[] = [];
   let current: SimklChunk = { movies: [], shows: [] };
   let plays = 0;

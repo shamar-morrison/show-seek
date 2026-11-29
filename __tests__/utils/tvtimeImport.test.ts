@@ -467,6 +467,39 @@ describe('TV Time chunking', () => {
     }
   });
 
+  it('sends a long show’s parts in index order even when a later part is bigger', () => {
+    // One season: S1E1–499 three plays each, E500 four, E501–998 three, E999 two. Cuts fall
+    // between episodes, so part 0 (1,497 plays) is smaller than part 1 (1,500).
+    const counts = Array.from({ length: 999 }, (_, index) =>
+      index + 1 === 500 ? 4 : index + 1 === 999 ? 2 : 3
+    );
+    const plays = counts.flatMap((count, index) =>
+      Array.from({ length: count }, (_, play) => ({
+        episode: index + 1,
+        season: 1,
+        watchedAt: NOW - (index * 10 + play) * 3_600_000,
+      }))
+    );
+    const show = {
+      addedAt: NOW - 1e10,
+      favorite: false,
+      imdbId: null,
+      lists: [],
+      plays,
+      rating: null,
+      status: 'following' as const,
+      title: 'Long Show',
+      tvdbId: 1,
+    };
+
+    const parts = buildTvTimeChunks([show], []).flatMap((chunk) => chunk.shows);
+
+    expect(parts.map((part) => [part.part?.index, part.plays.length])).toEqual([
+      [0, 1497],
+      [1, 1500],
+    ]);
+  });
+
   it('splits a very long show into parts within the limits and keeps every play once', () => {
     const plays = Array.from({ length: 3200 }, (_, index) => ({
       episode: (index % 50) + 1,

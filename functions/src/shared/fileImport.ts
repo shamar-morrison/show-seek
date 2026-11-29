@@ -279,8 +279,9 @@ export const mergeFileImportStats = (
   incoming: FileImportStats
 ): FileImportStats => {
   const imported = { ...base.imported };
-  (Object.keys(imported) as (keyof FileImportCounts)[]).forEach((key) => {
-    imported[key] += incoming.imported[key] ?? 0;
+  // Every key from either side: optional counts (episodeRewatches) may be missing from one.
+  (Object.keys(incoming.imported) as (keyof FileImportCounts)[]).forEach((key) => {
+    imported[key] = (imported[key] ?? 0) + (incoming.imported[key] ?? 0);
   });
 
   const merged: FileImportStats = {
