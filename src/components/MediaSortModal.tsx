@@ -36,7 +36,8 @@ export type SortOption =
   | 'progress'
   | 'lastWatched'
   | 'dateAdded'
-  | 'lastUpdated';
+  | 'lastUpdated'
+  | 'customOrder';
 export type SortDirection = 'asc' | 'desc';
 
 export interface SortState {
@@ -72,6 +73,8 @@ const BASE_SORT_OPTIONS: {
   value: SortOption;
   defaultDirection: SortDirection;
 }[] = [
+  // The list's own order, set by hand (only offered where lists can be reordered).
+  { labelKey: 'sort.customOrder', value: 'customOrder', defaultDirection: 'asc' },
   { labelKey: 'sort.recentlyAdded', value: 'recentlyAdded', defaultDirection: 'desc' },
   { labelKey: 'discover.releaseDate', value: 'releaseDate', defaultDirection: 'desc' },
   { labelKey: 'sort.tmdbRating', value: 'rating', defaultDirection: 'desc' },
@@ -93,6 +96,12 @@ export const LIST_SORT_OPTIONS: SortOption[] = [
   'runtime',
   'alphabetical',
 ];
+
+/** Sort options for lists that can be put in order by hand (custom lists, Favorites) */
+export const ORDERABLE_LIST_SORT_OPTIONS: SortOption[] = ['customOrder', ...LIST_SORT_OPTIONS];
+
+/** Custom order, first to last: how a list opens once it has been ordered by hand. */
+export const CUSTOM_ORDER_SORT_STATE: SortState = { option: 'customOrder', direction: 'asc' };
 
 /** Sort options for notes screens */
 export const NOTES_SCREEN_SORT_OPTIONS: SortOption[] = ['dateAdded', 'lastUpdated', 'alphabetical'];
@@ -124,6 +133,7 @@ const ORDER_LABELS: Record<SortOption, OrderLabels> = {
   progress: NUMBER_ORDER,
   runtime: { desc: 'sort.directions.longestFirst', asc: 'sort.directions.shortestFirst' },
   alphabetical: { asc: 'sort.directions.aToZ', desc: 'sort.directions.zToA' },
+  customOrder: { asc: 'sort.directions.yourOrder', desc: 'sort.directions.reversed' },
 };
 
 const USER_RATING_OPTION = {

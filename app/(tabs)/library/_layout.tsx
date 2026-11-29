@@ -33,6 +33,7 @@ export default function LibraryStackLayout() {
           options={{ title: t('library.customLists'), headerShown: true }}
         />
         <Stack.Screen name="custom-list/[id]" options={{ title: '', headerShown: true }} />
+        <Stack.Screen name="reorder-list/[id]" options={{ title: '', headerShown: true }} />
 
         {/* Stats & History */}
         <Stack.Screen

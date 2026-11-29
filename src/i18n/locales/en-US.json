@@ -351,6 +351,17 @@
     "genreOpensDiscover": "Opens Discover filtered by {{genre}}"
   },
   "library": {
+    "reorderList": "Reorder",
+    "reorderHint": "Drag the handles to reorder. Tap a title to move it somewhere else.",
+    "reorderLongHint": "This list is too long to drag. Tap a title to move it.",
+    "moveToTop": "Move to top",
+    "moveToBottom": "Move to bottom",
+    "moveToPosition": "Move to position…",
+    "moveToPositionTitle": "Move to position",
+    "positionRange": "Position (1 to {{count}})",
+    "move": "Move",
+    "moveToHint": "Opens options to move this title",
+    "reorderFailed": "Couldn't save the new order. Please try again.",
     "title": "Library",
     "watchlist": "Watchlist",
     "favorites": "Favorites",
@@ -2341,6 +2352,7 @@
     "viewDetails": "View Details"
   },
   "sort": {
+    "customOrder": "Custom order",
     "alphabetical": "Alphabetical",
     "dateAdded": "Date Added",
     "lastUpdated": "Last Updated",
@@ -2352,6 +2364,8 @@
     "title": "Sort",
     "orderTitle": "Order",
     "directions": {
+      "yourOrder": "Your order",
+      "reversed": "Reversed",
       "newestFirst": "Newest to Oldest",
       "oldestFirst": "Oldest to Newest",
       "highestFirst": "Highest to Lowest",

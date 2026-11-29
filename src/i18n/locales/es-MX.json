@@ -351,6 +351,17 @@
     "genreOpensDiscover": "Abre Descubrir filtrado por {{genre}}"
   },
   "library": {
+    "reorderList": "Reordenar",
+    "reorderHint": "Arrastra los controles para reordenar. Toca un título para moverlo a otro lugar.",
+    "reorderLongHint": "Esta lista es demasiado larga para arrastrar. Toca un título para moverlo.",
+    "moveToTop": "Mover al principio",
+    "moveToBottom": "Mover al final",
+    "moveToPosition": "Mover a la posición…",
+    "moveToPositionTitle": "Mover a la posición",
+    "positionRange": "Posición (de 1 a {{count}})",
+    "move": "Mover",
+    "moveToHint": "Abre opciones para mover este título",
+    "reorderFailed": "No se pudo guardar el nuevo orden. Inténtalo de nuevo.",
     "title": "Biblioteca",
     "watchlist": "Pendientes",
     "favorites": "Favoritos",
@@ -2305,6 +2316,7 @@
     "viewDetails": "Ver detalles"
   },
   "sort": {
+    "customOrder": "Orden personalizado",
     "alphabetical": "Alfabético",
     "dateAdded": "Fecha de adición",
     "lastUpdated": "Última actualización",
@@ -2316,6 +2328,8 @@
     "title": "Ordenar",
     "orderTitle": "Orden",
     "directions": {
+      "yourOrder": "Tu orden",
+      "reversed": "Invertido",
       "newestFirst": "Del más reciente al más antiguo",
       "oldestFirst": "Del más antiguo al más reciente",
       "highestFirst": "De mayor a menor",

@@ -217,11 +217,15 @@ jest.mock('@/src/hooks/usePosterOverrides', () => ({
   }),
 }));
 
+let mockListActions: { id: string; onPress: () => void; disabled?: boolean }[] = [];
 jest.mock('@/src/components/ListActionsModal', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: React.forwardRef(() => null),
+    default: React.forwardRef((props: { actions: typeof mockListActions }) => {
+      mockListActions = props.actions;
+      return null;
+    }),
     ListActionsIcon: () => null,
   };
 });
@@ -246,6 +250,9 @@ jest.mock('@/src/components/MediaSortModal', () => ({
     option: 'recentlyAdded',
     direction: 'desc',
   },
+  CUSTOM_ORDER_SORT_STATE: { option: 'customOrder', direction: 'asc' },
+  LIST_SORT_OPTIONS: ['recentlyAdded', 'alphabetical'],
+  ORDERABLE_LIST_SORT_OPTIONS: ['customOrder', 'recentlyAdded', 'alphabetical'],
 }));
 jest.mock('@/src/components/library/LibrarySortModal', () => ({
   LibrarySortModal: () => null,
@@ -349,6 +356,55 @@ describe('CustomListDetailScreen', () => {
     });
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a list ordered by hand in its custom order', () => {
+    const item = (id: number, addedAt: number, position?: number) => ({
+      ...baseItem,
+      id,
+      title: `Movie ${id}`,
+      addedAt,
+      ...(position === undefined ? {} : { position }),
+    });
+    mockUseLists.mockReturnValue({
+      data: [
+        {
+          ...baseList,
+          items: { 'movie-1': item(1, 10), 'movie-2': item(2, 20, 5), 'movie-3': item(3, 30, 15) },
+        },
+      ],
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: null,
+      refetch: mockRefetch,
+    });
+
+    render(<CustomListDetailScreen />);
+
+    const { items } = mockUseHeaderSearch.mock.calls.at(-1)[0];
+    // Positions 5 and 15 come first; the unplaced item sits at its added date (10).
+    expect(items.map((entry: { id: number }) => entry.id)).toEqual([2, 1, 3]);
+  });
+
+  it('offers Reorder in the menu once the list has two items', () => {
+    render(<CustomListDetailScreen />);
+    expect(mockListActions.find((action) => action.id === 'reorder')?.disabled).toBe(true);
+
+    mockUseLists.mockReturnValue({
+      data: [{ ...baseList, items: { 101: baseItem, 102: { ...baseItem, id: 102 } } }],
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: null,
+      refetch: mockRefetch,
+    });
+    render(<CustomListDetailScreen />);
+    const reorder = mockListActions.find((action) => action.id === 'reorder')!;
+    expect(reorder.disabled).toBe(false);
+    reorder.onPress();
+
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/library/reorder-list/list-1');
   });
 
   it('does not redirect while the lists query is still refetching', () => {

@@ -1,5 +1,5 @@
 import AddToListModal from '@/src/components/AddToListModal';
-import { getListItemUiKey, type ListItemRef } from '@/src/utils/listItemKeys';
+import { getListItemKey, getListItemUiKey, type ListItemRef } from '@/src/utils/listItemKeys';
 import { BulkRemoveProgressModal } from '@/src/components/library/BulkRemoveProgressModal';
 import { EmptyState } from '@/src/components/library/EmptyState';
 import { LibrarySortModal } from '@/src/components/library/LibrarySortModal';
@@ -12,7 +12,10 @@ import ListActionsModal, {
   ListActionsIcon,
   ListActionsModalRef,
 } from '@/src/components/ListActionsModal';
-import { DEFAULT_SORT_STATE, LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { ORDERABLE_LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { useRememberedListSort } from '@/src/hooks/useRememberedListSort';
+import { setReorderBaseline } from '@/src/screens/reorderBaseline';
+import { compareCustomOrder, hasManualOrder } from '@/src/utils/listOrder';
 import { FullScreenLoading } from '@/src/components/ui/FullScreenLoading';
 import Toast from '@/src/components/ui/Toast';
 import WatchStatusFiltersModal from '@/src/components/WatchStatusFiltersModal';
@@ -49,7 +52,12 @@ import {
 import { createSortAction } from '@/src/utils/listActions';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import { FavouriteIcon, Search01Icon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
+import {
+  DragDropVerticalIcon,
+  FavouriteIcon,
+  Search01Icon,
+  SlidersHorizontalIcon,
+} from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -68,7 +76,17 @@ export default function FavoritesScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [sortState, setSortState] = useState<SortState>(DEFAULT_SORT_STATE);
+  // Remembered per list; a list ordered by hand opens in Custom order.
+  const listHasManualOrder = useMemo(
+    () =>
+      hasManualOrder(Object.values(lists?.find((l) => l.id === DEFAULT_LIST_IDS[3])?.items ?? {})),
+    [lists]
+  );
+  const { sortState, setSortState, defaultSortState } = useRememberedListSort(
+    DEFAULT_LIST_IDS[3],
+    ORDERABLE_LIST_SORT_OPTIONS,
+    listHasManualOrder
+  );
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const openFilterModal = useCallback(() => setFilterModalVisible(true), []);
   const [filterState, setFilterState] = useState<WatchStatusFilterState>(
@@ -96,8 +114,8 @@ export default function FavoritesScreen() {
   } = useMediaGridHandlers(isLoading);
 
   const hasActiveSort =
-    sortState.option !== DEFAULT_SORT_STATE.option ||
-    sortState.direction !== DEFAULT_SORT_STATE.direction;
+    sortState.option !== defaultSortState.option ||
+    sortState.direction !== defaultSortState.direction;
 
   const hasActiveFilterState = hasActiveFilters(filterState);
 
@@ -176,6 +194,8 @@ export default function FavoritesScreen() {
           );
         case 'alphabetical':
           return compareListItemTitles(a, b, direction);
+        case 'customOrder':
+          return compareCustomOrder(a, b) * direction;
         default:
           return 0;
       }
@@ -268,9 +288,23 @@ export default function FavoritesScreen() {
         onPress: () => setSortModalVisible(true),
         showBadge: hasActiveSort,
       }),
+      {
+        id: 'reorder',
+        icon: DragDropVerticalIcon,
+        label: t('library.reorderList'),
+        onPress: () => {
+          // Reorder starts from what's on screen if the list was never ordered by hand.
+          setReorderBaseline(
+            DEFAULT_LIST_IDS[3],
+            listItems.map((item) => getListItemKey(item) ?? String(item.id))
+          );
+          router.push(`/(tabs)/library/reorder-list/${DEFAULT_LIST_IDS[3]}` as any);
+        },
+        disabled: Object.keys(favoritesList?.items ?? {}).length < 2,
+      },
       shareCardAction,
     ],
-    [hasActiveFilterState, hasActiveSort, shareCardAction, t]
+    [favoritesList, hasActiveFilterState, hasActiveSort, listItems, router, shareCardAction, t]
   );
 
   // Track if initial mount to avoid scrolling on first render
@@ -358,7 +392,7 @@ export default function FavoritesScreen() {
           filters={filterState}
           onFiltersChange={setFilterState}
           sortState={sortState}
-          defaultSortState={DEFAULT_SORT_STATE}
+          defaultSortState={defaultSortState}
           onSortChange={setSortState}
           genreMap={genreMap}
           onEditSort={() => setSortModalVisible(true)}
@@ -451,7 +485,7 @@ export default function FavoritesScreen() {
         setVisible={setSortModalVisible}
         sortState={sortState}
         onApplySort={handleApplySort}
-        allowedOptions={LIST_SORT_OPTIONS}
+        allowedOptions={ORDERABLE_LIST_SORT_OPTIONS}
         showUserRatingOption
       />
 

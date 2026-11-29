@@ -351,6 +351,17 @@
     "genreOpensDiscover": "Keşfet'i {{genre}} türüyle açar"
   },
   "library": {
+    "reorderList": "Yeniden sırala",
+    "reorderHint": "Yeniden sıralamak için tutamaçları sürükle. Başka bir yere taşımak için bir başlığa dokun.",
+    "reorderLongHint": "Bu liste sürüklemek için çok uzun. Taşımak için bir başlığa dokun.",
+    "moveToTop": "En üste taşı",
+    "moveToBottom": "En alta taşı",
+    "moveToPosition": "Sıraya taşı…",
+    "moveToPositionTitle": "Sıraya taşı",
+    "positionRange": "Sıra (1 ile {{count}} arası)",
+    "move": "Taşı",
+    "moveToHint": "Bu başlığı taşıma seçeneklerini açar",
+    "reorderFailed": "Yeni sıra kaydedilemedi. Lütfen tekrar dene.",
     "title": "Kitaplık",
     "watchlist": "İzleme listesi",
     "favorites": "Favoriler",
@@ -2341,6 +2352,7 @@
     "viewDetails": "Ayrıntıları görüntüle"
   },
   "sort": {
+    "customOrder": "Özel sıralama",
     "alphabetical": "Alfabetik",
     "dateAdded": "Eklenme tarihi",
     "lastUpdated": "Son güncelleme",
@@ -2352,6 +2364,8 @@
     "title": "Sıralama",
     "orderTitle": "Sıra",
     "directions": {
+      "yourOrder": "Senin sıran",
+      "reversed": "Ters",
       "newestFirst": "Yeniden eskiye",
       "oldestFirst": "Eskiden yeniye",
       "highestFirst": "Yüksekten düşüğe",

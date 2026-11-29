@@ -351,6 +351,17 @@
     "genreOpensDiscover": "Ouvre Découvrir filtré par {{genre}}"
   },
   "library": {
+    "reorderList": "Réorganiser",
+    "reorderHint": "Faites glisser les poignées pour réorganiser. Touchez un titre pour le déplacer ailleurs.",
+    "reorderLongHint": "Cette liste est trop longue pour être réorganisée par glisser. Touchez un titre pour le déplacer.",
+    "moveToTop": "Déplacer en haut",
+    "moveToBottom": "Déplacer en bas",
+    "moveToPosition": "Déplacer à la position…",
+    "moveToPositionTitle": "Déplacer à la position",
+    "positionRange": "Position (de 1 à {{count}})",
+    "move": "Déplacer",
+    "moveToHint": "Ouvre les options pour déplacer ce titre",
+    "reorderFailed": "Impossible d'enregistrer le nouvel ordre. Réessayez.",
     "title": "Bibliothèque",
     "watchlist": "À voir",
     "favorites": "Favoris",
@@ -2375,6 +2386,7 @@
     "viewDetails": "Voir les détails"
   },
   "sort": {
+    "customOrder": "Ordre personnalisé",
     "alphabetical": "Alphabétique",
     "dateAdded": "Date d'ajout",
     "lastUpdated": "Dernière mise à jour",
@@ -2386,6 +2398,8 @@
     "title": "Trier",
     "orderTitle": "Ordre",
     "directions": {
+      "yourOrder": "Votre ordre",
+      "reversed": "Inversé",
       "newestFirst": "Du plus récent au plus ancien",
       "oldestFirst": "Du plus ancien au plus récent",
       "highestFirst": "Du plus élevé au plus bas",

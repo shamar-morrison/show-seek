@@ -13,7 +13,8 @@ import ListActionsModal, {
   ListActionsIcon,
   ListActionsModalRef,
 } from '@/src/components/ListActionsModal';
-import { DEFAULT_SORT_STATE, LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { useRememberedListSort } from '@/src/hooks/useRememberedListSort';
 import ShuffleModal from '@/src/components/ShuffleModal';
 import { FullScreenLoading } from '@/src/components/ui/FullScreenLoading';
 import Toast from '@/src/components/ui/Toast';
@@ -75,7 +76,12 @@ export default function WatchStatusDetailScreen() {
   const movieLabel = t('media.movie');
   const tvShowLabel = t('media.tvShow');
   const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [sortState, setSortState] = useState<SortState>(DEFAULT_SORT_STATE);
+  // Remembered per list on this device.
+  const { sortState, setSortState, defaultSortState } = useRememberedListSort(
+    id,
+    LIST_SORT_OPTIONS,
+    false
+  );
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const openFilterModal = useCallback(() => setFilterModalVisible(true), []);
   const [filterState, setFilterState] = useState<WatchStatusFilterState>(
@@ -196,8 +202,8 @@ export default function WatchStatusDetailScreen() {
   }, [refetch]);
 
   const hasActiveSort =
-    sortState.option !== DEFAULT_SORT_STATE.option ||
-    sortState.direction !== DEFAULT_SORT_STATE.direction;
+    sortState.option !== defaultSortState.option ||
+    sortState.direction !== defaultSortState.direction;
 
   const hasActiveFilterState = hasActiveFilters(filterState);
 
@@ -421,7 +427,7 @@ export default function WatchStatusDetailScreen() {
         filters={filterState}
         onFiltersChange={setFilterState}
         sortState={sortState}
-        defaultSortState={DEFAULT_SORT_STATE}
+        defaultSortState={defaultSortState}
         onSortChange={setSortState}
         genreMap={genreMap}
         onEditSort={() => setSortModalVisible(true)}

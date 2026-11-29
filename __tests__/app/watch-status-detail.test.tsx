@@ -224,6 +224,9 @@ jest.mock('@/src/components/MediaSortModal', () => ({
     option: 'recentlyAdded',
     direction: 'desc',
   },
+  CUSTOM_ORDER_SORT_STATE: { option: 'customOrder', direction: 'asc' },
+  LIST_SORT_OPTIONS: ['recentlyAdded', 'alphabetical'],
+  ORDERABLE_LIST_SORT_OPTIONS: ['customOrder', 'recentlyAdded', 'alphabetical'],
 }));
 jest.mock('@/src/components/library/LibrarySortModal', () => ({
   LibrarySortModal: () => null,

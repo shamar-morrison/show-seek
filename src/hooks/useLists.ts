@@ -187,8 +187,10 @@ export const useAddToList = () => {
       const hasHydratedMembershipCache =
         membershipQueryState?.status === 'success' && previousMembershipIndex !== undefined;
 
+      // As saved: a position belongs to the list the item came from (see ListService.addToList).
+      const { position: _position, ...itemWithoutPosition } = mediaItem;
       const newItem: ListMediaItem = {
-        ...mediaItem,
+        ...itemWithoutPosition,
         addedAt: Date.now(),
       } as ListMediaItem;
       const newItemKey = getListItemKey(mediaItem);

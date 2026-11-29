@@ -503,3 +503,63 @@ describe('ListService runtime leftovers', () => {
     expect(updateDoc).not.toHaveBeenCalled();
   });
 });
+
+describe('ListService custom order', () => {
+  const transactionFor = (pages: Record<string, Record<string, unknown>>) => {
+    const transaction = {
+      get: jest.fn(async (ref: { path: string }) => ({
+        exists: () => !!pages[ref.path],
+        data: () => ({ items: pages[ref.path] }),
+      })),
+      update: jest.fn(),
+    };
+    (runTransaction as jest.Mock).mockImplementation(async (_db, run) => run(transaction));
+    return transaction;
+  };
+
+  it('writes only the position, one transaction per page, under stored keys', async () => {
+    const transaction = transactionFor({
+      [`${LISTS}/top`]: { 'movie-1': movie(1), '7': movie(7) },
+      [`${LISTS}/top/item_pages/2`]: { 'movie-3': movie(3) },
+    });
+
+    const saved = await listService.updateListItemPositions('top', [
+      { storedKey: 'movie-1', page: 0, position: 150 },
+      { storedKey: '7', page: 0, position: 175 },
+      { storedKey: 'movie-3', page: 2, position: 10 },
+    ]);
+
+    expect(saved).toBe(3);
+    expect(runTransaction).toHaveBeenCalledTimes(2);
+    expect(transaction.update).toHaveBeenCalledWith(
+      { path: `${LISTS}/top` },
+      { 'items.movie-1.position': 150, 'items.7.position': 175 }
+    );
+    expect(transaction.update).toHaveBeenCalledWith(
+      { path: `${LISTS}/top/item_pages/2` },
+      { 'items.movie-3.position': 10 }
+    );
+  });
+
+  it('skips an item removed meanwhile instead of writing a partial entry', async () => {
+    const transaction = transactionFor({ [`${LISTS}/top`]: { 'movie-1': movie(1) } });
+
+    const saved = await listService.updateListItemPositions('top', [
+      { storedKey: 'movie-2', page: 0, position: 150 },
+    ]);
+
+    expect(saved).toBe(0);
+    expect(transaction.update).not.toHaveBeenCalled();
+  });
+
+  it("drops an item's position when it's added to another list, but keeps it on restore", async () => {
+    (updateDoc as jest.Mock).mockResolvedValue(undefined);
+
+    await listService.addToList('other', { ...movie(5), position: 42 });
+    await listService.addToList('top', { ...movie(6), position: 42 }, undefined, { addedAt: 9 });
+
+    const [copied, restored] = (updateDoc as jest.Mock).mock.calls.map(([, fields]) => fields);
+    expect(copied['items.movie-5']).not.toHaveProperty('position');
+    expect(restored['items.movie-6']).toMatchObject({ position: 42, addedAt: 9 });
+  });
+});

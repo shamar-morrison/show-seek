@@ -1,5 +1,5 @@
 import AddToListModal from '@/src/components/AddToListModal';
-import { getListItemUiKey, type ListItemRef } from '@/src/utils/listItemKeys';
+import { getListItemKey, getListItemUiKey, type ListItemRef } from '@/src/utils/listItemKeys';
 import { getListItemRoute } from '@/src/utils/listItemRoutes';
 import { BulkRemoveProgressModal } from '@/src/components/library/BulkRemoveProgressModal';
 import { EmptyState } from '@/src/components/library/EmptyState';
@@ -13,7 +13,10 @@ import ListActionsModal, {
   ListActionsIcon,
   ListActionsModalRef,
 } from '@/src/components/ListActionsModal';
-import { DEFAULT_SORT_STATE, LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { ORDERABLE_LIST_SORT_OPTIONS, SortState } from '@/src/components/MediaSortModal';
+import { useRememberedListSort } from '@/src/hooks/useRememberedListSort';
+import { setReorderBaseline } from '@/src/screens/reorderBaseline';
+import { compareCustomOrder, hasManualOrder } from '@/src/utils/listOrder';
 import RenameListModal, { RenameListModalRef } from '@/src/components/RenameListModal';
 import ShuffleModal from '@/src/components/ShuffleModal';
 import { FullScreenLoading } from '@/src/components/ui/FullScreenLoading';
@@ -60,6 +63,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Bookmark02Icon,
   Delete02Icon,
+  DragDropVerticalIcon,
   PencilEdit01Icon,
   Search01Icon,
   ShuffleIcon,
@@ -84,7 +88,16 @@ export default function CustomListDetailScreen() {
   const movieLabel = t('media.movie');
   const tvShowLabel = t('media.tvShow');
   const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [sortState, setSortState] = useState<SortState>(DEFAULT_SORT_STATE);
+  // Remembered per list; a list ordered by hand opens in Custom order.
+  const listHasManualOrder = useMemo(
+    () => hasManualOrder(Object.values(lists?.find((l) => l.id === id)?.items ?? {})),
+    [lists, id]
+  );
+  const { sortState, setSortState, defaultSortState } = useRememberedListSort(
+    id,
+    ORDERABLE_LIST_SORT_OPTIONS,
+    listHasManualOrder
+  );
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const openFilterModal = useCallback(() => setFilterModalVisible(true), []);
   const [filterState, setFilterState] = useState<WatchStatusFilterState>(
@@ -191,6 +204,8 @@ export default function CustomListDetailScreen() {
           );
         case 'alphabetical':
           return compareListItemTitles(a, b, direction);
+        case 'customOrder':
+          return compareCustomOrder(a, b) * direction;
         default:
           return 0;
       }
@@ -247,8 +262,8 @@ export default function CustomListDetailScreen() {
   }, [list, id, deleteMutation, t]);
 
   const hasActiveSort =
-    sortState.option !== DEFAULT_SORT_STATE.option ||
-    sortState.direction !== DEFAULT_SORT_STATE.direction;
+    sortState.option !== defaultSortState.option ||
+    sortState.direction !== defaultSortState.direction;
 
   const hasActiveFilterState = hasActiveFilters(filterState);
 
@@ -361,6 +376,20 @@ export default function CustomListDetailScreen() {
         onPress: () => setSortModalVisible(true),
         showBadge: hasActiveSort,
       }),
+      {
+        id: 'reorder',
+        icon: DragDropVerticalIcon,
+        label: t('library.reorderList'),
+        onPress: () => {
+          // Reorder starts from what's on screen if the list was never ordered by hand.
+          setReorderBaseline(
+            id,
+            listItems.map((item) => getListItemKey(item) ?? String(item.id))
+          );
+          router.push(`/(tabs)/library/reorder-list/${id}` as any);
+        },
+        disabled: Object.keys(list?.items ?? {}).length < 2,
+      },
       shareCardAction,
       {
         id: 'rename',
@@ -382,6 +411,10 @@ export default function CustomListDetailScreen() {
       hasActiveSort,
       handleRenameList,
       handleDeleteList,
+      id,
+      list,
+      listItems,
+      router,
       shareCardAction,
       t,
     ]
@@ -496,7 +529,7 @@ export default function CustomListDetailScreen() {
         filters={filterState}
         onFiltersChange={setFilterState}
         sortState={sortState}
-        defaultSortState={DEFAULT_SORT_STATE}
+        defaultSortState={defaultSortState}
         onSortChange={setSortState}
         genreMap={genreMap}
         onEditSort={() => setSortModalVisible(true)}
@@ -583,7 +616,7 @@ export default function CustomListDetailScreen() {
         setVisible={setSortModalVisible}
         sortState={sortState}
         onApplySort={handleApplySort}
-        allowedOptions={LIST_SORT_OPTIONS}
+        allowedOptions={ORDERABLE_LIST_SORT_OPTIONS}
         showUserRatingOption
       />
 

@@ -68,6 +68,11 @@ export interface ListMediaItem {
   vote_average: number;
   release_date: string;
   addedAt: number;
+  /**
+   * Place in the list's custom order (see src/utils/listOrder.ts). Absent until the user orders
+   * the list by hand; an item without one sits at its `addedAt`.
+   */
+  position?: number;
   genre_ids?: number[];
   /** Runtime in minutes, stamped at write time from TMDB (optional for legacy items) */
   runtimeMinutes?: number;
@@ -650,8 +655,13 @@ class ListService {
     try {
       const user = requireSignedInUser();
 
-      // Sanitize to remove any undefined values (Firestore doesn't accept undefined)
-      const sanitizedItem = this.sanitizeForFirestore(mediaItem);
+      // Sanitize to remove any undefined values (Firestore doesn't accept undefined). A position
+      // belongs to the list it came from, so an item added elsewhere (copied, moved) drops it;
+      // a restored item (Undo) keeps it.
+      const { position: _position, ...itemWithoutPosition } = mediaItem;
+      const sanitizedItem = this.sanitizeForFirestore(
+        options?.addedAt === undefined ? itemWithoutPosition : mediaItem
+      );
 
       const itemToAdd: ListMediaItem = {
         ...sanitizedItem,
@@ -1078,6 +1088,63 @@ class ListService {
       ]);
     } catch (error) {
       console.error('[ListService] updateListItemFields error:', { error, listId, item });
+      throw new Error(getFirestoreErrorMessage(error));
+    } finally {
+      timeout.cancel();
+    }
+  }
+
+  /**
+   * Saves custom-order positions (see src/utils/listOrder.ts): one transaction per page that
+   * holds a moved item, each a read and one write. `storedKey` is the key the item is stored
+   * under (a legacy numeric one for old entries). An item no longer there (removed on another
+   * device) is skipped, since a field-path write would leave a partial entry.
+   *
+   * @returns How many positions were saved.
+   */
+  async updateListItemPositions(
+    listId: string,
+    updates: { storedKey: string; page: number; position: number }[]
+  ): Promise<number> {
+    if (updates.length === 0) return 0;
+    const timeout = createTimeoutWithCleanup(10000);
+
+    try {
+      const user = requireSignedInUser();
+      const byPage = new Map<number, typeof updates>();
+      updates.forEach((update) => {
+        byPage.set(update.page, [...(byPage.get(update.page) ?? []), update]);
+      });
+
+      let saved = 0;
+      for (const [page, pageUpdates] of byPage) {
+        const ref =
+          page > 0
+            ? this.getListItemPageRef(user.uid, listId, page)
+            : this.getUserListRef(user.uid, listId);
+        saved += await Promise.race([
+          runTransaction(db, async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const items = snapshot.exists()
+              ? (snapshot.data()?.items as Record<string, Partial<ListItemRef>> | undefined)
+              : undefined;
+            const fields: Record<string, number> = {};
+            pageUpdates.forEach(({ storedKey, position }) => {
+              if (typeof items?.[storedKey]?.id === 'number') {
+                fields[`items.${storedKey}.position`] = position;
+              }
+            });
+            if (Object.keys(fields).length > 0) {
+              transaction.update(ref, fields);
+            }
+            return Object.keys(fields).length;
+          }),
+          timeout.promise,
+        ]);
+      }
+      return saved;
+    } catch (error) {
+      console.error('[ListService] updateListItemPositions error:', { error, listId });
       throw new Error(getFirestoreErrorMessage(error));
     } finally {
       timeout.cancel();
