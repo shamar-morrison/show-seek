@@ -15,7 +15,11 @@ import {
   withPages,
   type ListItemChanges,
 } from '../listPagesAdmin';
-import { getLegacyListItemKeyForRef, getListItemKey, type ListItemRef } from '../shared/listItemKeys';
+import {
+  getLegacyListItemKeyForRef,
+  getListItemKey,
+  type ListItemRef,
+} from '../shared/listItemKeys';
 import {
   buildAlreadyWatchedItemsMap,
   buildCustomListItemsMap,
@@ -30,6 +34,7 @@ import {
   getLastActivities,
   getListItems,
   getRatings,
+  getShowEpisodeHistory,
   getUserLists,
   getUserProfile,
   getWatchedMovies,
@@ -46,6 +51,16 @@ import {
   TRAKT_TOKEN_REFRESH_THRESHOLD_MS,
 } from './constants';
 import { buildTaskDispatchOptions } from './enrichment';
+import {
+  attachEpisodeHistory,
+  collectShowPlays,
+  commitRewatchAdditions,
+  commitRewatchRemovals,
+  hasRewatchSets,
+  planEpisodeImport,
+  readShowRewatches,
+  type ShowRewatchWrites,
+} from './episodeRewatches';
 import {
   alignTraktEpisodeNumbers,
   createEpisodeNumberSession,
@@ -87,10 +102,16 @@ import type {
 } from './types';
 import { TraktOAuthError, TraktSyncError } from './types';
 
-export const maybeRefreshAccessToken = async (userId: string, userData: TraktUserDoc): Promise<string> => {
-  const currentAccessToken = typeof userData.traktAccessToken === 'string' ? userData.traktAccessToken : '';
-  const refreshToken = typeof userData.traktRefreshToken === 'string' ? userData.traktRefreshToken : '';
-  const expiresAt = userData.traktTokenExpiresAt instanceof Timestamp ? userData.traktTokenExpiresAt.toMillis() : 0;
+export const maybeRefreshAccessToken = async (
+  userId: string,
+  userData: TraktUserDoc
+): Promise<string> => {
+  const currentAccessToken =
+    typeof userData.traktAccessToken === 'string' ? userData.traktAccessToken : '';
+  const refreshToken =
+    typeof userData.traktRefreshToken === 'string' ? userData.traktRefreshToken : '';
+  const expiresAt =
+    userData.traktTokenExpiresAt instanceof Timestamp ? userData.traktTokenExpiresAt.toMillis() : 0;
 
   if (!currentAccessToken) {
     throw new TraktSyncError(TRAKT_SYNC_RECONNECT_MESSAGE, 'auth_invalid', false);
@@ -157,11 +178,12 @@ export const clearTraktTokensIfRefreshTokenUnchanged = async (
 export const countManagedListItemsByMediaType = (
   items: Record<string, Record<string, unknown>>,
   mediaType: 'movie' | 'tv'
-): number =>
-  Object.values(items).filter((item) => item.media_type === mediaType).length;
+): number => Object.values(items).filter((item) => item.media_type === mediaType).length;
 
-export const countMediaTypeChanges = (mediaTypes: ('movie' | 'tv')[], mediaType: 'movie' | 'tv'): number =>
-  mediaTypes.filter((value) => value === mediaType).length;
+export const countMediaTypeChanges = (
+  mediaTypes: ('movie' | 'tv')[],
+  mediaType: 'movie' | 'tv'
+): number => mediaTypes.filter((value) => value === mediaType).length;
 
 /**
  * True when the old numeric key holds this same title. TMDB movie and show IDs overlap, so the key
@@ -194,7 +216,8 @@ export const reconcileManagedList = async (
   shouldEnrich: boolean;
 }> => {
   const listRef =
-    existingSnapshot?.ref ?? admin.firestore().collection('users').doc(userId).collection('lists').doc(listId);
+    existingSnapshot?.ref ??
+    admin.firestore().collection('users').doc(userId).collection('lists').doc(listId);
   // Items of a large list are spread over overflow pages; reconcile against all of them.
   const pagedList = existingSnapshot
     ? await withPages(existingSnapshot, undefined, listRef)
@@ -230,9 +253,15 @@ export const reconcileManagedList = async (
     const legacyKey = getLegacyListItemKeyForRef(remoteItem as Partial<ListItemRef>);
     const hasLegacyKey =
       legacyKey !== remoteKey && isLegacyEntryFor(existingItemsRaw, legacyKey, mediaType, mediaId);
-    const shouldApplyRemote = shouldApplyRemoteManagedValue(existingItem, remoteItem, options.recencyField);
+    const shouldApplyRemote = shouldApplyRemoteManagedValue(
+      existingItem,
+      remoteItem,
+      options.recencyField
+    );
     const nextItem =
-      !existingItem || shouldApplyRemote ? mergeManagedValue(existingItem, remoteItem) : existingItem;
+      !existingItem || shouldApplyRemote
+        ? mergeManagedValue(existingItem, remoteItem)
+        : existingItem;
     const shouldWriteNormalizedItem = !existingItem || hasLegacyKey || shouldApplyRemote;
     const isRemoteChange = !existingItem || shouldApplyRemote;
 
@@ -313,7 +342,8 @@ export const reconcileManagedList = async (
       ).size
     : Object.keys(remoteItems).length;
   const metadataChanged =
-    existingMetadata.itemCount !== nextItemCount || Boolean(existingMetadata.needsEnrichment) !== nextNeedsEnrichment;
+    existingMetadata.itemCount !== nextItemCount ||
+    Boolean(existingMetadata.needsEnrichment) !== nextNeedsEnrichment;
   const shouldWrite = !snapshot.exists || hasItemWrites || baseDataChanged || metadataChanged;
 
   if (!shouldWrite) {
@@ -421,7 +451,7 @@ const createChunkedBatch = (db: FirebaseFirestore.Firestore) => {
 export const reconcileEpisodeTracking = async (
   userId: string,
   traktShows: TraktWatchedShow[]
-): Promise<{ changedCount: number; itemCount: number }> => {
+): Promise<{ changedCount: number; itemCount: number; rewatchCount: number }> => {
   const db = admin.firestore();
   const collectionRef = db.collection('users').doc(userId).collection('episode_tracking');
   const existingSnapshot = await collectionRef.get();
@@ -429,6 +459,9 @@ export const reconcileEpisodeTracking = async (
   const batch = createChunkedBatch(db);
   let changedEpisodes = 0;
   let importedEpisodes = 0;
+  let importedRewatches = 0;
+  // Rewatch ids that became first watches, deleted once every other write is done.
+  const rewatchRemovals = new Map<string, Record<string, string[]>>();
 
   try {
     for (const traktShow of traktShows) {
@@ -479,26 +512,67 @@ export const reconcileEpisodeTracking = async (
       const existingEpisodes = tracking.items;
       const episodeChanges: Record<string, unknown> = {};
       let docChanged = !existingDoc;
+      const existingMetadata = isPlainObject(existingData.metadata)
+        ? (existingData.metadata as Record<string, unknown>)
+        : {};
+
+      // Plays merge into first watch and rewatches (docs/trakt-episode-rewatches-plan.md).
+      const showPlays = collectShowPlays(traktShow);
+      const storedRewatches = await readShowRewatches(
+        db,
+        userId,
+        remoteDoc.showId,
+        existingMetadata.hasRewatches === true
+      );
+      const rewatchWrites: ShowRewatchWrites = { remove: {}, set: {} };
 
       Object.entries(remoteDoc.episodes).forEach(([episodeKey, remoteEpisode]) => {
         const existingEpisode = isPlainObject(existingEpisodes[episodeKey])
           ? (existingEpisodes[episodeKey] as Record<string, unknown>)
           : undefined;
+        const plan = planEpisodeImport(
+          existingEpisode,
+          storedRewatches[episodeKey],
+          showPlays.get(episodeKey)
+        );
 
-        if (shouldApplyRemoteManagedValue(existingEpisode, remoteEpisode, 'watchedAt')) {
+        if (plan.kind === 'merge') {
+          if (Object.keys(plan.set).length > 0) rewatchWrites.set[episodeKey] = plan.set;
+          if (plan.remove.length > 0) rewatchWrites.remove[episodeKey] = plan.remove;
+          importedRewatches += plan.added;
+          if (plan.firstWatchedAt !== null) {
+            episodeChanges[episodeKey] = mergeManagedValue(existingEpisode, {
+              ...remoteEpisode,
+              watchedAt: Timestamp.fromMillis(plan.firstWatchedAt),
+            });
+            changedEpisodes += 1;
+            docChanged = true;
+          }
+          return;
+        }
+
+        if (
+          plan.kind === 'latest' &&
+          shouldApplyRemoteManagedValue(existingEpisode, remoteEpisode, 'watchedAt')
+        ) {
           episodeChanges[episodeKey] = mergeManagedValue(existingEpisode, remoteEpisode);
           changedEpisodes += 1;
           docChanged = true;
         }
       });
 
-      const existingMetadata = isPlainObject(existingData.metadata)
-        ? (existingData.metadata as Record<string, unknown>)
-        : {};
+      // Rewatches first, so an interrupted import can leave a duplicate date but never lose one.
+      await commitRewatchAdditions(db, userId, remoteDoc.showId, rewatchWrites);
+      if (Object.keys(rewatchWrites.remove).length > 0) {
+        rewatchRemovals.set(remoteDoc.showId, rewatchWrites.remove);
+      }
+
       const metadataBase = {
         tvShowName: remoteDoc.metadata.tvShowName,
+        ...(hasRewatchSets(rewatchWrites) ? { hasRewatches: true } : {}),
       };
-      const metadataChanged = !existingDoc || hasManagedFieldChanges(existingMetadata, metadataBase);
+      const metadataChanged =
+        !existingDoc || hasManagedFieldChanges(existingMetadata, metadataBase);
 
       if (docChanged || metadataChanged) {
         const metadata = { ...existingMetadata, ...metadataBase, lastUpdated: Timestamp.now() };
@@ -541,10 +615,12 @@ export const reconcileEpisodeTracking = async (
   }
 
   await batch.commit();
+  await commitRewatchRemovals(db, userId, rewatchRemovals);
 
   return {
     changedCount: changedEpisodes,
     itemCount: importedEpisodes,
+    rewatchCount: importedRewatches,
   };
 };
 
@@ -569,7 +645,9 @@ export const reconcileRatings = async (
     const existingDoc = existingDocs.get(docId);
     const existingData = (existingDoc?.data() ?? {}) as Record<string, unknown>;
 
-    if (shouldApplyRemoteManagedValue(existingDoc ? existingData : undefined, remoteRating, 'ratedAt')) {
+    if (
+      shouldApplyRemoteManagedValue(existingDoc ? existingData : undefined, remoteRating, 'ratedAt')
+    ) {
       batch.set(
         ratingsCollection.doc(docId),
         mergeManagedValue(existingDoc ? existingData : undefined, remoteRating),
@@ -852,6 +930,7 @@ export const syncTraktImport = async (
   });
   const listsToEnrich: string[] = [];
   let customListsState = currentIncrementalState?.customLists ?? {};
+  let episodeHistoryPlays = currentIncrementalState?.episodeHistoryPlays ?? {};
   // One TMDB lookup budget and season cache for the watchlist and every list in this run.
   const episodeNumbers = createEpisodeNumberSession();
   // A step that fails for a ShowSeek-side reason (e.g. a Firestore write) must not stop the
@@ -866,10 +945,13 @@ export const syncTraktImport = async (
 
   if (shouldSyncWatched) {
     const logWatchedStepError = (error: unknown) => {
-      console.error('[TraktSync] Error during watched items sync step (/sync/watched/movies, /sync/watched/shows?extended=progress):', {
-        error,
-        userId,
-      });
+      console.error(
+        '[TraktSync] Error during watched items sync step (/sync/watched/movies, /sync/watched/shows?extended=progress):',
+        {
+          error,
+          userId,
+        }
+      );
       recordStepFailure(error);
     };
 
@@ -920,9 +1002,19 @@ export const syncTraktImport = async (
       }
 
       try {
+        // Play dates for rewatched episodes (docs/trakt-episode-rewatches-plan.md).
+        const nextHistoryPlays = await attachEpisodeHistory(
+          watched.shows,
+          episodeHistoryPlays,
+          (traktShowId) => getShowEpisodeHistory(accessToken, traktShowId)
+        );
         const episodeTrackingResult = await reconcileEpisodeTracking(userId, watched.shows);
+        // Kept only once the plays are saved, so a failed write reads them again next time.
+        episodeHistoryPlays = nextHistoryPlays;
         itemsSynced.episodes =
-          summaryMode === 'bootstrap' ? episodeTrackingResult.itemCount : episodeTrackingResult.changedCount;
+          summaryMode === 'bootstrap'
+            ? episodeTrackingResult.itemCount
+            : episodeTrackingResult.changedCount;
       } catch (error) {
         logWatchedStepError(error);
       }
@@ -1023,6 +1115,7 @@ export const syncTraktImport = async (
     nextIncrementalState: {
       bootstrapCompletedAt: currentIncrementalState?.bootstrapCompletedAt ?? Timestamp.now(),
       customLists: customListsState,
+      episodeHistoryPlays,
       lastActivities,
       listsSchemaVersion: TRAKT_LISTS_SCHEMA_VERSION,
       schemaVersion: TRAKT_INCREMENTAL_SCHEMA_VERSION,

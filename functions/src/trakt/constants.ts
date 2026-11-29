@@ -77,3 +77,9 @@ export const TRAKT_MANAGED_DEFAULT_LIST_NAMES = {
   watchlist: 'Should Watch',
 } as const;
 export const MAX_PAGINATION_PAGES = 50;
+
+/**
+ * Shows whose episode play history one sync reads at most (one request per 100 plays). Shows
+ * past the cap are read by later syncs; see docs/trakt-episode-rewatches-plan.md.
+ */
+export const TRAKT_EPISODE_HISTORY_SHOWS_PER_RUN = 40;

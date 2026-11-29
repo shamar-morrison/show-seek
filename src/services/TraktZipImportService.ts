@@ -15,6 +15,7 @@ export type TraktZipImportStatus = 'pending' | 'processing' | 'completed' | 'fai
 
 export interface TraktZipImportStats {
   customLists: number;
+  episodeRewatches: number;
   episodes: number;
   favorites: number;
   movies: number;
@@ -49,21 +50,30 @@ export interface SelectedZipFile {
 }
 
 export class TraktZipUploadError extends Error {
-  constructor(message: string, readonly originalError?: unknown) {
+  constructor(
+    message: string,
+    readonly originalError?: unknown
+  ) {
     super(message);
     this.name = 'TraktZipUploadError';
   }
 }
 
 export class TraktZipImportError extends Error {
-  constructor(message: string, readonly originalError?: unknown) {
+  constructor(
+    message: string,
+    readonly originalError?: unknown
+  ) {
     super(message);
     this.name = 'TraktZipImportError';
   }
 }
 
 export class TraktZipRateLimitedError extends Error {
-  constructor(message: string, readonly nextAllowedImportAt?: string) {
+  constructor(
+    message: string,
+    readonly nextAllowedImportAt?: string
+  ) {
     super(message);
     this.name = 'TraktZipRateLimitedError';
   }
@@ -79,6 +89,7 @@ export const generateImportId = (): string => {
 
 export const createEmptyTraktZipStats = (): TraktZipImportStats => ({
   customLists: 0,
+  episodeRewatches: 0,
   episodes: 0,
   favorites: 0,
   movies: 0,
@@ -122,7 +133,9 @@ export class TraktZipImportService {
     const fileName = asset.name || 'trakt-export.zip';
 
     if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw new TraktZipImportError('Selected file is not a .zip archive. Please select a valid Trakt export zip file.');
+      throw new TraktZipImportError(
+        'Selected file is not a .zip archive. Please select a valid Trakt export zip file.'
+      );
     }
 
     return {
@@ -154,9 +167,7 @@ export class TraktZipImportService {
           'state_changed',
           (snapshot) => {
             const progress =
-              snapshot.totalBytes > 0
-                ? snapshot.bytesTransferred / snapshot.totalBytes
-                : 0;
+              snapshot.totalBytes > 0 ? snapshot.bytesTransferred / snapshot.totalBytes : 0;
             onProgress?.(progress);
           },
           (error) => {
@@ -180,9 +191,7 @@ export class TraktZipImportService {
         throw error;
       }
       const message =
-        error instanceof Error
-          ? error.message
-          : 'Could not read or upload the selected file.';
+        error instanceof Error ? error.message : 'Could not read or upload the selected file.';
       throw new TraktZipUploadError(message, error);
     }
   }
@@ -205,9 +214,7 @@ export class TraktZipImportService {
         );
       }
       const message =
-        error instanceof Error
-          ? error.message
-          : 'Failed to initiate background import processing.';
+        error instanceof Error ? error.message : 'Failed to initiate background import processing.';
       throw new TraktZipImportError(message, error);
     }
   }

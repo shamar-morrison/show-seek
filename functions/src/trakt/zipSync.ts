@@ -1,9 +1,6 @@
 import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
-import {
-  buildAlreadyWatchedItemsMap,
-  buildCustomListItemsMap,
-} from './builders';
+import { buildAlreadyWatchedItemsMap, buildCustomListItemsMap } from './builders';
 import {
   alignTraktEpisodeNumbers,
   createEpisodeNumberSession,
@@ -18,19 +15,13 @@ import {
   syncFavorites,
   syncWatchlist,
 } from './sync';
-import {
-  normalizeChangedListIds,
-  toMillisOrNow,
-} from './transforms';
-import type {
-  TraktIncrementalCustomListState,
-  TraktList,
-  TraktListItem,
-} from './types';
+import { normalizeChangedListIds, toMillisOrNow } from './transforms';
+import type { TraktIncrementalCustomListState, TraktList, TraktListItem } from './types';
 import type { AggregatedTraktData } from './zipAggregator';
 
 export interface TraktZipImportResult {
   customListsSynced: number;
+  episodeRewatchesSynced: number;
   episodesSynced: number;
   favoritesSynced: number;
   listsToEnrich: string[];
@@ -178,44 +169,29 @@ export const syncTraktZipImport = async (
   }
 
   // 2. Reconcile granular episode tracking
-  const episodeTrackingResult = await reconcileEpisodeTracking(
-    userId,
-    safeData.watchedShows
-  );
+  const episodeTrackingResult = await reconcileEpisodeTracking(userId, safeData.watchedShows);
 
   // 3. Reconcile ratings
-  const ratingsResult = await reconcileRatings(
-    userId,
-    safeData.ratings
-  );
+  const ratingsResult = await reconcileRatings(userId, safeData.ratings);
 
   // 4. Reconcile watchlist
   // One TMDB lookup budget and season cache for the watchlist and every list in this import.
   const episodeNumbers = createEpisodeNumberSession();
-  const watchlistResult = await syncWatchlist(
-    userId,
-    safeData.watchlist,
-    episodeNumbers
-  );
+  const watchlistResult = await syncWatchlist(userId, safeData.watchlist, episodeNumbers);
   if (watchlistResult.shouldEnrich) {
     listsToEnrich.push('watchlist');
   }
 
   // 5. Reconcile favorites
-  const favoritesResult = await syncFavorites(
-    userId,
-    safeData.favorites
-  );
+  const favoritesResult = await syncFavorites(userId, safeData.favorites);
   if (favoritesResult.shouldEnrich) {
     listsToEnrich.push('favorites');
   }
 
   // 6. Reconcile custom lists from local zip data
-  const customListsResult = await reconcileCustomListsFromZip(
-    userId,
-    safeData.customLists,
-    { episodeNumbers }
-  );
+  const customListsResult = await reconcileCustomListsFromZip(userId, safeData.customLists, {
+    episodeNumbers,
+  });
   listsToEnrich.push(...customListsResult.listsToEnrich);
 
   // 7. Write granular movie watch documents (users/{uid}/watched_movies/{movieId}/watches/{docId})
@@ -268,6 +244,7 @@ export const syncTraktZipImport = async (
 
   return {
     customListsSynced: Object.keys(customListsResult.customLists).length,
+    episodeRewatchesSynced: episodeTrackingResult.rewatchCount,
     episodesSynced: episodeTrackingResult.itemCount,
     favoritesSynced: favoritesResult.itemCount,
     listsToEnrich: normalizeChangedListIds(listsToEnrich),

@@ -806,3 +806,24 @@ describe('Trakt Zip Aggregator & Parser (Stage 1)', () => {
     });
   });
 });
+
+describe('aggregateEpisodeHistory: plays', () => {
+  it('keeps every play of an episode with its history id, as rewatches need them', () => {
+    const show = { ids: { tmdb: 124364, trakt: 188205 }, title: 'FROM' };
+    const [from] = aggregateEpisodeHistory([
+      { action: 'watch', episode: { number: 1, season: 1 }, id: 12016762059, show, watched_at: '2026-02-06T19:37:00.000Z' },
+      { action: 'checkin', episode: { number: 1, season: 1 }, id: 14671752992, show, watched_at: '2025-03-10T20:00:00.000Z' },
+      { action: 'watch', episode: { number: 2, season: 1 }, show, watched_at: '2026-02-07T19:00:00.000Z' },
+    ]);
+
+    const [s1e1, s1e2] = from.seasons![0].episodes!;
+    expect(s1e1.plays).toBe(2);
+    expect(s1e1.last_watched_at).toBe('2026-02-06T19:37:00.000Z');
+    expect(s1e1.history).toEqual([
+      { id: 12016762059, watched_at: '2026-02-06T19:37:00.000Z' },
+      { id: 14671752992, watched_at: '2025-03-10T20:00:00.000Z' },
+    ]);
+    // A play without an id still carries its date.
+    expect(s1e2.history).toEqual([{ watched_at: '2026-02-07T19:00:00.000Z' }]);
+  });
+});

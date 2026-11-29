@@ -1,5 +1,6 @@
 import type {
   TraktEpisode,
+  TraktEpisodePlay,
   TraktFavorite,
   TraktIds,
   TraktList,
@@ -272,7 +273,8 @@ export const aggregateMovieHistory = (
     }
 
     const existingGroup = eventsByMovieTmdbId.get(tmdbId);
-    const eventPlays = typeof rawEvent.plays === 'number' && rawEvent.plays > 0 ? rawEvent.plays : 1;
+    const eventPlays =
+      typeof rawEvent.plays === 'number' && rawEvent.plays > 0 ? rawEvent.plays : 1;
     if (existingGroup) {
       existingGroup.watches.push({ event: rawEvent, watchedAtMs });
       existingGroup.uniqueDocIds.add(docId);
@@ -299,7 +301,10 @@ export const aggregateMovieHistory = (
 
   const watchedMovies: TraktWatchedMovie[] = [];
 
-  for (const [tmdbId, { movie, playsDeclared, uniqueDocIds, watches }] of eventsByMovieTmdbId.entries()) {
+  for (const [
+    tmdbId,
+    { movie, playsDeclared, uniqueDocIds, watches },
+  ] of eventsByMovieTmdbId.entries()) {
     const latestWatchedAtMs = Math.max(...watches.map((w) => w.watchedAtMs));
     const latestWatchedAtIso = new Date(latestWatchedAtMs).toISOString();
 
@@ -335,6 +340,7 @@ export const aggregateEpisodeHistory = (
   }
 
   interface EpisodeAggregate {
+    history: TraktEpisodePlay[];
     lastWatchedAtMs: number;
     number: number;
     plays: number;
@@ -382,7 +388,8 @@ export const aggregateEpisodeHistory = (
 
     const showTitle = rawEvent.show?.title?.trim() || 'Untitled Show';
     const showYear = typeof rawEvent.show?.year === 'number' ? rawEvent.show.year : 0;
-    const eventPlays = typeof rawEvent.plays === 'number' && rawEvent.plays > 0 ? rawEvent.plays : 1;
+    const eventPlays =
+      typeof rawEvent.plays === 'number' && rawEvent.plays > 0 ? rawEvent.plays : 1;
 
     let showAgg = showsByTmdbId.get(showTmdbId);
     if (!showAgg) {
@@ -413,11 +420,19 @@ export const aggregateEpisodeHistory = (
 
     const episodeKey = `${seasonNumber}_${episodeNumber}`;
     const existingEp = showAgg.episodesByKey.get(episodeKey);
+    const play: TraktEpisodePlay = {
+      ...(typeof rawEvent.id === 'number' && Number.isFinite(rawEvent.id)
+        ? { id: rawEvent.id }
+        : {}),
+      watched_at: new Date(watchedAtMs).toISOString(),
+    };
     if (existingEp) {
       existingEp.plays += 1;
       existingEp.lastWatchedAtMs = Math.max(existingEp.lastWatchedAtMs, watchedAtMs);
+      existingEp.history.push(play);
     } else {
       showAgg.episodesByKey.set(episodeKey, {
+        history: [play],
         lastWatchedAtMs: watchedAtMs,
         number: episodeNumber,
         plays: 1,
@@ -439,6 +454,7 @@ export const aggregateEpisodeHistory = (
       }
 
       seasonEpisodes.push({
+        history: ep.history,
         last_watched_at: new Date(ep.lastWatchedAtMs).toISOString(),
         number: ep.number,
         plays: ep.plays,
@@ -469,9 +485,7 @@ export const aggregateEpisodeHistory = (
 /**
  * Aggregates summary show entries (fallback when granular episode history is absent).
  */
-export const aggregateShowSummaries = (
-  rawShows: RawEpisodeHistoryEvent[]
-): TraktWatchedShow[] => {
+export const aggregateShowSummaries = (rawShows: RawEpisodeHistoryEvent[]): TraktWatchedShow[] => {
   if (!Array.isArray(rawShows)) {
     return [];
   }
@@ -961,7 +975,8 @@ export const aggregateCustomLists = (
 
     const createdAtMs = parseTraktDateToMs(rawList.created_at) ?? Date.now();
     const updatedAtMs = parseTraktDateToMs(rawList.updated_at) ?? createdAtMs;
-    const traktId = typeof rawList.ids?.trakt === 'number' ? rawList.ids.trakt : Math.abs(hashCode(listName));
+    const traktId =
+      typeof rawList.ids?.trakt === 'number' ? rawList.ids.trakt : Math.abs(hashCode(listName));
     const slug = rawList.ids?.slug || normalizeSlug(listName);
 
     const list: TraktList = {

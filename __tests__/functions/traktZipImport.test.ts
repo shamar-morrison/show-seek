@@ -776,6 +776,7 @@ describe('Trakt Zip Import Cloud Functions (Stage 3)', () => {
       expect(progressDoc?.completedAt).toBeDefined();
       expect(progressDoc?.stats).toEqual({
         customLists: 0,
+        episodeRewatches: 0,
         episodes: 0,
         favorites: 0,
         movies: 1,
@@ -1334,6 +1335,7 @@ describe('Trakt Zip Import Cloud Functions (Stage 3)', () => {
           isCooldownBypassed: true,
           stats: {
             customLists: 0,
+            episodeRewatches: 0,
             episodes: 0,
             favorites: 0,
             movies: 5,
@@ -1371,6 +1373,7 @@ describe('Trakt Zip Import Cloud Functions (Stage 3)', () => {
           isCooldownBypassed: false,
           stats: {
             customLists: 0,
+            episodeRewatches: 0,
             episodes: 0,
             favorites: 0,
             movies: 5,

@@ -1,7 +1,12 @@
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getFunctions } from 'firebase-admin/functions';
-import { type CallableRequest, HttpsError, onCall, type Request } from 'firebase-functions/v2/https';
+import {
+  type CallableRequest,
+  HttpsError,
+  onCall,
+  type Request,
+} from 'firebase-functions/v2/https';
 import { onTaskDispatched, type Request as TaskRequest } from 'firebase-functions/v2/tasks';
 import {
   buildTraktZipImportDocPath,
@@ -16,11 +21,7 @@ import {
   TRAKT_ZIP_IMPORT_QUEUE_REGION,
 } from './constants';
 import { dispatchEnrichmentRun, prepareEnrichmentRun } from './enrichment';
-import {
-  getAllowedSyncBypassUids,
-  hasDevSyncBypassHeader,
-  isFunctionsEmulator,
-} from './handlers';
+import { getAllowedSyncBypassUids, hasDevSyncBypassHeader, isFunctionsEmulator } from './handlers';
 import { isZipImportActive, isZipImportStatusStale } from './status';
 import type {
   ManualSyncCooldownBypassSource,
@@ -30,7 +31,11 @@ import type {
   TraktZipImportTaskPayload,
 } from './types';
 import { TraktSyncError } from './types';
-import { TraktZipCorruptArchiveError, TraktZipSizeLimitError, parseTraktZipBuffer } from './zipParser';
+import {
+  TraktZipCorruptArchiveError,
+  TraktZipSizeLimitError,
+  parseTraktZipBuffer,
+} from './zipParser';
 import { syncTraktZipImport } from './zipSync';
 
 /**
@@ -155,10 +160,17 @@ export const startTraktZipImportHandler = async (
     }
 
     const nextAllowedImportAt = userData.traktZipImportStatus?.nextAllowedImportAt;
-    if (nextAllowedImportAt instanceof Timestamp && nextAllowedImportAt.toMillis() > now.toMillis()) {
-      throw new HttpsError('resource-exhausted', 'Please wait before starting another Trakt zip import.', {
-        nextAllowedImportAt: nextAllowedImportAt.toDate().toISOString(),
-      });
+    if (
+      nextAllowedImportAt instanceof Timestamp &&
+      nextAllowedImportAt.toMillis() > now.toMillis()
+    ) {
+      throw new HttpsError(
+        'resource-exhausted',
+        'Please wait before starting another Trakt zip import.',
+        {
+          nextAllowedImportAt: nextAllowedImportAt.toDate().toISOString(),
+        }
+      );
     }
 
     transaction.set(progressDocRef, {
@@ -172,6 +184,7 @@ export const startTraktZipImportHandler = async (
       },
       stats: {
         customLists: 0,
+        episodeRewatches: 0,
         episodes: 0,
         favorites: 0,
         movies: 0,
@@ -292,7 +305,11 @@ export const claimZipImportLease = async (
       currentZipStatus.status === 'processing' &&
       !isZipImportStatusStale(currentZipStatus)
     ) {
-      return { activeImportId: currentZipStatus.id, claimed: false, reason: 'duplicate_active_lease' };
+      return {
+        activeImportId: currentZipStatus.id,
+        claimed: false,
+        reason: 'duplicate_active_lease',
+      };
     }
 
     const downloadTime = Timestamp.now();
@@ -398,6 +415,7 @@ export const completeZipImportWithLease = async (
     isCooldownBypassed?: boolean;
     stats: {
       customLists: number;
+      episodeRewatches: number;
       episodes: number;
       favorites: number;
       movies: number;
@@ -476,20 +494,22 @@ export const failZipImportWithLease = async (
   const userDocRef = db.collection('users').doc(userId);
   const progressDocRef = db.doc(buildTraktZipImportDocPath(userId, importId));
 
-  await progressDocRef.set(
-    {
-      error: options.error,
-      failedAt: options.failedAt,
-      progress: {
-        phase: 'failed',
+  await progressDocRef
+    .set(
+      {
+        error: options.error,
+        failedAt: options.failedAt,
+        progress: {
+          phase: 'failed',
+        },
+        status: 'failed',
+        updatedAt: options.failedAt,
       },
-      status: 'failed',
-      updatedAt: options.failedAt,
-    },
-    { merge: true }
-  ).catch((err) => {
-    console.error('[runTraktZipImport] Failed to update progressDoc on failure:', err);
-  });
+      { merge: true }
+    )
+    .catch((err) => {
+      console.error('[runTraktZipImport] Failed to update progressDoc on failure:', err);
+    });
 
   const cooldownDuration = options.isCooldownBypassed
     ? TEST_TRAKT_ZIP_IMPORT_COOLDOWN_MS
@@ -499,38 +519,40 @@ export const failZipImportWithLease = async (
       ? Timestamp.fromMillis(options.failedAt.toMillis() + cooldownDuration)
       : FieldValue.delete();
 
-  return db.runTransaction(async (transaction) => {
-    const userSnapshot = await transaction.get(userDocRef);
-    const userData = (userSnapshot.data() ?? {}) as TraktUserDoc;
-    const currentZipStatus = userData.traktZipImportStatus;
+  return db
+    .runTransaction(async (transaction) => {
+      const userSnapshot = await transaction.get(userDocRef);
+      const userData = (userSnapshot.data() ?? {}) as TraktUserDoc;
+      const currentZipStatus = userData.traktZipImportStatus;
 
-    if (currentZipStatus?.id !== importId || currentZipStatus?.leaseToken !== leaseToken) {
-      return false;
-    }
+      if (currentZipStatus?.id !== importId || currentZipStatus?.leaseToken !== leaseToken) {
+        return false;
+      }
 
-    transaction.set(
-      userDocRef,
-      {
-        traktZipImportStatus: {
-          error: options.error,
-          errorCategory: options.errorCategory,
-          failedAt: options.failedAt,
-          id: importId,
-          leaseToken,
-          nextAllowedImportAt,
-          phase: 'failed',
-          status: 'failed',
-          updatedAt: options.failedAt,
+      transaction.set(
+        userDocRef,
+        {
+          traktZipImportStatus: {
+            error: options.error,
+            errorCategory: options.errorCategory,
+            failedAt: options.failedAt,
+            id: importId,
+            leaseToken,
+            nextAllowedImportAt,
+            phase: 'failed',
+            status: 'failed',
+            updatedAt: options.failedAt,
+          },
         },
-      },
-      { merge: true }
-    );
+        { merge: true }
+      );
 
-    return true;
-  }).catch((err) => {
-    console.error('[runTraktZipImport] Failed to update userDoc on failure:', err);
-    return false;
-  });
+      return true;
+    })
+    .catch((err) => {
+      console.error('[runTraktZipImport] Failed to update userDoc on failure:', err);
+      return false;
+    });
 };
 
 /**
@@ -595,7 +617,9 @@ export const runTraktZipImportHandler = async (
     const rawSize = metadata.size;
     const size = typeof rawSize === 'number' ? rawSize : parseInt(String(rawSize || '0'), 10);
     if (size > MAX_ZIP_SIZE_BYTES) {
-      throw new TraktZipSizeLimitError(`Import archive size (${size} bytes) exceeds the 200MB maximum allowed limit.`);
+      throw new TraktZipSizeLimitError(
+        `Import archive size (${size} bytes) exceeds the 200MB maximum allowed limit.`
+      );
     }
 
     const [downloadBuffer] = await file.download();
@@ -651,6 +675,7 @@ export const runTraktZipImportHandler = async (
     const completedAt = Timestamp.now();
     const stats = {
       customLists: syncResult.customListsSynced,
+      episodeRewatches: syncResult.episodeRewatchesSynced,
       episodes: syncResult.episodesSynced,
       favorites: syncResult.favoritesSynced,
       movies: syncResult.moviesSynced,
@@ -705,7 +730,10 @@ export const runTraktZipImportHandler = async (
       }
     }
   } catch (error) {
-    console.error(`[runTraktZipImport] Error processing import ${importId} for user ${userId}:`, error);
+    console.error(
+      `[runTraktZipImport] Error processing import ${importId} for user ${userId}:`,
+      error
+    );
     const friendlyMessage =
       error instanceof Error && error.message
         ? error.message

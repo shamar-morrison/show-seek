@@ -1827,7 +1827,8 @@
         "watchlist": "Watchlist",
         "favorites": "Favorites",
         "customLists": "Custom Lists",
-        "movieWatches": "Logged Watches"
+        "movieWatches": "Logged Watches",
+        "episodeRewatches": "Episode Rewatches"
       },
       "viewLibrary": "View Library",
       "done": "Done",

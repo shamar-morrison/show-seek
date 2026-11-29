@@ -131,6 +131,11 @@ export interface TraktLastActivities {
 export interface TraktIncrementalState {
   bootstrapCompletedAt: FirebaseFirestore.Timestamp;
   customLists: Record<string, TraktIncrementalCustomListState>;
+  /**
+   * Show plays (by Trakt show id) when each show's episode play history was last read, so a
+   * sync reads it again only when the count changes. Only shows with a rewatched episode.
+   */
+  episodeHistoryPlays?: Record<string, number>;
   lastActivities: TraktLastActivities;
   /** TRAKT_LISTS_SCHEMA_VERSION when the watchlist and lists were last fully read; absent before. */
   listsSchemaVersion?: number;
@@ -150,6 +155,7 @@ export interface TraktUserZipImportStatus {
   phase: TraktZipImportPhase;
   stats?: {
     customLists: number;
+    episodeRewatches?: number;
     episodes: number;
     favorites: number;
     movies: number;
@@ -224,7 +230,25 @@ export interface TraktWatchedMovie {
   plays: number;
 }
 
+/** One entry of `/sync/history/shows/{id}`: a play of one of the show's episodes. */
+export interface TraktHistoryItem {
+  action?: string;
+  episode?: { number?: number; season?: number };
+  id?: number;
+  type?: string;
+  watched_at?: string;
+}
+
+/** One play of an episode, from Trakt's history (the ZIP's watched-history or the history API). */
+export interface TraktEpisodePlay {
+  /** Trakt's history id, unique per play. */
+  id?: number;
+  watched_at: string;
+}
+
 export interface TraktWatchedEpisode {
+  /** Every play with its date, when known; imports turn them into rewatches. */
+  history?: TraktEpisodePlay[];
   last_watched_at: string;
   number: number;
   plays: number;
@@ -429,7 +453,8 @@ export interface TMDBSeasonDetails {
 }
 
 /** A show's details with seasons appended (`append_to_response=season/1,season/2`). */
-export type TMDBShowWithSeasons = TMDBShowDetails & Record<`season/${number}`, TMDBSeasonDetails | undefined>;
+export type TMDBShowWithSeasons = TMDBShowDetails &
+  Record<`season/${number}`, TMDBSeasonDetails | undefined>;
 
 export interface TMDBSeasonResponse {
   episodes: {
@@ -532,7 +557,13 @@ export interface TraktZipImportTaskPayload {
 }
 
 export type TraktZipImportStatus = 'pending' | 'processing' | 'completed' | 'failed';
-export type TraktZipImportPhase = 'pending' | 'downloading' | 'parsing' | 'syncing' | 'completed' | 'failed';
+export type TraktZipImportPhase =
+  | 'pending'
+  | 'downloading'
+  | 'parsing'
+  | 'syncing'
+  | 'completed'
+  | 'failed';
 export type TraktZipImportErrorCategory = 'pre_flight' | 'in_flight';
 
 export interface TraktZipImportProgressDoc {
@@ -550,6 +581,7 @@ export interface TraktZipImportProgressDoc {
   };
   stats: {
     customLists: number;
+    episodeRewatches?: number;
     episodes: number;
     favorites: number;
     movies: number;
@@ -562,4 +594,3 @@ export interface TraktZipImportProgressDoc {
   updatedAt: FirebaseFirestore.Timestamp;
   userId: string;
 }
-

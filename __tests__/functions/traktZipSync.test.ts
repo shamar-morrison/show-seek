@@ -106,44 +106,42 @@ class MockDocRef {
   async set(value: Record<string, unknown>, options?: { merge?: boolean }) {
     const existing = this.backingStore.get(this.path);
     if (options?.merge && existing) {
-      const merged = { ...existing };
-      Object.entries(value).forEach(([k, v]) => {
-        if (
-          v === '__deleteField__' ||
-          v === 'FIELD_DELETE' ||
-          (typeof v === 'object' && v !== null && (v as { _methodName?: string })._methodName === 'FieldValue.delete')
-        ) {
-          delete merged[k];
-        } else if (
-          typeof v === 'object' &&
-          v !== null &&
-          !Array.isArray(v) &&
-          !(v instanceof MockTimestamp) &&
-          typeof existing[k] === 'object' &&
-          existing[k] !== null
-        ) {
-          const nested = { ...(existing[k] as Record<string, unknown>) };
-          Object.entries(v as Record<string, unknown>).forEach(([nk, nv]) => {
-            if (
-              nv === '__deleteField__' ||
-              nv === 'FIELD_DELETE' ||
-              (typeof nv === 'object' && nv !== null && (nv as { _methodName?: string })._methodName === 'FieldValue.delete')
-            ) {
-              delete nested[nk];
-            } else {
-              nested[nk] = cloneValue(nv);
-            }
-          });
-          merged[k] = nested;
-        } else {
-          merged[k] = cloneValue(v);
-        }
-      });
-      this.backingStore.set(this.path, merged);
+      this.backingStore.set(this.path, deepMerge(existing, value));
     } else {
       this.backingStore.set(this.path, cloneValue(value) as Record<string, unknown>);
     }
   }
+}
+
+const isDeleteSentinel = (value: unknown) =>
+  value === '__deleteField__' ||
+  value === 'FIELD_DELETE' ||
+  (typeof value === 'object' &&
+    value !== null &&
+    (value as { _methodName?: string })._methodName === 'FieldValue.delete');
+
+const isPlainMap = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  !(value instanceof MockTimestamp);
+
+/** Firestore's merge: nested maps merge at every level; delete sentinels remove fields. */
+function deepMerge(
+  existing: Record<string, unknown>,
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  const merged = { ...existing };
+  Object.entries(value).forEach(([key, next]) => {
+    if (isDeleteSentinel(next)) {
+      delete merged[key];
+    } else if (isPlainMap(next) && isPlainMap(existing[key])) {
+      merged[key] = deepMerge(existing[key] as Record<string, unknown>, next);
+    } else {
+      merged[key] = cloneValue(next);
+    }
+  });
+  return merged;
 }
 
 class MockCollectionRef {
@@ -246,6 +244,7 @@ jest.mock(
   () => ({
     FieldValue: {
       delete: jest.fn(() => 'FIELD_DELETE'),
+      serverTimestamp: jest.fn(() => 'SERVER_TIMESTAMP'),
     },
     Timestamp: MockTimestamp,
   }),
@@ -434,6 +433,7 @@ describe('Trakt Zip Sync Orchestrator (Stage 2)', () => {
       // 1. Verify flat per-category counts returned in result
       expect(result).toEqual({
         customListsSynced: 1,
+        episodeRewatchesSynced: 0,
         episodesSynced: 2,
         favoritesSynced: 1,
         listsToEnrich: expect.arrayContaining(['already-watched', 'watchlist', 'favorites', 'trakt_501']),
@@ -669,6 +669,7 @@ describe('Trakt Zip Sync Orchestrator (Stage 2)', () => {
 
       expect(result).toEqual({
         customListsSynced: 0,
+        episodeRewatchesSynced: 0,
         episodesSynced: 0,
         favoritesSynced: 0,
         listsToEnrich: [],
@@ -678,6 +679,183 @@ describe('Trakt Zip Sync Orchestrator (Stage 2)', () => {
         showsSynced: 0,
         watchlistSynced: 0,
       });
+    });
+  });
+});
+
+describe('Trakt ZIP import: episode rewatches', () => {
+  const userId = 'rewatch-user';
+  const trackingPath = `users/${userId}/episode_tracking/124364`;
+  const rewatchPath = `users/${userId}/episode_rewatches/124364`;
+  const ms = (iso: string) => Date.parse(iso);
+
+  // FROM S1E1 and S1E2 as a real Trakt export has them (history ids are unique per play).
+  const fromShow = (s1e1Plays = FROM_S1E1_PLAYS) => ({
+    last_updated_at: '2026-02-06T20:07:00.000Z',
+    last_watched_at: '2026-02-06T20:07:00.000Z',
+    plays: s1e1Plays.length + 1,
+    seasons: [
+      {
+        episodes: [
+          {
+            history: s1e1Plays,
+            last_watched_at: s1e1Plays[0]?.watched_at ?? '2026-02-06T20:07:00.000Z',
+            number: 1,
+            plays: s1e1Plays.length,
+          },
+          {
+            history: [{ id: 500, watched_at: '2026-02-07T19:00:00.000Z' }],
+            last_watched_at: '2026-02-07T19:00:00.000Z',
+            number: 2,
+            plays: 1,
+          },
+        ],
+        number: 1,
+      },
+    ],
+    show: { ids: { slug: 'from', tmdb: 124364, trakt: 188205 }, title: 'FROM', year: 2022 },
+  });
+  const FROM_S1E1_PLAYS = [
+    { id: 14671752994, watched_at: '2026-02-06T20:07:00.000Z' },
+    { id: 12016762059, watched_at: '2026-02-06T19:37:00.000Z' },
+    { id: 14671752993, watched_at: '2025-08-15T21:00:00.000Z' },
+    { id: 14671752992, watched_at: '2025-03-10T20:00:00.000Z' },
+  ];
+
+  const importShows = (watchedShows: unknown[]) =>
+    syncTraktZipImport(userId, { watchedShows } as Partial<AggregatedTraktData>);
+  const episodeAt = (key: string) =>
+    (
+      (store.get(trackingPath)?.episodes as Record<string, { watchedAt: MockTimestamp }>)[key]
+        ?.watchedAt as MockTimestamp
+    ).toMillis();
+  const rewatchesOf = (key: string) =>
+    ((store.get(rewatchPath)?.episodes as Record<string, Record<string, number>>) ?? {})[key] ?? {};
+
+  beforeEach(() => {
+    store = new Map<string, Record<string, unknown>>();
+    firestoreFn.mockImplementation(() => mockFirestore);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 124364, name: 'FROM' }),
+    }) as any;
+  });
+
+  it('imports every play: the earliest is the first watch, the rest rewatches', async () => {
+    const result = await importShows([fromShow()]);
+
+    expect(result.episodeRewatchesSynced).toBe(3);
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+    expect(rewatchesOf('1_1')).toEqual({
+      'trakt-12016762059': ms('2026-02-06T19:37:00.000Z'),
+      'trakt-14671752993': ms('2025-08-15T21:00:00.000Z'),
+      'trakt-14671752994': ms('2026-02-06T20:07:00.000Z'),
+    });
+    expect((store.get(trackingPath)?.metadata as Record<string, unknown>).hasRewatches).toBe(true);
+    // An episode played once keeps the usual rule and gets no rewatches.
+    expect(episodeAt('1_2')).toBe(ms('2026-02-07T19:00:00.000Z'));
+    expect(rewatchesOf('1_2')).toEqual({});
+  });
+
+  it('adds the earlier plays behind a date an earlier import kept', async () => {
+    store.set(trackingPath, {
+      episodes: {
+        '1_1': {
+          watched: true,
+          watchedAt: MockTimestamp.fromMillis(ms('2026-02-06T20:07:00.000Z')),
+        },
+      },
+      metadata: { tvShowName: 'FROM' },
+    });
+
+    const result = await importShows([fromShow()]);
+
+    expect(result.episodeRewatchesSynced).toBe(3);
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+    expect(Object.values(rewatchesOf('1_1')).sort()).toEqual(
+      [
+        ms('2025-08-15T21:00:00.000Z'),
+        ms('2026-02-06T19:37:00.000Z'),
+        ms('2026-02-06T20:07:00.000Z'),
+      ].sort()
+    );
+  });
+
+  it('changes nothing when the same export is imported again', async () => {
+    await importShows([fromShow()]);
+    const before = cloneValue(Object.fromEntries(store));
+
+    const result = await importShows([fromShow()]);
+
+    expect(result.episodeRewatchesSynced).toBe(0);
+    expect(rewatchesOf('1_1')).toEqual((before as any)[rewatchPath].episodes['1_1']);
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+  });
+
+  it('never moves a first watch past its rewatches', async () => {
+    store.set(trackingPath, {
+      episodes: {
+        '1_1': {
+          watched: true,
+          watchedAt: MockTimestamp.fromMillis(ms('2024-01-01T00:00:00.000Z')),
+        },
+      },
+      metadata: { hasRewatches: true, tvShowName: 'FROM' },
+    });
+    store.set(rewatchPath, { episodes: { '1_1': { local1: ms('2024-06-01T00:00:00.000Z') } } });
+
+    // One newer play (as the account sync reports it, or a single play in a ZIP).
+    const result = await importShows([
+      fromShow([{ id: 1, watched_at: '2026-01-01T00:00:00.000Z' }]),
+    ]);
+
+    expect(result.episodeRewatchesSynced).toBe(0);
+    expect(episodeAt('1_1')).toBe(ms('2024-01-01T00:00:00.000Z'));
+    expect(rewatchesOf('1_1')).toEqual({ local1: ms('2024-06-01T00:00:00.000Z') });
+  });
+
+  it('keeps an episode with rewatches as it is when Trakt has no play history for it', async () => {
+    store.set(trackingPath, {
+      episodes: {
+        '1_1': {
+          watched: true,
+          watchedAt: MockTimestamp.fromMillis(ms('2024-01-01T00:00:00.000Z')),
+        },
+      },
+      metadata: { hasRewatches: true, tvShowName: 'FROM' },
+    });
+    store.set(rewatchPath, { episodes: { '1_1': { local1: ms('2024-06-01T00:00:00.000Z') } } });
+    const show = fromShow();
+    delete (show.seasons[0].episodes[0] as { history?: unknown }).history;
+
+    await importShows([show]);
+
+    expect(episodeAt('1_1')).toBe(ms('2024-01-01T00:00:00.000Z'));
+  });
+
+  it('matches watches from ShowSeek instead of counting them twice, taking the play dates', async () => {
+    store.set(trackingPath, {
+      episodes: {
+        '1_1': {
+          watched: true,
+          watchedAt: MockTimestamp.fromMillis(ms('2025-03-11T09:00:00.000Z')),
+        },
+      },
+      metadata: { hasRewatches: true, tvShowName: 'FROM' },
+    });
+    store.set(rewatchPath, { episodes: { '1_1': { local1: ms('2025-08-16T09:00:00.000Z') } } });
+
+    const result = await importShows([fromShow()]);
+
+    // Two local watches pair with the March and August plays and take their dates (keeping their
+    // ids); the February plays are added.
+    expect(result.episodeRewatchesSynced).toBe(2);
+    expect(episodeAt('1_1')).toBe(ms('2025-03-10T20:00:00.000Z'));
+    expect(rewatchesOf('1_1')).toEqual({
+      local1: ms('2025-08-15T21:00:00.000Z'),
+      'trakt-12016762059': ms('2026-02-06T19:37:00.000Z'),
+      'trakt-14671752994': ms('2026-02-06T20:07:00.000Z'),
     });
   });
 });

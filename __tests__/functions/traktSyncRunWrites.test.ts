@@ -483,3 +483,72 @@ describe('Trakt sync batching', () => {
     expect(commits.reduce((total, size) => total + size, 0)).toBe(950);
   });
 });
+
+describe('Trakt sync episode rewatches', () => {
+  const fromShow = {
+    last_updated_at: '2026-02-06T20:07:00.000Z',
+    last_watched_at: '2026-02-06T20:07:00.000Z',
+    plays: 4,
+    seasons: [
+      {
+        episodes: [{ last_watched_at: '2026-02-06T20:07:00.000Z', number: 1, plays: 4 }],
+        number: 1,
+      },
+    ],
+    show: { ids: { slug: 'from', tmdb: 124364, trakt: 188205 }, title: 'FROM', year: 2022 },
+  };
+  const fromHistory = [
+    ['2026-02-06T20:07:00.000Z', 14671752994],
+    ['2026-02-06T19:37:00.000Z', 12016762059],
+    ['2025-08-15T21:00:00.000Z', 14671752993],
+    ['2025-03-10T20:00:00.000Z', 14671752992],
+  ].map(([watchedAt, id]) => ({
+    action: 'watch',
+    episode: { number: 1, season: 1 },
+    id,
+    type: 'episode',
+    watched_at: watchedAt,
+  }));
+
+  it('reads the play history of a rewatched show and saves its rewatches', async () => {
+    const { batchSet, rewatchSet } = mockSyncFirestore({
+      enrichmentQueue: ACTIVE_ENRICHMENT_RUN,
+      episodeRewatches: {},
+      episodeTracking: { '124364': { episodes: {}, metadata: { tvShowName: 'FROM' } } },
+      lists: {},
+      ratings: {},
+      user: connectedSyncUser(),
+    });
+    mockTraktFetch({
+      ...FIRST_SYNC_ROUTES,
+      '/sync/history/shows/188205': fromHistory,
+      '/sync/watched/shows': [fromShow],
+    });
+
+    await runSyncTask();
+
+    expect(rewatchSet).toHaveBeenCalledWith(
+      {
+        episodes: {
+          '1_1': {
+            'trakt-12016762059': Date.parse('2026-02-06T19:37:00.000Z'),
+            'trakt-14671752993': Date.parse('2025-08-15T21:00:00.000Z'),
+            'trakt-14671752994': Date.parse('2026-02-06T20:07:00.000Z'),
+          },
+        },
+        updatedAt: expect.anything(),
+      },
+      { merge: true }
+    );
+    const trackingWrite = batchSet.mock.calls.find(
+      ([ref]) => ref?.path === 'users/user-1/episode_tracking/124364'
+    )?.[1];
+    expect(trackingWrite.episodes['1_1'].watchedAt.toMillis()).toBe(
+      Date.parse('2025-03-10T20:00:00.000Z')
+    );
+    expect(trackingWrite.metadata.hasRewatches).toBe(true);
+    const stateWrite = batchSet.mock.calls.find(([, data]) => data?.traktIncrementalState)?.[1];
+    expect(stateWrite.traktIncrementalState.episodeHistoryPlays).toEqual({ '188205': 4 });
+  });
+
+});

@@ -15,8 +15,8 @@ Decisions:
   toggle, so both places unwatch the same way.
 - History and Stats count only the first watch, like movie rewatches today (movies feed them
   from the Already Watched list, so a movie rewatch adds no watch time either).
-- Imports and Trakt keep only the latest watch of an episode ("Episode rewatches (latest
-  kept)"), as now. Importing play counts can follow later.
+- Imports keep only the latest watch of an episode ("Episode rewatches (latest kept)"). The
+  Trakt ZIP import and account sync now bring every play (trakt-episode-rewatches-plan.md).
 - Free, like movie rewatches.
 
 ## Storage
@@ -55,7 +55,8 @@ Decisions:
 - A rewatch never marks previous episodes or auto-adds to Watching. Bulk "mark season/show
   watched" only touches unwatched episodes, so it never creates rewatches.
 - Rewatches stay in ShowSeek, like movie rewatches; Trakt users see the same "local edit"
-  warning. Trakt sync and imports never touch the rewatch document.
+  warning. Other imports never touch the rewatch document; Trakt adds its plays to it
+  (trakt-episode-rewatches-plan.md).
 - Spoiler protection is unaffected: a watched episode stays watched.
 - Account deletion already removes everything under `users/{uid}` recursively.
 

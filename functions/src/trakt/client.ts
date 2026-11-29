@@ -26,6 +26,7 @@ import {
   TraktActivitiesGroup,
   TraktFavorite,
   TraktHeaderOptions,
+  TraktHistoryItem,
   TraktLastActivities,
   TraktList,
   TraktListItem,
@@ -569,6 +570,16 @@ export const getWatchedShows = (accessToken: string): Promise<TraktWatchedShow[]
   traktPaginatedRequest<TraktWatchedShow>({
     accessToken,
     endpoint: '/sync/watched/shows?extended=progress',
+  });
+
+/** Every play of a show's episodes, with its history id and date. */
+export const getShowEpisodeHistory = (
+  accessToken: string,
+  traktShowId: number
+): Promise<TraktHistoryItem[]> =>
+  traktPaginatedRequest<TraktHistoryItem>({
+    accessToken,
+    endpoint: `/sync/history/shows/${traktShowId}`,
   });
 
 export const getRatings = (accessToken: string): Promise<TraktRating[]> =>

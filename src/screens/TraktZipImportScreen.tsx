@@ -38,6 +38,7 @@ import {
   FolderAddIcon,
   Menu01Icon,
   RefreshIcon,
+  RepeatIcon,
   StarIcon,
   Tick02Icon,
   Tv01Icon,
@@ -454,6 +455,7 @@ export default function TraktZipImportScreen() {
 
     const stats: TraktZipImportStats = {
       customLists: normalizeStat(rawStats?.customLists),
+      episodeRewatches: normalizeStat(rawStats?.episodeRewatches),
       episodes: normalizeStat(rawStats?.episodes),
       favorites: normalizeStat(rawStats?.favorites),
       movies: normalizeStat(rawStats?.movies),
@@ -526,6 +528,13 @@ export default function TraktZipImportScreen() {
               label={t('trakt.zipImport.stats.movieWatches')}
               value={stats.movieWatches}
             />
+            {stats.episodeRewatches > 0 && (
+              <StatTile
+                icon={<AppIcon icon={RepeatIcon} size={22} color={COLORS.success} />}
+                label={t('trakt.zipImport.stats.episodeRewatches')}
+                value={stats.episodeRewatches}
+              />
+            )}
           </View>
         </View>
 

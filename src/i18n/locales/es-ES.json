@@ -1827,7 +1827,8 @@
         "watchlist": "Por ver",
         "favorites": "Favoritos",
         "customLists": "Listas personalizadas",
-        "movieWatches": "Reproducciones registradas"
+        "movieWatches": "Reproducciones registradas",
+        "episodeRewatches": "Episodios vueltos a ver"
       },
       "viewLibrary": "Ver biblioteca",
       "done": "Hecho",

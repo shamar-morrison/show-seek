@@ -1891,7 +1891,8 @@
         "watchlist": "À voir",
         "favorites": "Favoris",
         "customLists": "Listes personnalisées",
-        "movieWatches": "Lectures enregistrées"
+        "movieWatches": "Lectures enregistrées",
+        "episodeRewatches": "Épisodes revus"
       },
       "viewLibrary": "Voir la bibliothèque",
       "done": "Terminé",

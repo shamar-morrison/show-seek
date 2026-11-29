@@ -108,6 +108,11 @@ interface SyncFirestoreOptions {
   listSet?: jest.Mock;
   /** Episode tracking documents by show id. Enables the `episode_tracking` subcollection. */
   episodeTracking?: Record<string, Data>;
+  /**
+   * Episode rewatch documents by show id. Enables the `episode_rewatches` subcollection, whose
+   * writes go to `rewatchSet`.
+   */
+  episodeRewatches?: Record<string, Data>;
   /** Rating documents by id. Enables the `ratings` subcollection. */
   ratings?: Record<string, Data>;
   /**
@@ -125,6 +130,7 @@ interface SyncFirestoreOptions {
 export const mockSyncFirestore = ({
   allowBatchDelete = false,
   enrichmentQueue,
+  episodeRewatches,
   episodeTracking,
   listAccess = 'both',
   listQueryIds,
@@ -187,6 +193,21 @@ export const mockSyncFirestore = ({
     subcollections.episode_tracking = readOnlyCollection('episode_tracking', episodeTracking);
   }
 
+  const rewatchSet = jest.fn().mockResolvedValue(undefined);
+  if (episodeRewatches) {
+    subcollections.episode_rewatches = {
+      doc: jest.fn((id: string) => ({
+        get: jest.fn().mockResolvedValue({
+          data: () => cloneData(episodeRewatches[id]),
+          exists: episodeRewatches[id] !== undefined,
+        }),
+        id,
+        path: docPath('episode_rewatches', id),
+        set: rewatchSet,
+      })),
+    };
+  }
+
   if (ratings) {
     subcollections.ratings = readOnlyCollection('ratings', ratings);
   }
@@ -230,7 +251,7 @@ export const mockSyncFirestore = ({
     ...(enrichmentQueue !== undefined ? { runTransaction } : {}),
   }));
 
-  return { batchCommit, batchDelete, batchSet, listSet, runTransaction, userRef };
+  return { batchCommit, batchDelete, batchSet, listSet, rewatchSet, runTransaction, userRef };
 };
 
 /** The sync status written by the batch for the given status, e.g. `completed` or `failed`. */
