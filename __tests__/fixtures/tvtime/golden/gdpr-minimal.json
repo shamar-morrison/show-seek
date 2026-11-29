@@ -4,11 +4,10 @@
     "results": [
       {
         "ok": {
-          "ignored": {
-            "rewatched_episodes": 11
-          },
+          "ignored": {},
           "imported": {
             "customListsCreated": 1,
+            "episodeRewatches": 3,
             "listItems": 16,
             "movies": 0,
             "ratings": 0,
@@ -21,7 +20,9 @@
             "unmatched_episode": 4,
             "unresolved_show": 1
           },
-          "unresolvedTitles": ["Hello, Nice to Meet You. Could You Please Divorce Me?"]
+          "unresolvedTitles": [
+            "Hello, Nice to Meet You. Could You Please Divorce Me?"
+          ]
         }
       }
     ],
@@ -74,11 +75,10 @@
     "results": [
       {
         "ok": {
-          "ignored": {
-            "rewatched_episodes": 11
-          },
+          "ignored": {},
           "imported": {
             "customListsCreated": 0,
+            "episodeRewatches": 0,
             "listItems": 0,
             "movies": 0,
             "ratings": 0,
@@ -92,7 +92,9 @@
             "unmatched_episode": 4,
             "unresolved_show": 1
           },
-          "unresolvedTitles": ["Hello, Nice to Meet You. Could You Please Divorce Me?"]
+          "unresolvedTitles": [
+            "Hello, Nice to Meet You. Could You Please Divorce Me?"
+          ]
         }
       }
     ],
@@ -146,6 +148,25 @@
       "premium": {
         "isPremium": true
       }
+    },
+    "users/user-1/episode_rewatches/18330": {
+      "episodes": {
+        "5_16": {
+          "tvtime-t1588371000000": 1588371000000
+        }
+      },
+      "updatedAt": "__timestampNow__"
+    },
+    "users/user-1/episode_rewatches/76128": {
+      "episodes": {
+        "1_3": {
+          "tvtime-t1738500317000": 1738500317000
+        },
+        "2_9": {
+          "tvtime-t1745492564000": 1745492564000
+        }
+      },
+      "updatedAt": "__timestampNow__"
     },
     "users/user-1/episode_tracking/17103": {
       "episodes": {
@@ -735,7 +756,7 @@
           "episodeNumber": 16,
           "seasonNumber": 5,
           "tvShowId": 18330,
-          "watchedAt": 1588371000000
+          "watchedAt": 1457557200000
         },
         "5_2": {
           "episodeAirDate": "2005-01-03",
@@ -817,6 +838,7 @@
         }
       },
       "metadata": {
+        "hasRewatches": true,
         "lastUpdated": 1588371000000,
         "posterPath": "/tv18330.jpg",
         "tvShowName": "Show 81189"
@@ -1191,7 +1213,7 @@
           "runtimeMinutes": 43,
           "seasonNumber": 1,
           "tvShowId": 76128,
-          "watchedAt": 1738500317000
+          "watchedAt": 1546635600000
         },
         "1_4": {
           "episodeAirDate": "2001-01-05",
@@ -1347,10 +1369,11 @@
           "runtimeMinutes": 49,
           "seasonNumber": 2,
           "tvShowId": 76128,
-          "watchedAt": 1745492564000
+          "watchedAt": 1578690000000
         }
       },
       "metadata": {
+        "hasRewatches": true,
         "lastUpdated": 1745492564000,
         "posterPath": "/tv76128.jpg",
         "tvShowName": "Show 336924"
@@ -1812,7 +1835,9 @@
       }
     },
     "users/user-1/import_limits/tvtime": {
-      "recentCalls": [1783105200000],
+      "recentCalls": [
+        1783105200000
+      ],
       "session": {
         "chunks": 1,
         "finishedAt": 1783105200000,
@@ -1829,7 +1854,9 @@
         "tv-17103": {
           "addedAt": 1448996400000,
           "first_air_date": "1992-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 17103,
           "media_type": "tv",
           "name": "Show 176941",
@@ -1841,7 +1868,9 @@
         "tv-18330": {
           "addedAt": 1451851200000,
           "first_air_date": "2000-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 18330,
           "media_type": "tv",
           "name": "Show 81189",
@@ -1853,7 +1882,9 @@
         "tv-72969": {
           "addedAt": 1559390400000,
           "first_air_date": "2024-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 72969,
           "media_type": "tv",
           "name": "Show 999000001",
@@ -1865,7 +1896,9 @@
         "tv-76128": {
           "addedAt": 1546336800000,
           "first_air_date": "1996-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 76128,
           "media_type": "tv",
           "name": "Show 336924",
@@ -1877,7 +1910,9 @@
         "tv-77684": {
           "addedAt": 1742465742000,
           "first_air_date": "2005-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 77684,
           "media_type": "tv",
           "name": "Show 397770",
@@ -1889,7 +1924,9 @@
         "tv-87125": {
           "addedAt": 1593540000000,
           "first_air_date": "1994-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 87125,
           "media_type": "tv",
           "name": "Show 334824",
@@ -1901,7 +1938,9 @@
         "tv-91803": {
           "addedAt": 1611864000000,
           "first_air_date": "2011-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 91803,
           "media_type": "tv",
           "name": "Show 349310",
@@ -1913,7 +1952,9 @@
         "tv-99823": {
           "addedAt": 1554919200000,
           "first_air_date": "1999-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 99823,
           "media_type": "tv",
           "name": "Show 121361",
@@ -1932,7 +1973,9 @@
         "tv-26429": {
           "addedAt": 1470323445000,
           "first_air_date": "2018-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 26429,
           "media_type": "tv",
           "name": "Show 259866",
@@ -1944,7 +1987,9 @@
         "tv-73467": {
           "addedAt": 1492689600000,
           "first_air_date": "2004-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 73467,
           "media_type": "tv",
           "name": "Show 266189",
@@ -1964,7 +2009,9 @@
         "tv-87125": {
           "addedAt": 1707766120000,
           "first_air_date": "1994-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 87125,
           "media_type": "tv",
           "name": "Show 334824",
@@ -1976,7 +2023,9 @@
         "tv-99823": {
           "addedAt": 1707766120000,
           "first_air_date": "1999-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 99823,
           "media_type": "tv",
           "name": "Show 121361",
@@ -1995,7 +2044,9 @@
         "tv-18330": {
           "addedAt": 1451851200000,
           "first_air_date": "2000-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 18330,
           "media_type": "tv",
           "name": "Show 81189",
@@ -2007,7 +2058,9 @@
         "tv-99823": {
           "addedAt": 1554919200000,
           "first_air_date": "1999-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 99823,
           "media_type": "tv",
           "name": "Show 121361",
@@ -2026,7 +2079,9 @@
         "tv-69850": {
           "addedAt": 1536401779000,
           "first_air_date": "2023-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 69850,
           "media_type": "tv",
           "name": "Marvel's Agent Carter",
@@ -2038,7 +2093,9 @@
         "tv-96679": {
           "addedAt": 1584836305000,
           "first_air_date": "1990-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 96679,
           "media_type": "tv",
           "name": "Show 320724",

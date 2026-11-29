@@ -7,6 +7,7 @@
           "ignored": {},
           "imported": {
             "customListsCreated": 1,
+            "episodeRewatches": 0,
             "listItems": 3,
             "movies": 0,
             "ratings": 1,
@@ -54,6 +55,7 @@
           "ignored": {},
           "imported": {
             "customListsCreated": 0,
+            "episodeRewatches": 0,
             "listItems": 0,
             "movies": 0,
             "ratings": 0,
@@ -2407,7 +2409,10 @@
       }
     },
     "users/user-1/import_limits/tvtime": {
-      "recentCalls": [1783105200000, 1783105200000],
+      "recentCalls": [
+        1783105200000,
+        1783105200000
+      ],
       "session": {
         "chunks": 2,
         "finishedAt": 1783105200000,
@@ -2425,7 +2430,9 @@
         "tv-86379": {
           "addedAt": 1546387200000,
           "first_air_date": "2011-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 86379,
           "media_type": "tv",
           "name": "Show 81797",
@@ -2444,7 +2451,9 @@
         "tv-86379": {
           "addedAt": 1546300800000,
           "first_air_date": "2011-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 86379,
           "media_type": "tv",
           "name": "Show 81797",
@@ -2463,7 +2472,9 @@
         "tv-86379": {
           "addedAt": 1546300800000,
           "first_air_date": "2011-03-01",
-          "genre_ids": [18],
+          "genre_ids": [
+            18
+          ],
           "id": 86379,
           "media_type": "tv",
           "name": "Show 81797",

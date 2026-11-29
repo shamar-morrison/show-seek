@@ -14,6 +14,7 @@ export const SHOWLY_IMPORT_SOURCE: ImportSourceConfig = {
   limitDocId: 'showly',
   logTag: '[showlyImport]',
   movieWatchDocPrefix: 'showly-',
+  episodeRewatchPrefix: 'showly',
   // Showly numbers episodes like Trakt, which usually matches TMDB; the TMDB "TVDB order"
   // episode group is tried only for shows with plays TMDB's numbering can't place.
   episodeGroupFallback: true,

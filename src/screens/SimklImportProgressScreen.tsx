@@ -59,6 +59,7 @@ const IMPORTED_LABEL_KEYS: Record<keyof FileImportCounts, string> = {
   movies: 'simklImport.imported.movies',
   ratings: 'simklImport.imported.ratings',
   shows: 'simklImport.imported.shows',
+  episodeRewatches: 'simklImport.imported.episodeRewatches',
   watchedEpisodes: 'simklImport.imported.watchedEpisodes',
   watchedMovies: 'simklImport.imported.watchedMovies',
 };
@@ -481,7 +482,7 @@ export function mergeRetry(
   };
   const imported = { ...previous.imported };
   (Object.keys(imported) as (keyof FileImportCounts)[]).forEach((key) => {
-    imported[key] += retry.imported[key];
+    imported[key] = (imported[key] ?? 0) + (retry.imported[key] ?? 0);
   });
   const merged: FileImportStats = {
     ignored: add(previous.ignored, subtract(retry.ignored, clientStats.ignored)),

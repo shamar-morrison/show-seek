@@ -58,6 +58,7 @@ const IMPORTED_LABEL_KEYS: Record<keyof TvTimeImportCounts, string> = {
   movies: 'tvtimeImport.imported.movies',
   ratings: 'tvtimeImport.imported.ratings',
   shows: 'tvtimeImport.imported.shows',
+  episodeRewatches: 'tvtimeImport.imported.episodeRewatches',
   watchedEpisodes: 'tvtimeImport.imported.watchedEpisodes',
   watchedMovies: 'tvtimeImport.imported.watchedMovies',
 };
@@ -450,7 +451,7 @@ function mergeRetry(
   };
   const imported = { ...previous.imported };
   (Object.keys(imported) as (keyof TvTimeImportCounts)[]).forEach((key) => {
-    imported[key] += retry.imported[key];
+    imported[key] = (imported[key] ?? 0) + (retry.imported[key] ?? 0);
   });
   return {
     ignored: add(previous.ignored, subtract(retry.ignored, clientStats.ignored)),

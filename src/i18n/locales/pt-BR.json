@@ -1060,6 +1060,7 @@
       "shows": "Séries",
       "movies": "Filmes",
       "watchedEpisodes": "Episódios assistidos",
+      "episodeRewatches": "Episódios reassistidos",
       "watchedMovies": "Filmes assistidos",
       "ratings": "Avaliações",
       "listItems": "Itens de listas",
@@ -1078,7 +1079,7 @@
       "missingIdentifiers": "Itens sem informação suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episódios reassistidos (o mais recente é mantido)",
+      "rewatchedEpisodes": "Episódios reassistidos acima do limite",
       "episodeRatings": "Avaliações de episódios",
       "duplicatePlays": "Entradas duplicadas",
       "unsupportedEpisodes": "Episódios de séries (esta exportação não tem IDs de séries)"
@@ -1179,6 +1180,7 @@
       "shows": "Séries",
       "movies": "Filmes",
       "watchedEpisodes": "Episódios assistidos",
+      "episodeRewatches": "Episódios reassistidos",
       "watchedMovies": "Filmes assistidos",
       "ratings": "Avaliações",
       "listItems": "Itens de listas",
@@ -1198,7 +1200,7 @@
       "missingIdentifiers": "Itens sem informação suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episódios revistos (o mais recente é mantido)",
+      "rewatchedEpisodes": "Episódios reassistidos acima do limite",
       "episodeRatings": "Avaliações de episódios",
       "duplicatePlays": "Entradas duplicadas",
       "unsupportedEpisodes": "Episódios sem informação da série",
@@ -1300,6 +1302,7 @@
       "shows": "Séries",
       "movies": "Filmes",
       "watchedEpisodes": "Episódios assistidos",
+      "episodeRewatches": "Episódios reassistidos",
       "watchedMovies": "Filmes assistidos",
       "ratings": "Avaliações",
       "listItems": "Itens de listas",
@@ -1318,7 +1321,7 @@
       "missingIdentifiers": "Itens sem informação suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episódios revistos (o mais recente é mantido)",
+      "rewatchedEpisodes": "Episódios reassistidos acima do limite",
       "episodeRatings": "Avaliações de episódios",
       "duplicatePlays": "Entradas duplicadas",
       "hiddenMovies": "Filmes ocultos",

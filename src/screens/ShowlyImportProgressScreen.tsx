@@ -58,6 +58,7 @@ const IMPORTED_LABEL_KEYS: Record<keyof FileImportCounts, string> = {
   movies: 'showlyImport.imported.movies',
   ratings: 'showlyImport.imported.ratings',
   shows: 'showlyImport.imported.shows',
+  episodeRewatches: 'showlyImport.imported.episodeRewatches',
   watchedEpisodes: 'showlyImport.imported.watchedEpisodes',
   watchedMovies: 'showlyImport.imported.watchedMovies',
 };
@@ -488,7 +489,7 @@ export function mergeRetry(
   };
   const imported = { ...previous.imported };
   (Object.keys(imported) as (keyof FileImportCounts)[]).forEach((key) => {
-    imported[key] += retry.imported[key];
+    imported[key] = (imported[key] ?? 0) + (retry.imported[key] ?? 0);
   });
   const merged: FileImportStats = {
     ignored: add(previous.ignored, subtract(retry.ignored, clientStats.ignored)),

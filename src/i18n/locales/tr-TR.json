@@ -1060,6 +1060,7 @@
       "shows": "Diziler",
       "movies": "Filmler",
       "watchedEpisodes": "İzlenen bölümler",
+      "episodeRewatches": "Yeniden izlenen bölümler",
       "watchedMovies": "Film izlemeleri",
       "ratings": "Puanlar",
       "listItems": "Liste öğeleri",
@@ -1078,7 +1079,7 @@
       "missingIdentifiers": "Yeterli bilgisi olmayan öğeler"
     },
     "ignored": {
-      "rewatchedEpisodes": "Yeniden izlenen bölümler (en sonuncusu tutulur)",
+      "rewatchedEpisodes": "Sınırı aşan yeniden izlenen bölümler",
       "episodeRatings": "Bölüm puanları",
       "duplicatePlays": "Yinelenen kayıtlar",
       "unsupportedEpisodes": "Dizi bölümleri (bu dışa aktarmada dizi kimlikleri yok)"
@@ -1179,6 +1180,7 @@
       "shows": "Diziler",
       "movies": "Filmler",
       "watchedEpisodes": "İzlenen bölümler",
+      "episodeRewatches": "Yeniden izlenen bölümler",
       "watchedMovies": "Film izlemeleri",
       "ratings": "Puanlar",
       "listItems": "Liste öğeleri",
@@ -1198,7 +1200,7 @@
       "missingIdentifiers": "Yeterli bilgisi olmayan öğeler"
     },
     "ignored": {
-      "rewatchedEpisodes": "Tekrar izlenen bölümler (en sonuncusu tutulur)",
+      "rewatchedEpisodes": "Sınırı aşan yeniden izlenen bölümler",
       "episodeRatings": "Bölüm puanları",
       "duplicatePlays": "Yinelenen kayıtlar",
       "unsupportedEpisodes": "Dizi bilgisi olmayan bölümler",
@@ -1300,6 +1302,7 @@
       "shows": "Diziler",
       "movies": "Filmler",
       "watchedEpisodes": "İzlenen bölümler",
+      "episodeRewatches": "Yeniden izlenen bölümler",
       "watchedMovies": "Film izlemeleri",
       "ratings": "Puanlar",
       "listItems": "Liste öğeleri",
@@ -1318,7 +1321,7 @@
       "missingIdentifiers": "Yeterli bilgisi olmayan öğeler"
     },
     "ignored": {
-      "rewatchedEpisodes": "Tekrar izlenen bölümler (en sonuncusu tutulur)",
+      "rewatchedEpisodes": "Sınırı aşan yeniden izlenen bölümler",
       "episodeRatings": "Bölüm puanları",
       "duplicatePlays": "Yinelenen kayıtlar",
       "hiddenMovies": "Gizli filmler",

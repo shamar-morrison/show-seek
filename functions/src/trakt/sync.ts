@@ -52,15 +52,14 @@ import {
 } from './constants';
 import { buildTaskDispatchOptions } from './enrichment';
 import {
-  attachEpisodeHistory,
   buildRewatchDocWrite,
-  collectShowPlays,
   getShowRewatchesRef,
   hasRewatchSets,
   planEpisodeImport,
   readShowRewatches,
   type ShowRewatchWrites,
-} from './episodeRewatches';
+} from '../episodeRewatchImport';
+import { attachEpisodeHistory, collectShowPlays } from './episodeRewatches';
 import {
   alignTraktEpisodeNumbers,
   createEpisodeNumberSession,
@@ -544,7 +543,8 @@ export const reconcileEpisodeTracking = async (
         const plan = planEpisodeImport(
           existingEpisode,
           storedRewatches[episodeKey],
-          showPlays.get(episodeKey)
+          showPlays.get(episodeKey),
+          'trakt'
         );
 
         if (plan.kind === 'merge') {
@@ -563,7 +563,7 @@ export const reconcileEpisodeTracking = async (
         }
 
         if (
-          plan.kind === 'latest' &&
+          plan.kind === 'usual' &&
           shouldApplyRemoteManagedValue(existingEpisode, remoteEpisode, 'watchedAt')
         ) {
           episodeChanges[episodeKey] = mergeManagedValue(existingEpisode, remoteEpisode);

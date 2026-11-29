@@ -237,6 +237,8 @@ export interface FileImportCounts {
   ratings: number;
   listItems: number;
   customListsCreated: number;
+  /** Repeat plays brought in as episode rewatches (absent from runs before they were). */
+  episodeRewatches?: number;
 }
 
 export interface FileImportStats {

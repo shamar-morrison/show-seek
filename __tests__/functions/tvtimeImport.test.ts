@@ -26,6 +26,7 @@ jest.mock(
     FieldValue: {
       delete: jest.fn(() => '__deleteField__'),
     },
+    Timestamp: { now: jest.fn(() => 'NOW') },
   }),
   { virtual: true }
 );
@@ -358,7 +359,7 @@ describe('importTvTimeChunk — shows', () => {
                 play(1, 1, 1_600_000_000_000),
                 play(1, 2, 1_600_000_100_000),
                 play(2, 1, 1_600_000_200_000),
-                play(1, 1, 1_650_000_000_000), // rewatch → collapsed to latest
+                play(1, 1, 1_650_000_000_000), // rewatch
               ],
               status: 'up_to_date',
             }),
@@ -367,8 +368,13 @@ describe('importTvTimeChunk — shows', () => {
       )
     );
 
-    expect(result.imported).toMatchObject({ listItems: 1, shows: 1, watchedEpisodes: 3 });
-    expect(result.ignored).toEqual({ rewatched_episodes: 1 });
+    expect(result.imported).toMatchObject({
+      episodeRewatches: 1,
+      listItems: 1,
+      shows: 1,
+      watchedEpisodes: 3,
+    });
+    expect(result.ignored).toEqual({});
     expect(tmdbCalls(/\/tv\/1396/)).toHaveLength(1);
 
     const tracking = getDoc('users/user-1/episode_tracking/1396')!;
@@ -381,16 +387,22 @@ describe('importTvTimeChunk — shows', () => {
         runtimeMinutes: 47,
         seasonNumber: 1,
         tvShowId: 1396,
-        watchedAt: 1_650_000_000_000,
+        // The earliest play is the first watch; the later one a rewatch.
+        watchedAt: 1_600_000_000_000,
       },
       '1_2': expect.objectContaining({ watchedAt: 1_600_000_100_000 }),
       '2_1': expect.objectContaining({ episodeId: 1396201 }),
     });
     // lastUpdated is the latest real watch, not "now", so Watch Progress keeps viewing order.
     expect(tracking.metadata).toEqual({
+      hasRewatches: true,
       lastUpdated: 1_650_000_000_000,
       posterPath: '/bb.jpg',
       tvShowName: 'Breaking Bad',
+    });
+    expect(getDoc('users/user-1/episode_rewatches/1396')).toEqual({
+      episodes: { '1_1': { 'tvtime-t1650000000000': 1_650_000_000_000 } },
+      updatedAt: 'NOW',
     });
     // Ended + up_to_date → Already Watched
     expect(getDoc('users/user-1/lists/already-watched')).toMatchObject({
@@ -609,6 +621,92 @@ describe('importTvTimeChunk — shows', () => {
     );
     expect(byYear.skipped).toEqual({});
     expect(byYear.imported.shows).toBe(1);
+  });
+
+  it('merges repeat plays into an episode already tracked, taking the file’s dates', async () => {
+    seedPremiumUser();
+    // S1E1 marked with its whole season in ShowSeek; TV Time has two real plays.
+    seedDoc('users/user-1/episode_tracking/1396', {
+      episodes: { '1_1': { episodeId: 1396101, watchedAt: 1_500_000_000_000 } },
+      metadata: { lastUpdated: 1_500_000_000_000, posterPath: '/mine.jpg', tvShowName: 'Mine' },
+    });
+    routeTmdb([
+      [/\/find\/81189\?external_source=tvdb_id/, { tv_results: [BREAKING_BAD] }],
+      [
+        /\/tv\/1396\?append_to_response=season\/1/,
+        { ...BREAKING_BAD, 'season/1': season(1396, 1, 7) },
+      ],
+    ]);
+
+    const importPlays = () =>
+      callImport(
+        authed(
+          chunk({
+            shows: [
+              showEntity({ plays: [play(1, 1, 1_600_000_000_000), play(1, 1, 1_650_000_000_000)] }),
+            ],
+          })
+        )
+      );
+    const result = await importPlays();
+
+    expect(result.imported).toMatchObject({ episodeRewatches: 1, watchedEpisodes: 0 });
+    expect(result.skipped).toEqual({});
+    const tracking = getDoc('users/user-1/episode_tracking/1396')!;
+    expect((tracking.episodes as any)['1_1']).toEqual({
+      episodeId: 1396101,
+      watchedAt: 1_600_000_000_000,
+    });
+    expect((tracking.metadata as any).hasRewatches).toBe(true);
+    expect(getDoc('users/user-1/episode_rewatches/1396')?.episodes).toEqual({
+      '1_1': { 'tvtime-t1650000000000': 1_650_000_000_000 },
+    });
+
+    // Importing the same file again changes nothing.
+    const again = await importPlays();
+    expect(again.imported).toMatchObject({ episodeRewatches: 0, watchedEpisodes: 0 });
+    expect(again.skipped).toEqual({ already_tracked_episode: 1 });
+    expect(getDoc('users/user-1/episode_rewatches/1396')?.episodes).toEqual({
+      '1_1': { 'tvtime-t1650000000000': 1_650_000_000_000 },
+    });
+  });
+
+  it('never makes a rewatch of two source episodes TMDB counts as one', async () => {
+    seedPremiumUser();
+    routeTmdb([
+      [/\/find\/81189\?external_source=tvdb_id/, { tv_results: [BREAKING_BAD] }],
+      [
+        /\/tv\/1396\?append_to_response=season\/1/,
+        { ...BREAKING_BAD, 'season/1': season(1396, 1, 7) },
+      ],
+      // TV Time's S1E99 (part two of a double episode) is TMDB's S1E1.
+      [
+        /\/find\/555\?external_source=tvdb_id/,
+        {
+          tv_episode_results: [
+            { episode_number: 1, id: 1396101, name: 'S1E1', season_number: 1, show_id: 1396 },
+          ],
+        },
+      ],
+    ]);
+
+    const result = await callImport(
+      authed(
+        chunk({
+          shows: [
+            showEntity({
+              plays: [
+                play(1, 1, 1_600_000_000_000),
+                { ...play(1, 99, 1_600_000_100_000), tvdbEpisodeId: 555 },
+              ],
+            }),
+          ],
+        })
+      )
+    );
+
+    expect(result.imported).toMatchObject({ episodeRewatches: 0, watchedEpisodes: 1 });
+    expect(getDoc('users/user-1/episode_rewatches/1396')).toBeUndefined();
   });
 });
 
@@ -873,6 +971,7 @@ describe('claimTvTimeChunkSlot — rate limiting', () => {
       episodeGroupFallback: false,
       limitDocId: 'tvtime',
       logTag: '[tvtimeImport]',
+      episodeRewatchPrefix: 'tvtime',
       movieWatchDocPrefix: 'tvtime-',
       reportUnmatchedEpisodeTitles: false,
     });

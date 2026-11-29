@@ -25,7 +25,11 @@ import { join } from 'path';
 jest.mock('firebase-admin', () => ({ firestore: jest.fn() }), { virtual: true });
 jest.mock(
   'firebase-admin/firestore',
-  () => ({ FieldValue: { delete: jest.fn(() => '__deleteField__') } }),
+  () => ({
+    FieldValue: { delete: jest.fn(() => '__deleteField__') },
+    // Fixed, so the golden files stay deterministic.
+    Timestamp: { now: jest.fn(() => '__timestampNow__') },
+  }),
   { virtual: true }
 );
 jest.mock(

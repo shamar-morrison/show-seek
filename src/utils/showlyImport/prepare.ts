@@ -7,6 +7,7 @@ import {
   type FileImportShowEntity,
   type FileImportStats,
 } from '@/functions/src/shared/fileImport';
+import { groupPlaysForParts } from '@/src/utils/fileImportParts';
 import { readShowlyExportFile, type PickedShowlyFile } from './files';
 import { parseShowlyBackup } from './parse';
 
@@ -109,26 +110,8 @@ function splitShow(show: FileImportShowEntity): FileImportShowEntity[] {
     return [show];
   }
 
-  // Plays are sorted by season/episode; cut at season boundaries where possible.
-  const seasonSizes = new Map<number, number>();
-  for (const play of show.plays) {
-    seasonSizes.set(play.season, (seasonSizes.get(play.season) ?? 0) + 1);
-  }
-  const groups: (typeof show.plays)[] = [];
-  let group: typeof show.plays = [];
-  for (const play of show.plays) {
-    const crossesSeason = group.length > 0 && group[group.length - 1].season !== play.season;
-    if (
-      group.length >= FILE_IMPORT_MAX_PLAYS_PER_CHUNK ||
-      (crossesSeason &&
-        group.length + (seasonSizes.get(play.season) ?? 0) > FILE_IMPORT_MAX_PLAYS_PER_CHUNK)
-    ) {
-      groups.push(group);
-      group = [];
-    }
-    group.push(play);
-  }
-  if (group.length) groups.push(group);
+  // Cut between episodes only, at season boundaries where possible.
+  const groups = groupPlaysForParts(show.plays, FILE_IMPORT_MAX_PLAYS_PER_CHUNK);
 
   // Ratings and lists are written from part 0 only, so later parts don't carry them.
   return groups.map((plays, index) => {

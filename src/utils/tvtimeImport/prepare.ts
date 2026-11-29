@@ -14,6 +14,7 @@ import {
   type PickedTvTimeFile,
   type TvTimeFileEntry,
 } from './files';
+import { groupPlaysForParts } from '@/src/utils/fileImportParts';
 import { TvTimeLibrary, toMovieEntities, toShowEntities } from './library';
 import { parseExtractorExport } from './parsers/extractor';
 import { parseGdprExport } from './parsers/gdpr';
@@ -159,27 +160,8 @@ export function buildTvTimeChunks(
 function splitShow(show: TvTimeShowEntity): TvTimeShowEntity[] {
   if (show.plays.length <= TVTIME_IMPORT_MAX_PLAYS_PER_CHUNK) return [show];
 
-  const seasonSizes = new Map<number, number>();
-  for (const play of show.plays) {
-    seasonSizes.set(play.season, (seasonSizes.get(play.season) ?? 0) + 1);
-  }
-
-  // Plays are sorted by season/episode; cut at season boundaries where possible.
-  const groups: (typeof show.plays)[] = [];
-  let group: typeof show.plays = [];
-  for (const play of show.plays) {
-    const crossesSeason = group.length > 0 && group[group.length - 1].season !== play.season;
-    if (
-      group.length >= TVTIME_IMPORT_MAX_PLAYS_PER_CHUNK ||
-      (crossesSeason &&
-        group.length + (seasonSizes.get(play.season) ?? 0) > TVTIME_IMPORT_MAX_PLAYS_PER_CHUNK)
-    ) {
-      groups.push(group);
-      group = [];
-    }
-    group.push(play);
-  }
-  if (group.length) groups.push(group);
+  // Cut between episodes only, at season boundaries where possible.
+  const groups = groupPlaysForParts(show.plays, TVTIME_IMPORT_MAX_PLAYS_PER_CHUNK);
 
   return groups.map((plays, index) => ({ ...show, part: { index, total: groups.length }, plays }));
 }

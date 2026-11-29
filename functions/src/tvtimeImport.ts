@@ -23,6 +23,7 @@ export const TVTIME_IMPORT_SOURCE: ImportSourceConfig = {
   limitDocId: 'tvtime',
   logTag: '[tvtimeImport]',
   movieWatchDocPrefix: 'tvtime-',
+  episodeRewatchPrefix: 'tvtime',
   // Off: TV Time's behaviour is pinned by __tests__/utils/tvtimeImportGolden.test.ts.
   episodeGroupFallback: false,
   reportUnmatchedEpisodeTitles: false,

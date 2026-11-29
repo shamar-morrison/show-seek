@@ -1060,6 +1060,7 @@
       "shows": "Séries",
       "movies": "Films",
       "watchedEpisodes": "Épisodes vus",
+      "episodeRewatches": "Revisionnages d’épisodes",
       "watchedMovies": "Visionnages de films",
       "ratings": "Notes",
       "listItems": "Éléments de listes",
@@ -1078,7 +1079,7 @@
       "missingIdentifiers": "Éléments sans informations suffisantes"
     },
     "ignored": {
-      "rewatchedEpisodes": "Revisionnages d’épisodes (le plus récent est conservé)",
+      "rewatchedEpisodes": "Revisionnages d’épisodes au-delà de la limite",
       "episodeRatings": "Notes d’épisodes",
       "duplicatePlays": "Entrées en double",
       "unsupportedEpisodes": "Épisodes de séries (cet export ne contient pas d’identifiants de séries)"
@@ -1179,6 +1180,7 @@
       "shows": "Séries",
       "movies": "Films",
       "watchedEpisodes": "Épisodes vus",
+      "episodeRewatches": "Revisionnages d’épisodes",
       "watchedMovies": "Films vus",
       "ratings": "Notes",
       "listItems": "Éléments de listes",
@@ -1198,7 +1200,7 @@
       "missingIdentifiers": "Éléments sans assez d’informations"
     },
     "ignored": {
-      "rewatchedEpisodes": "Épisodes revus (le plus récent est gardé)",
+      "rewatchedEpisodes": "Revisionnages d’épisodes au-delà de la limite",
       "episodeRatings": "Notes d’épisodes",
       "duplicatePlays": "Doublons",
       "unsupportedEpisodes": "Épisodes sans informations sur la série",
@@ -1300,6 +1302,7 @@
       "shows": "Séries",
       "movies": "Films",
       "watchedEpisodes": "Épisodes vus",
+      "episodeRewatches": "Revisionnages d’épisodes",
       "watchedMovies": "Films vus",
       "ratings": "Notes",
       "listItems": "Éléments de listes",
@@ -1318,7 +1321,7 @@
       "missingIdentifiers": "Éléments sans assez d’informations"
     },
     "ignored": {
-      "rewatchedEpisodes": "Épisodes revus (le plus récent est gardé)",
+      "rewatchedEpisodes": "Revisionnages d’épisodes au-delà de la limite",
       "episodeRatings": "Notes d’épisodes",
       "duplicatePlays": "Doublons",
       "hiddenMovies": "Films masqués",

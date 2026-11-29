@@ -237,6 +237,7 @@ describe('importSimklChunk — source configuration', () => {
       episodeGroupFallback: true,
       limitDocId: 'simkl',
       logTag: '[simklImport]',
+      episodeRewatchPrefix: 'simkl',
       movieWatchDocPrefix: 'simkl-',
       reportUnmatchedEpisodeTitles: true,
     });

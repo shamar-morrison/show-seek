@@ -240,6 +240,7 @@ describe('importShowlyChunk — source configuration', () => {
       episodeGroupFallback: true,
       limitDocId: 'showly',
       logTag: '[showlyImport]',
+      episodeRewatchPrefix: 'showly',
       movieWatchDocPrefix: 'showly-',
       reportUnmatchedEpisodeTitles: true,
     });

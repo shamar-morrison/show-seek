@@ -1,17 +1,5 @@
 import { createHash } from 'node:crypto';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import {
-  EPISODE_REWATCHES_COLLECTION,
-  diffRewatches,
-  getEpisodeWatches,
-  mergeImportedPlays,
-  planEpisodeWatches,
-  sanitizeShowRewatches,
-  type EpisodeRewatchMap,
-  type ImportedPlay,
-  type ShowRewatches,
-} from '../shared/episodeWatches';
-import { getComparableMillis } from './transforms';
+import type { ImportedPlay } from '../shared/episodeWatches';
 import { TRAKT_EPISODE_HISTORY_SHOWS_PER_RUN } from './constants';
 import {
   TraktSyncError,
@@ -21,10 +9,9 @@ import {
 } from './types';
 
 /**
- * Trakt plays into episode rewatches (see docs/trakt-episode-rewatches-plan.md). The import's
- * episode reconcile asks `planEpisodeImport` what to do with each episode, then writes a show's
- * rewatch changes as one write (`buildRewatchDocWrite`), in the same commit as its episodes, or
- * right after them for a show whose episodes span several documents.
+ * Trakt plays for episode rewatches (see docs/trakt-episode-rewatches-plan.md): collecting each
+ * episode's plays and reading show play history for the account sync. Planning and writing them
+ * is shared with the file imports (../episodeRewatchImport.ts).
  */
 
 /** A show's plays by episode key, for the episodes whose plays (history) are known. */
@@ -48,107 +35,6 @@ export function collectShowPlays(traktShow: TraktWatchedShow): Map<string, Impor
     });
   });
   return plays;
-}
-
-export const getShowRewatchesRef = (
-  db: FirebaseFirestore.Firestore,
-  userId: string,
-  showId: string
-) => db.collection('users').doc(userId).collection(EPISODE_REWATCHES_COLLECTION).doc(showId);
-
-/** A show's stored rewatches; only read when its tracking document says it has some. */
-export async function readShowRewatches(
-  db: FirebaseFirestore.Firestore,
-  userId: string,
-  showId: string,
-  hasRewatches: boolean
-): Promise<ShowRewatches> {
-  if (!hasRewatches) return {};
-  const snapshot = await getShowRewatchesRef(db, userId, showId).get();
-  return snapshot.exists ? sanitizeShowRewatches(snapshot.data()?.episodes) : {};
-}
-
-export type EpisodeImportPlan =
-  /** The usual rule: Trakt's newer date replaces the episode's (one play, no rewatches). */
-  | { kind: 'latest' }
-  /** Nothing to write. */
-  | { kind: 'keep' }
-  | {
-      kind: 'merge';
-      /** The new first watch, or null when it stays. */
-      firstWatchedAt: number | null;
-      /** Rewatches to add or re-date. */
-      set: EpisodeRewatchMap;
-      /** Rewatch ids to delete (written last). */
-      remove: string[];
-      /** Rewatches the plays added. */
-      added: number;
-    };
-
-/**
- * What an import does with one episode. Plays merge into the episode's watches when there is
- * more than one, or when the episode already has rewatches; then Trakt can never move the first
- * watch past its rewatches. An episode played once with no rewatches keeps the usual rule.
- */
-export function planEpisodeImport(
-  existingEpisode: Record<string, unknown> | undefined,
-  storedRewatches: EpisodeRewatchMap | undefined,
-  plays: readonly ImportedPlay[] | undefined
-): EpisodeImportPlan {
-  const localFirst = existingEpisode ? getComparableMillis(existingEpisode.watchedAt) : null;
-  // Rewatches only count for a watched episode; others were left behind and get replaced.
-  const localRewatches = localFirst !== null ? (storedRewatches ?? {}) : {};
-  const hasLocalRewatches = Object.keys(localRewatches).length > 0;
-
-  if (!plays || (plays.length < 2 && !hasLocalRewatches)) {
-    return hasLocalRewatches ? { kind: 'keep' } : { kind: 'latest' };
-  }
-
-  const existing = localFirst !== null ? getEpisodeWatches(localFirst, localRewatches) : [];
-  const merged = mergeImportedPlays(existing, plays);
-  if (!merged) {
-    // Every play matched a watch already there. An untracked episode can't get here.
-    return { kind: 'keep' };
-  }
-
-  const plan = planEpisodeWatches(merged);
-  const changes = diffRewatches(storedRewatches, plan.rewatches);
-  return {
-    // Rewatches gained: an episode not watched yet takes its first watch from the plays too.
-    added: merged.length - Math.max(existing.length, 1),
-    firstWatchedAt: plan.firstWatchedAt !== localFirst ? plan.firstWatchedAt : null,
-    kind: 'merge',
-    remove: changes.remove,
-    set: changes.set,
-  };
-}
-
-/** Rewatch writes for one show, by episode key. */
-export interface ShowRewatchWrites {
-  set: ShowRewatches;
-  remove: Record<string, string[]>;
-}
-
-export const hasRewatchSets = (writes: ShowRewatchWrites) => Object.keys(writes.set).length > 0;
-
-/**
- * A show's rewatch changes as one merge write (additions and removals), or null when there are
- * none. Committed with the show's episode tracking, so the two never disagree.
- */
-export function buildRewatchDocWrite(
-  writes: ShowRewatchWrites
-): FirebaseFirestore.DocumentData | null {
-  const episodes: Record<string, Record<string, number | FieldValue>> = {};
-  Object.entries(writes.set).forEach(([episodeKey, watches]) => {
-    episodes[episodeKey] = { ...watches };
-  });
-  Object.entries(writes.remove).forEach(([episodeKey, ids]) => {
-    ids.forEach((id) => {
-      episodes[episodeKey] = { ...episodes[episodeKey], [id]: FieldValue.delete() };
-    });
-  });
-  if (Object.keys(episodes).length === 0) return null;
-  return { episodes, updatedAt: Timestamp.now() };
 }
 
 const hasRewatchedEpisode = (show: TraktWatchedShow) =>

@@ -1060,6 +1060,7 @@
       "shows": "Series",
       "movies": "Películas",
       "watchedEpisodes": "Episodios vistos",
+      "episodeRewatches": "Episodios revisionados",
       "watchedMovies": "Visionados de películas",
       "ratings": "Valoraciones",
       "listItems": "Elementos de listas",
@@ -1078,7 +1079,7 @@
       "missingIdentifiers": "Elementos sin información suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episodios revisionados (se conserva el último)",
+      "rewatchedEpisodes": "Episodios revisionados por encima del límite",
       "episodeRatings": "Valoraciones de episodios",
       "duplicatePlays": "Entradas duplicadas",
       "unsupportedEpisodes": "Episodios de series (esta exportación no incluye ID de series)"
@@ -1179,6 +1180,7 @@
       "shows": "Series",
       "movies": "Películas",
       "watchedEpisodes": "Episodios vistos",
+      "episodeRewatches": "Episodios revisionados",
       "watchedMovies": "Películas vistas",
       "ratings": "Valoraciones",
       "listItems": "Elementos de listas",
@@ -1198,7 +1200,7 @@
       "missingIdentifiers": "Elementos sin información suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episodios vistos de nuevo (se guarda el más reciente)",
+      "rewatchedEpisodes": "Episodios revisionados por encima del límite",
       "episodeRatings": "Valoraciones de episodios",
       "duplicatePlays": "Entradas duplicadas",
       "unsupportedEpisodes": "Episodios sin información de la serie",
@@ -1300,6 +1302,7 @@
       "shows": "Series",
       "movies": "Películas",
       "watchedEpisodes": "Episodios vistos",
+      "episodeRewatches": "Episodios revisionados",
       "watchedMovies": "Películas vistas",
       "ratings": "Valoraciones",
       "listItems": "Elementos de listas",
@@ -1318,7 +1321,7 @@
       "missingIdentifiers": "Elementos sin información suficiente"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episodios vistos de nuevo (se guarda el más reciente)",
+      "rewatchedEpisodes": "Episodios revisionados por encima del límite",
       "episodeRatings": "Valoraciones de episodios",
       "duplicatePlays": "Entradas duplicadas",
       "hiddenMovies": "Películas ocultas",

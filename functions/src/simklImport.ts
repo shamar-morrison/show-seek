@@ -13,6 +13,7 @@ export const SIMKL_IMPORT_SOURCE: ImportSourceConfig = {
   limitDocId: 'simkl',
   logTag: '[simklImport]',
   movieWatchDocPrefix: 'simkl-',
+  episodeRewatchPrefix: 'simkl',
   // Simkl numbers TV like TVDB and has no TVDB episode ids, so retry mismatched shows
   // through TMDB's "TVDB order" episode group, and name what still can't be placed.
   episodeGroupFallback: true,

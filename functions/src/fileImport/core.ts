@@ -12,6 +12,12 @@ import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { planEpisodeWrites, readEpisodeTracking, stageEpisodeWrites } from '../episodePagesAdmin';
 import {
+  buildRewatchDocWrite,
+  getShowRewatchesRef,
+  planEpisodeImport,
+  type ShowRewatchWrites,
+} from '../episodeRewatchImport';
+import {
   DEFAULT_LIST_NAMES,
   assertPremiumUser,
   createImportWriteContext,
@@ -67,6 +73,11 @@ import {
   type FileImportShowStatus,
   type FileImportSkipReason,
 } from '../shared/fileImport';
+import {
+  sanitizeShowRewatches,
+  type ImportedPlay,
+  type ShowRewatches,
+} from '../shared/episodeWatches';
 import { TRAKT_SYNC_BYPASS_UIDS_ENV } from '../trakt/constants';
 
 const TMDB_API_KEY = defineSecret('TMDB_API_KEY');
@@ -99,6 +110,8 @@ export interface ImportSourceConfig {
   limitDocId: string;
   /** Prefix of the movie watch doc ids this source writes, e.g. "tvtime-". */
   movieWatchDocPrefix: string;
+  /** Prefix of the episode rewatch ids this source writes, e.g. "tvtime" (tvtime-t<ms>). */
+  episodeRewatchPrefix: string;
   /** Prefix of the per-chunk log line, e.g. "[tvtimeImport]". */
   logTag: string;
   /**
@@ -169,9 +182,19 @@ interface TmdbEpisodeGroup {
   }[];
 }
 
+/**
+ * Each TMDB episode's plays, by the source episode they came from ("{season}_{episode}" in the
+ * file's numbering). Only plays of one source episode are rewatches: two source episodes TMDB
+ * merges into one (a two-part pilot) are one watch each, never a rewatch of each other.
+ */
+type EpisodePlaySources = Map<string, Map<string, number[]>>;
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
 interface MappedPlays {
   episodes: Map<string, MappedEpisode>;
-  rewatches: number;
+  sources: EpisodePlaySources;
   unmatched: number;
 }
 
@@ -218,7 +241,7 @@ type ShowResolution =
       kind: 'resolved';
       show: TmdbTvResult;
       episodes: Map<string, MappedEpisode>;
-      rewatches: number;
+      sources: EpisodePlaySources;
       unmatched: number;
       /** Anime plays that couldn't be placed (always 0 for non-anime entities). */
       animeUnmatched: number;
@@ -725,13 +748,13 @@ async function mapPlays(
   context: FileImportContext,
   showId: number,
   plays: FileImportEpisodePlay[]
-): Promise<{ episodes: Map<string, MappedEpisode>; rewatches: number; unmatched: number }> {
+): Promise<MappedPlays> {
   const episodes = new Map<string, MappedEpisode>();
-  let rewatches = 0;
+  const result: MappedPlays = { episodes, sources: new Map(), unmatched: 0 };
   let unmatched = 0;
 
   if (plays.length === 0) {
-    return { episodes, rewatches, unmatched };
+    return result;
   }
 
   prefetchSeasons(
@@ -768,28 +791,10 @@ async function mapPlays(
       continue;
     }
 
-    const key = `${episode.season_number}_${episode.episode_number}`;
-    const existing = episodes.get(key);
-    if (existing) {
-      rewatches += 1;
-      existing.watchedAt = Math.max(existing.watchedAt, play.watchedAt);
-      continue;
-    }
-
-    episodes.set(key, {
-      episodeAirDate: episode.air_date ?? null,
-      episodeId: episode.id,
-      episodeName: episode.name,
-      episodeNumber: episode.episode_number,
-      runtimeMinutes:
-        typeof episode.runtime === 'number' && episode.runtime > 0 ? episode.runtime : undefined,
-      seasonNumber: episode.season_number,
-      tvShowId: showId,
-      watchedAt: play.watchedAt,
-    });
+    addMappedPlay(result, showId, episode, play.watchedAt, `${play.season}_${play.episode}`);
   }
 
-  return { episodes, rewatches, unmatched };
+  return { ...result, unmatched };
 }
 
 function prefetchSeasons(context: FileImportContext, showId: number, seasons: number[]): void {
@@ -907,21 +912,41 @@ function toMappedEpisode(
   };
 }
 
-/** Adds a play to the mapped set; a repeat of the same episode keeps the latest watch. */
+/**
+ * Adds a play to the mapped set, remembering which source episode it came from. The episode's
+ * `watchedAt` is its latest play until the write merges every play into watches.
+ */
 function addMappedPlay(
   result: MappedPlays,
   showId: number,
   episode: TmdbSeasonEpisode,
-  watchedAt: number
+  watchedAt: number,
+  sourceKey: string
 ): void {
   const key = `${episode.season_number}_${episode.episode_number}`;
+  const bySource = result.sources.get(key) ?? new Map<string, number[]>();
+  bySource.set(sourceKey, [...(bySource.get(sourceKey) ?? []), watchedAt]);
+  result.sources.set(key, bySource);
+
   const existing = result.episodes.get(key);
   if (existing) {
-    result.rewatches += 1;
     existing.watchedAt = Math.max(existing.watchedAt, watchedAt);
     return;
   }
   result.episodes.set(key, toMappedEpisode(showId, episode, watchedAt));
+}
+
+/**
+ * An episode's plays for the rewatch merge: those of the source episode with the most distinct
+ * plays, or undefined for an episode known only from "watched up to" (no plays of its own).
+ */
+function episodePlays(sources: EpisodePlaySources, key: string): ImportedPlay[] | undefined {
+  let best: number[] | undefined;
+  sources.get(key)?.forEach((times) => {
+    const distinct = Array.from(new Set(times));
+    if (!best || distinct.length > best.length) best = distinct;
+  });
+  return best?.map((watchedAt) => ({ watchedAt }));
 }
 
 /**
@@ -975,14 +1000,14 @@ async function mapPlaysThroughEpisodeGroup(
         });
     });
 
-  const result: MappedPlays = { episodes: new Map(), rewatches: 0, unmatched: 0 };
+  const result: MappedPlays = { episodes: new Map(), sources: new Map(), unmatched: 0 };
   for (const play of plays) {
     const episode = byTvdbCoordinate.get(`${play.season}_${play.episode}`);
     if (!episode) {
       result.unmatched += 1;
       continue;
     }
-    addMappedPlay(result, showId, episode, play.watchedAt);
+    addMappedPlay(result, showId, episode, play.watchedAt, `${play.season}_${play.episode}`);
   }
   return result;
 }
@@ -1073,7 +1098,7 @@ async function mapAnimePlays(
   entity: FileImportShowEntity
 ): Promise<MappedPlays & { animeUnmatched: number }> {
   const anime = entity.anime!;
-  const empty = { episodes: new Map<string, MappedEpisode>(), rewatches: 0, unmatched: 0 };
+  const empty = (): MappedPlays => ({ episodes: new Map(), sources: new Map(), unmatched: 0 });
   let plays = entity.plays;
 
   // "Watched up to" in entry numbering → explicit plays 1…n stamped with its one date.
@@ -1103,16 +1128,16 @@ async function mapAnimePlays(
   }
 
   if (plays.length === 0) {
-    return { ...empty, animeUnmatched: 0 };
+    return { ...empty(), animeUnmatched: 0 };
   }
   if (anime.groupedEntries > 1 || !anime.entryEpisodeTotal) {
-    return { ...empty, animeUnmatched: plays.length };
+    return { ...empty(), animeUnmatched: plays.length };
   }
 
   const seasons = await getRegularSeasons(context, showId);
   const tmdbTotal = seasons.reduce((total, season) => total + season.episodeCount, 0);
   if (tmdbTotal !== anime.entryEpisodeTotal) {
-    return { ...empty, animeUnmatched: plays.length };
+    return { ...empty(), animeUnmatched: plays.length };
   }
 
   /** Entry episode n → TMDB (season, episode), counting straight through the seasons. */
@@ -1136,7 +1161,7 @@ async function mapAnimePlays(
     ).sort((left, right) => left - right)
   );
 
-  const result: MappedPlays = { ...empty };
+  const result: MappedPlays = empty();
   let animeUnmatched = 0;
   for (let index = 0; index < plays.length; index += 1) {
     const coordinate = coordinates[index];
@@ -1147,7 +1172,13 @@ async function mapAnimePlays(
       animeUnmatched += 1;
       continue;
     }
-    addMappedPlay(result, showId, episode, plays[index].watchedAt);
+    addMappedPlay(
+      result,
+      showId,
+      episode,
+      plays[index].watchedAt,
+      `${plays[index].season}_${plays[index].episode}`
+    );
   }
   return { ...result, animeUnmatched };
 }
@@ -1218,11 +1249,8 @@ async function writeShow(
   ) {
     addUnmatchedEpisodeTitle(stats, show.name);
   }
-  if (resolution.rewatches > 0) {
-    ignore(stats, 'rewatched_episodes', resolution.rewatches);
-  }
   if (resolution.episodes.size > 0) {
-    await writeEpisodeTracking(context, stats, show, resolution.episodes);
+    await writeEpisodeTracking(context, stats, show, resolution.episodes, resolution.sources);
   }
 
   if (entity.status === 'following' && isLastPart) {
@@ -1262,37 +1290,77 @@ async function writeEpisodeTracking(
   context: FileImportContext,
   stats: FileImportStats,
   show: TmdbTvResult,
-  episodes: Map<string, MappedEpisode>
+  episodes: Map<string, MappedEpisode>,
+  sources: EpisodePlaySources
 ): Promise<void> {
   const ref = context.db
     .collection('users')
     .doc(context.userId)
     .collection('episode_tracking')
     .doc(String(show.id));
+  const rewatchesRef = getShowRewatchesRef(context.db, context.userId, String(show.id));
   // A transaction, so an episode the user marks in the app meanwhile is never overwritten.
   // Stats are applied only after it commits (the callback can run more than once).
-  const { alreadyTracked, newCount } = await context.db.runTransaction(async (transaction) => {
+  const result = await context.db.runTransaction(async (transaction) => {
     // Includes episodes in overflow pages (very long shows); new ones go wherever there's room.
     const tracking = await readEpisodeTracking(ref, transaction);
     const existing = tracking.data;
     const existingEpisodes = tracking.items as Record<string, unknown>;
     const existingMetadata = (existing.metadata ?? {}) as Record<string, unknown>;
+    // Stored rewatches are read only for a show that has some (the app flags it).
+    const storedRewatches: ShowRewatches =
+      existingMetadata.hasRewatches === true
+        ? sanitizeShowRewatches((await transaction.get(rewatchesRef)).data()?.episodes)
+        : {};
 
-    const newEpisodes: Record<string, Partial<MappedEpisode>> = {};
+    const episodeWrites: Record<string, Partial<MappedEpisode>> = {};
+    const rewatchWrites: ShowRewatchWrites = { remove: {}, set: {} };
     let latestWatchedAt = 0;
     let tracked = 0;
+    let newCount = 0;
+    let rewatchesAdded = 0;
+    let overLimit = 0;
 
     episodes.forEach((episode, key) => {
-      if (existingEpisodes[key]) {
-        tracked += 1;
+      const existingEpisode = isPlainRecord(existingEpisodes[key])
+        ? existingEpisodes[key]
+        : undefined;
+      // Repeat plays become rewatches (docs/file-import-episode-rewatches-plan.md).
+      const plan = planEpisodeImport(
+        existingEpisode,
+        storedRewatches[key],
+        episodePlays(sources, key),
+        context.source.episodeRewatchPrefix
+      );
+
+      if (plan.kind !== 'merge') {
+        // One play, or nothing new: an episode already in ShowSeek is left alone.
+        if (existingEpisode) {
+          tracked += 1;
+          return;
+        }
+        episodeWrites[key] = removeUndefined({ ...episode });
+        latestWatchedAt = Math.max(latestWatchedAt, episode.watchedAt);
+        newCount += 1;
         return;
       }
-      newEpisodes[key] = removeUndefined({ ...episode });
+
+      if (Object.keys(plan.set).length > 0) rewatchWrites.set[key] = plan.set;
+      if (plan.remove.length > 0) rewatchWrites.remove[key] = plan.remove;
+      rewatchesAdded += plan.added;
+      overLimit += plan.overLimit;
       latestWatchedAt = Math.max(latestWatchedAt, episode.watchedAt);
+      if (!existingEpisode) {
+        // A new episode: its first watch is the earliest play.
+        episodeWrites[key] = removeUndefined({ ...episode, watchedAt: plan.firstWatchedAt! });
+        newCount += 1;
+      } else if (plan.firstWatchedAt !== null) {
+        episodeWrites[key] = { ...existingEpisode, watchedAt: plan.firstWatchedAt };
+      }
     });
 
-    const count = Object.keys(newEpisodes).length;
-    if (count > 0) {
+    const rewatchDocWrite = buildRewatchDocWrite(rewatchWrites);
+    if (Object.keys(episodeWrites).length > 0 || rewatchDocWrite) {
       // Watch Progress sorts by lastUpdated: use the real latest watch, never "now",
       // so a bulk import keeps the user's actual viewing order.
       const existingLastUpdated =
@@ -1302,7 +1370,7 @@ async function writeEpisodeTracking(
         transaction,
         tracking,
         planEpisodeWrites(tracking, {
-          set: newEpisodes as Record<string, Record<string, unknown>>,
+          set: episodeWrites as Record<string, Record<string, unknown>>,
         }),
         {
           metadata: {
@@ -1312,18 +1380,29 @@ async function writeEpisodeTracking(
               show.poster_path ??
               null,
             tvShowName: (existingMetadata.tvShowName as string | undefined) ?? show.name,
+            ...(rewatchDocWrite && Object.keys(rewatchWrites.set).length > 0
+              ? { hasRewatches: true }
+              : {}),
           },
         }
       );
+      // In the same transaction as the episodes, so the two never disagree.
+      if (rewatchDocWrite) {
+        transaction.set(rewatchesRef, rewatchDocWrite, { merge: true });
+      }
     }
 
-    return { alreadyTracked: tracked, newCount: count };
+    return { alreadyTracked: tracked, newCount, overLimit, rewatchesAdded };
   });
 
-  if (alreadyTracked > 0) {
-    skip(stats, 'already_tracked_episode', alreadyTracked);
+  if (result.alreadyTracked > 0) {
+    skip(stats, 'already_tracked_episode', result.alreadyTracked);
   }
-  stats.imported.watchedEpisodes += newCount;
+  if (result.overLimit > 0) {
+    ignore(stats, 'rewatched_episodes', result.overLimit);
+  }
+  stats.imported.watchedEpisodes += result.newCount;
+  stats.imported.episodeRewatches = (stats.imported.episodeRewatches ?? 0) + result.rewatchesAdded;
 }
 
 async function getStatusListId(

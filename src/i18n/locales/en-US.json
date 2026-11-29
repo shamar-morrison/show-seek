@@ -1060,6 +1060,7 @@
       "shows": "Shows",
       "movies": "Movies",
       "watchedEpisodes": "Watched episodes",
+      "episodeRewatches": "Episode rewatches",
       "watchedMovies": "Movie watches",
       "ratings": "Ratings",
       "listItems": "List items",
@@ -1078,7 +1079,7 @@
       "missingIdentifiers": "Items without enough information"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episode rewatches (latest kept)",
+      "rewatchedEpisodes": "Episode rewatches over the limit",
       "episodeRatings": "Episode ratings",
       "duplicatePlays": "Duplicate entries",
       "unsupportedEpisodes": "TV episodes (this export has no show IDs)"
@@ -1179,6 +1180,7 @@
       "shows": "Shows",
       "movies": "Movies",
       "watchedEpisodes": "Watched episodes",
+      "episodeRewatches": "Episode rewatches",
       "watchedMovies": "Movie watches",
       "ratings": "Ratings",
       "listItems": "List items",
@@ -1198,7 +1200,7 @@
       "missingIdentifiers": "Items without enough information"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episode rewatches (latest kept)",
+      "rewatchedEpisodes": "Episode rewatches over the limit",
       "episodeRatings": "Episode ratings",
       "duplicatePlays": "Duplicate entries",
       "unsupportedEpisodes": "Episodes without show information",
@@ -1300,6 +1302,7 @@
       "shows": "Shows",
       "movies": "Movies",
       "watchedEpisodes": "Watched episodes",
+      "episodeRewatches": "Episode rewatches",
       "watchedMovies": "Movie watches",
       "ratings": "Ratings",
       "listItems": "List items",
@@ -1318,7 +1321,7 @@
       "missingIdentifiers": "Items without enough information"
     },
     "ignored": {
-      "rewatchedEpisodes": "Episode rewatches (latest kept)",
+      "rewatchedEpisodes": "Episode rewatches over the limit",
       "episodeRatings": "Episode ratings",
       "duplicatePlays": "Duplicate entries",
       "hiddenMovies": "Hidden movies",

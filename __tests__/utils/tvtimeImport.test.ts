@@ -161,6 +161,17 @@ describe('TV Time export parsing — fixtures', () => {
 describe('TV Time export parsing — edge cases', () => {
   const file = (name: string, text: string): PickedTvTimeFile => ({ bytes: strToU8(text), name });
 
+  it('keeps every GDPR episode rewatch as its own play, with its date', () => {
+    const you = parse(looseFiles('gdpr')).shows.find((show) => show.title === 'You');
+    const s1e3 = (you?.plays ?? []).filter((play) => play.season === 1 && play.episode === 3);
+    // A watch and two rewatch-episode rows (-1, -2) in tracking-prod-records-v2.csv; the watch
+    // and rewatch -1 share their time, so they're one play.
+    expect(s1e3.map((play) => play.watchedAt).sort()).toEqual([
+      Date.UTC(2019, 0, 4, 21),
+      Date.UTC(2025, 1, 2, 12, 45, 17),
+    ]);
+  });
+
   it('reads GDPR episodes from the v1 file when v2 is missing, without doubling them when present', () => {
     const withV2 = parse(looseFiles('gdpr'));
     const v1Only = parse(looseFiles('gdpr', (name) => name !== 'tracking-prod-records-v2.csv'));
