@@ -154,7 +154,8 @@ export function getImportedWatchId(play: ImportedPlay, prefix = 'trakt'): string
  * watches already there, closest dates first; only plays left unmatched are added, so the
  * episode ends up with as many watches as the larger side, never the sum. Matched watches take
  * their play's date; unmatched watches already there stay as they are. Plays at the identical
- * time count once, and plays past the rewatch limit are left out, oldest first. Returns null
+ * time count once, and plays past the rewatch limit are left out, oldest first (an episode not
+ * watched yet always keeps its earliest play as its first watch). Returns null
  * when the plays add nothing (then the episode's dates are left alone too).
  */
 export function mergeImportedPlays(
@@ -192,11 +193,16 @@ export function mergeImportedPlays(
     pairedPlays.add(pair.play);
   }
 
-  const room = MAX_REWATCHES_PER_EPISODE + 1 - existing.length;
-  const added = uniquePlays
+  const room = Math.max(MAX_REWATCHES_PER_EPISODE + 1 - existing.length, 0);
+  const unpaired = uniquePlays
     .filter((_, index) => !pairedPlays.has(index))
-    .sort((a, b) => b.watchedAt - a.watchedAt)
-    .slice(0, Math.max(room, 0));
+    .sort((a, b) => b.watchedAt - a.watchedAt);
+  // An episode not watched yet takes its earliest play as its first watch, so that play is
+  // kept ahead of the newest rewatches.
+  const added =
+    existing.length === 0 && unpaired.length > room
+      ? [...unpaired.slice(0, room - 1), unpaired[unpaired.length - 1]]
+      : unpaired.slice(0, room);
   if (added.length === 0) return null;
 
   const usedIds = new Set(existing.map((watch) => watch.id));

@@ -1040,7 +1040,7 @@
       "listsDescription": "İzlediğiniz, izlemeyi planladığınız veya bıraktığınız diziler; ayrıca favorileriniz ve özel listeleriniz.",
       "ratingsTitle": "Puanlar",
       "ratingsDescription": "Dışa aktarımınızda varsa dizi ve film puanları. Bölüm puanları desteklenmez.",
-      "safeTitle": "ShowSeek verileriniz olduğu gibi kalır",
+      "safeTitle": "ShowSeek verileriniz korunur",
       "safeDescription": "Zaten takip ettiğiniz hiçbir şey silinmez; ShowSeek'te bulunan filmler ve puanlar olduğu gibi bırakılır. Dosyada bir bölümün ShowSeek'tekinden fazla izlemesi varsa, fazla izlemeler yeniden izleme olarak eklenir ve bölüm dosyadaki tarihleri alır."
     },
     "importingTitle": "TV Time'dan içe aktarılıyor",
@@ -1160,7 +1160,7 @@
       "ratingsDescription": "Dizi, anime ve film puanları (1–10).",
       "animeTitle": "Anime",
       "animeDescription": "Simkl birçok animeyi, bölümleri ShowSeek'ten farklı numaralandırılan ayrı sezonlara böler. Bu bölümler yalnızca tam olarak yerleştirilebildiğinde eklenir; kalanlar kendiniz ekleyebilmeniz için sonda listelenir.",
-      "safeTitle": "ShowSeek verileriniz olduğu gibi kalır",
+      "safeTitle": "ShowSeek verileriniz korunur",
       "safeDescription": "Zaten takip ettiğiniz hiçbir şey silinmez; ShowSeek'te bulunan filmler ve puanlar olduğu gibi bırakılır. Dosyada bir bölümün ShowSeek'tekinden fazla izlemesi varsa, fazla izlemeler yeniden izleme olarak eklenir ve bölüm dosyadaki tarihleri alır."
     },
     "importingTitle": "Simkl'den içe aktarılıyor",

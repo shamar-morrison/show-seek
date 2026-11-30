@@ -1040,7 +1040,7 @@
       "listsDescription": "Les séries que vous regardiez, vouliez voir ou aviez arrêtées, ainsi que vos favoris et listes personnalisées.",
       "ratingsTitle": "Notes",
       "ratingsDescription": "Notes des séries et des films, si votre export les contient. Les notes d’épisodes ne sont pas prises en charge.",
-      "safeTitle": "Vos données ShowSeek restent intactes",
+      "safeTitle": "Vos données ShowSeek sont conservées",
       "safeDescription": "Rien de ce que vous suivez déjà n’est supprimé, et les films et notes déjà présents dans ShowSeek restent tels quels. Si le fichier compte plus de visionnages d’un épisode que ShowSeek, les visionnages en plus sont ajoutés comme revisionnages et l’épisode prend les dates du fichier."
     },
     "importingTitle": "Importation depuis TV Time",
@@ -1160,7 +1160,7 @@
       "ratingsDescription": "Notes des séries, anime et films (1–10).",
       "animeTitle": "Anime",
       "animeDescription": "Simkl découpe beaucoup d’anime en saisons séparées dont les épisodes sont numérotés autrement que dans ShowSeek. Ces épisodes ne sont ajoutés que s’ils peuvent être placés avec certitude ; les autres sont listés à la fin pour que vous les ajoutiez vous-même.",
-      "safeTitle": "Vos données ShowSeek restent intactes",
+      "safeTitle": "Vos données ShowSeek sont conservées",
       "safeDescription": "Rien de ce que vous suivez déjà n’est supprimé, et les films et notes déjà présents dans ShowSeek restent tels quels. Si le fichier compte plus de visionnages d’un épisode que ShowSeek, les visionnages en plus sont ajoutés comme revisionnages et l’épisode prend les dates du fichier."
     },
     "importingTitle": "Import depuis Simkl",

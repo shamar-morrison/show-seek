@@ -1040,7 +1040,7 @@
       "listsDescription": "Séries que estava a ver, queria ver ou deixou de ver, além dos seus favoritos e listas personalizadas.",
       "ratingsTitle": "Classificações",
       "ratingsDescription": "Classificações de séries e filmes, quando a sua exportação as inclui. As classificações de episódios não são suportadas.",
-      "safeTitle": "Os seus dados do ShowSeek ficam como estão",
+      "safeTitle": "Os seus dados do ShowSeek são mantidos",
       "safeDescription": "Nada do que já acompanha é removido, e os filmes e classificações que já estão no ShowSeek ficam como estão. Se o ficheiro tiver mais visualizações de um episódio do que o ShowSeek, as restantes são adicionadas como episódios revistos e o episódio fica com as datas do ficheiro."
     },
     "importingTitle": "A importar do TV Time",
@@ -1160,7 +1160,7 @@
       "ratingsDescription": "Classificações de séries, anime e filmes (1–10).",
       "animeTitle": "Anime",
       "animeDescription": "O Simkl divide muitos anime em temporadas separadas que numeram os episódios de outra forma que o ShowSeek. Esses episódios só são adicionados quando podem ser colocados com exatidão; os restantes aparecem no fim para os adicionar.",
-      "safeTitle": "Os seus dados do ShowSeek mantêm-se",
+      "safeTitle": "Os seus dados do ShowSeek são mantidos",
       "safeDescription": "Nada do que já acompanha é removido, e os filmes e classificações que já estão no ShowSeek ficam como estão. Se o ficheiro tiver mais visualizações de um episódio do que o ShowSeek, as restantes são adicionadas como episódios revistos e o episódio fica com as datas do ficheiro."
     },
     "importingTitle": "Importando do Simkl",

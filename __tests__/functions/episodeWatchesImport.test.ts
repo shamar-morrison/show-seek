@@ -128,6 +128,21 @@ describe('mergeImportedPlays', () => {
     expect(Math.min(...added)).toBe(10_000 + 50);
   });
 
+  it('keeps the earliest play as the first watch of a new episode past the rewatch limit', () => {
+    const plays = Array.from({ length: 150 }, (_, index) => ({
+      id: index,
+      watchedAt: 10_000 + index,
+    }));
+    const merged = mergeImportedPlays([], plays)!;
+    expect(merged).toHaveLength(MAX_REWATCHES_PER_EPISODE + 1);
+    expect(planEpisodeWatches(merged).firstWatchedAt).toBe(10_000);
+    // The rest are the newest plays.
+    const rewatches = merged
+      .map((watch) => watch.watchedAt)
+      .filter((watchedAt) => watchedAt !== 10_000);
+    expect(Math.min(...rewatches)).toBe(10_000 + 50);
+  });
+
   it('ignores plays without a usable time', () => {
     expect(
       mergeImportedPlays(
