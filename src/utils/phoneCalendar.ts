@@ -25,24 +25,44 @@ export const isPhoneCalendarAvailable = (): boolean =>
   Platform.OS === 'android' && requireOptionalNativeModule('ExpoCalendar') !== null;
 
 /**
- * The all-day span of a TMDB date: UTC midnight to the next UTC midnight, the way Android
- * stores all-day events (so no time zone moves it to another day). Null for a malformed date.
+ * A TMDB date's year, month (1-12) and day, or null when it's malformed or impossible
+ * (2026-13-01, 2026-02-30): JavaScript dates roll those over into another date.
  */
-export function getAllDaySpan(date: string): { startDate: Date; endDate: Date } | null {
-  const match = TMDB_DATE.exec(date);
+function parseCalendarDate(date: string | null | undefined) {
+  const match = date ? TMDB_DATE.exec(date) : null;
   if (!match) return null;
-  const start = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  const startDate = new Date(start);
-  // Date.UTC rolls over impossible dates (2026-02-30); those aren't real release dates.
-  if (startDate.getUTCDate() !== Number(match[3])) return null;
-  return { startDate, endDate: new Date(start + DAY_MS) };
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
 }
 
-/** Whether a TMDB date is today or later, in local time (as reminders decide). */
+/**
+ * The all-day span of a TMDB date: UTC midnight to the next UTC midnight, the way Android
+ * stores all-day events (so no time zone moves it to another day). Null for a malformed or
+ * impossible date.
+ */
+export function getAllDaySpan(date: string): { startDate: Date; endDate: Date } | null {
+  const parsed = parseCalendarDate(date);
+  if (!parsed) return null;
+  const start = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
+  return { startDate: new Date(start), endDate: new Date(start + DAY_MS) };
+}
+
+/**
+ * Whether a TMDB date is today or later, in local time (as reminders decide). False for a
+ * malformed or impossible date, so no button is offered that couldn't add it.
+ */
 export function isUpcomingDate(date: string | null | undefined, now = new Date()): boolean {
-  const match = date ? TMDB_DATE.exec(date) : null;
-  if (!match) return false;
-  const release = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const parsed = parseCalendarDate(date);
+  if (!parsed) return false;
+  const release = new Date(parsed.year, parsed.month - 1, parsed.day);
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   return release >= today;

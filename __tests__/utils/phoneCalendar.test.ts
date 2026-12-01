@@ -77,6 +77,16 @@ describe('getAllDaySpan', () => {
     expect(getAllDaySpan('2026-12')).toBeNull();
     expect(getAllDaySpan('TBA')).toBeNull();
     expect(getAllDaySpan('2026-02-30')).toBeNull();
+    expect(getAllDaySpan('2026-13-01')).toBeNull();
+    expect(getAllDaySpan('2026-00-10')).toBeNull();
+  });
+
+  it('keeps leap days', () => {
+    expect(getAllDaySpan('2028-02-29')).toEqual({
+      startDate: new Date('2028-02-29T00:00:00.000Z'),
+      endDate: new Date('2028-03-01T00:00:00.000Z'),
+    });
+    expect(getAllDaySpan('2027-02-29')).toBeNull();
   });
 });
 
@@ -93,6 +103,13 @@ describe('isUpcomingDate', () => {
     expect(isUpcomingDate(null, now)).toBe(false);
     expect(isUpcomingDate('', now)).toBe(false);
     expect(isUpcomingDate('soon', now)).toBe(false);
+  });
+
+  it('is false for impossible dates, so no button is offered that would fail', () => {
+    const now = new Date(2026, 11, 5);
+    expect(isUpcomingDate('2099-02-30', now)).toBe(false);
+    expect(isUpcomingDate('2099-13-01', now)).toBe(false);
+    expect(isUpcomingDate('2028-02-29', now)).toBe(true);
   });
 });
 
