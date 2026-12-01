@@ -22,6 +22,8 @@ import { FullScreenLoading } from '@/src/components/ui/FullScreenLoading';
 import { BlurredText } from '@/src/components/ui/BlurredText';
 import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import { SpoilerImage } from '@/src/components/ui/SpoilerImage';
+import { AddToCalendarButton } from '@/src/components/reminder/AddToCalendarButton';
+import { buildEpisodeCalendarEvent } from '@/src/utils/phoneCalendar';
 import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import { getSpoilerSafeEpisodeTitle } from '@/src/utils/episodeSpoilers';
 import { SectionSeparator } from '@/src/components/ui/SectionSeparator';
@@ -1059,6 +1061,25 @@ export default function EpisodeDetailScreen() {
                   </>
                 )}
               </TouchableOpacity>
+
+              {/* Not aired yet: put its air date in the phone's calendar. */}
+              {!hasAired && !isWatched && episode?.air_date ? (
+                <AddToCalendarButton
+                  event={buildEpisodeCalendarEvent(
+                    {
+                      showName: displayShowTitle,
+                      seasonNumber,
+                      episodeNumber,
+                      episodeName: episode.name,
+                      airDate: episode.air_date,
+                      // The calendar shows it every day, so a reveal on this screen doesn't count.
+                      hideEpisodeName: spoilerProtection,
+                    },
+                    t
+                  )}
+                  onError={(message) => toastRef.current?.show(message)}
+                />
+              ) : null}
 
               {isWatched && (
                 <View style={styles.rewatchRow}>

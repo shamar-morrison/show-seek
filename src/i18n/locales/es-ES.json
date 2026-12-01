@@ -2680,5 +2680,15 @@
     "undoLogged_other": "{{count}} episodios marcados como vueltos a ver",
     "started": "Volviendo a ver {{name}}",
     "finished": "Terminaste de volver a ver {{name}}"
+  },
+  "phoneCalendar": {
+    "addToCalendar": "Añadir al calendario",
+    "addEpisodeToCalendar": "Añadir este episodio al calendario",
+    "addPremiereToCalendar": "Añadir el estreno al calendario",
+    "notes": "Añadido desde ShowSeek",
+    "episodeTitle": "{{show}} {{seasonEpisode}}",
+    "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
+    "failed": "No se pudo abrir tu app de calendario",
+    "seasonPremiereTitle": "{{show}} · Estreno de la {{season}}"
   }
 }

@@ -11,4 +11,5 @@ export type { TimingOption } from './ReminderTimingOptions';
 // Shared modal components
 export { BaseReminderModal } from './BaseReminderModal';
 export { ReminderActionButtons } from './ReminderActionButtons';
+export { AddToCalendarButton } from './AddToCalendarButton';
 export { useReminderModalStyles } from './reminderModalStyles';

@@ -28,6 +28,13 @@ const mockAddWatch = jest.fn();
 const mockDeleteWatch = jest.fn();
 const mockToastShow = jest.fn();
 let mockMarkAsWatchedModalProps: any = null;
+let mockCalendarButtonProps: any = null;
+jest.mock('@/src/components/reminder/AddToCalendarButton', () => ({
+  AddToCalendarButton: (props: any) => {
+    mockCalendarButtonProps = props;
+    return null;
+  },
+}));
 const mockUndoEpisodeChange = jest.fn();
 let mockPreferences: {
   showOriginalTitles: boolean;
@@ -485,6 +492,7 @@ describe('EpisodeDetailScreen', () => {
     mockIsWatched = false;
     mockWatchCount = 0;
     mockMarkAsWatchedModalProps = null;
+    mockCalendarButtonProps = null;
     mockAddWatch.mockResolvedValue('new-watch');
     mockDeleteWatch.mockResolvedValue(undefined);
     mockSeasonProgress = null;
@@ -724,6 +732,38 @@ describe('EpisodeDetailScreen', () => {
     expect(getByTestId('episode-favorite-action').props.disabled).toBe(false);
     expect(getByTestId('episode-favorite-action-icon')).toBeTruthy();
     expect(queryByTestId('episode-favorite-action-spinner')).toBeNull();
+  });
+
+  describe('Add to calendar', () => {
+    it('offers the air date of an episode that has not aired', () => {
+      setMockQueries({ air_date: '2999-01-01' });
+      render(<EpisodeDetailScreen />);
+
+      expect(mockCalendarButtonProps.event).toEqual({
+        title: 'Loaded Show S1E2 · Pilot',
+        date: '2999-01-01',
+        notes: 'Added from ShowSeek',
+      });
+    });
+
+    it("leaves the episode's name out under spoiler protection", () => {
+      mockPreferences = { ...mockPreferences, blurPlotSpoilers: true };
+      setMockQueries({ air_date: '2999-01-01' });
+      render(<EpisodeDetailScreen />);
+
+      expect(mockCalendarButtonProps.event.title).toBe('Loaded Show S1E2');
+    });
+
+    it('is not offered once the episode has aired, or when it is watched', () => {
+      setMockQueries();
+      render(<EpisodeDetailScreen />);
+      expect(mockCalendarButtonProps).toBeNull();
+
+      mockIsWatched = true;
+      setMockQueries({ air_date: '2999-01-01' });
+      render(<EpisodeDetailScreen />);
+      expect(mockCalendarButtonProps).toBeNull();
+    });
   });
 
   it('keeps a future episode locked when the unreleased watch preference is off', () => {

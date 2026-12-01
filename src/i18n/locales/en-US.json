@@ -2680,5 +2680,15 @@
     "undoLogged_other": "Marked {{count}} episodes as rewatched",
     "started": "Rewatching {{name}}",
     "finished": "Finished rewatching {{name}}"
+  },
+  "phoneCalendar": {
+    "addToCalendar": "Add to calendar",
+    "addEpisodeToCalendar": "Add this episode to calendar",
+    "addPremiereToCalendar": "Add premiere to calendar",
+    "notes": "Added from ShowSeek",
+    "episodeTitle": "{{show}} {{seasonEpisode}}",
+    "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
+    "failed": "Couldn't open your calendar app",
+    "seasonPremiereTitle": "{{show}} · {{season}} premiere"
   }
 }

@@ -6,6 +6,9 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockUseQuery = jest.fn();
 const mockIsAccountRequired = jest.fn(() => false);
+const mockCanCreateReminder = jest.fn(async () => true);
+let mockActionButtonsProps: any = {};
+let mockReminderModalProps: any = {};
 let mockMovieLoading = false;
 
 const mockMovie = {
@@ -177,7 +180,7 @@ jest.mock('@/src/hooks/useRatings', () => ({
 }));
 
 jest.mock('@/src/hooks/useReminders', () => ({
-  useCanCreateReminder: () => jest.fn(async () => true),
+  useCanCreateReminder: () => mockCanCreateReminder,
   useMediaReminder: () => ({ reminder: null, hasReminder: false, isLoading: false }),
   useCreateReminder: () => ({ mutateAsync: jest.fn() }),
   useCancelReminder: () => ({ mutateAsync: jest.fn() }),
@@ -231,7 +234,10 @@ jest.mock('@/src/components/NotesModal', () => {
   };
 });
 jest.mock('@/src/components/RatingModal', () => () => null);
-jest.mock('@/src/components/ReminderModal', () => () => null);
+jest.mock('@/src/components/ReminderModal', () => (props: any) => {
+  mockReminderModalProps = props;
+  return null;
+});
 jest.mock('@/src/hooks/useOpenShareCard', () => ({
   useOpenShareCard: () => jest.fn(),
 }));
@@ -316,7 +322,10 @@ jest.mock('@/src/components/detail/MarkAsWatchedButton', () => ({
   MarkAsWatchedButton: () => null,
 }));
 jest.mock('@/src/components/detail/MediaActionButtons', () => ({
-  MediaActionButtons: () => null,
+  MediaActionButtons: (props: any) => {
+    mockActionButtonsProps = props;
+    return null;
+  },
 }));
 jest.mock('@/src/components/detail/MediaDetailsInfo', () => ({ MediaDetailsInfo: () => null }));
 jest.mock('@/src/components/detail/OpenWithDrawer', () => () => null);
@@ -504,6 +513,61 @@ describe('MovieDetailScreen', () => {
       options.action.onPress();
     });
     expect(mockDeleteWatch).toHaveBeenCalledWith('watch-1');
+  });
+
+  describe('reminder sheet', () => {
+    afterEach(() => {
+      mockMovie.release_date = '2024-01-01';
+      mockIsAccountRequired.mockReturnValue(false);
+      mockCanCreateReminder.mockResolvedValue(true);
+    });
+
+    it('opens for everyone, with the release as a calendar event', () => {
+      mockMovie.release_date = '2099-05-01';
+      mockIsAccountRequired.mockReturnValue(true);
+      render(<MovieDetailScreen />);
+
+      act(() => mockActionButtonsProps.onReminder());
+
+      expect(mockReminderModalProps.visible).toBe(true);
+      expect(mockIsAccountRequired).not.toHaveBeenCalled();
+      expect(mockCanCreateReminder).not.toHaveBeenCalled();
+      expect(mockReminderModalProps.calendarEvent).toEqual({
+        title: 'Loaded Movie',
+        date: '2099-05-01',
+        notes: expect.any(String),
+      });
+    });
+
+    it('asks a guest to sign in when a reminder is set, closing the sheet', async () => {
+      mockMovie.release_date = '2099-05-01';
+      mockIsAccountRequired.mockReturnValue(true);
+      render(<MovieDetailScreen />);
+      act(() => mockActionButtonsProps.onReminder());
+
+      let allowed = true;
+      await act(async () => {
+        allowed = await mockReminderModalProps.onBeforeSet();
+      });
+
+      expect(allowed).toBe(false);
+      expect(mockReminderModalProps.visible).toBe(false);
+      expect(mockCanCreateReminder).not.toHaveBeenCalled();
+    });
+
+    it('checks the free reminder limit when a reminder is set', async () => {
+      mockMovie.release_date = '2099-05-01';
+      mockCanCreateReminder.mockResolvedValue(false);
+      render(<MovieDetailScreen />);
+
+      let allowed = true;
+      await act(async () => {
+        allowed = await mockReminderModalProps.onBeforeSet();
+      });
+
+      expect(allowed).toBe(false);
+      expect(mockCanCreateReminder).toHaveBeenCalledWith({ mediaType: 'movie', mediaId: 10 });
+    });
   });
 
   it('navigates to poster picker on poster press', () => {

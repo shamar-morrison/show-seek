@@ -1,4 +1,8 @@
 import { useEpisodeSpoilers } from '@/src/hooks/useSpoilerProtection';
+import {
+  buildEpisodeCalendarEvent,
+  buildSeasonPremiereCalendarEvent,
+} from '@/src/utils/phoneCalendar';
 import { getImageUrl, TMDB_IMAGE_SIZES, tmdbApi, type Season, type Video } from '@/src/api/tmdb';
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
 import { CastSection } from '@/src/components/detail/CastSection';
@@ -331,25 +335,19 @@ export default function TVDetailScreen() {
 
   const handleCloseSeasonAddToList = useCallback(() => setSeasonForList(null), []);
 
+  // The reminder sheet opens for everyone (it also holds Add to calendar); sign-in and the free
+  // reminder limit are checked when a reminder is set.
   const handleReminderPress = useCallback(() => {
+    setReminderModalVisible(true);
+  }, []);
+
+  const handleBeforeSetReminder = useCallback(async () => {
     if (isAccountRequired()) {
-      return;
+      setReminderModalVisible(false);
+      return false;
     }
-
-    void (async () => {
-      try {
-        const canOpenReminder = await canCreateReminder({ mediaType: 'tv', mediaId: tvId });
-        if (!canOpenReminder) {
-          return;
-        }
-
-        setReminderModalVisible(true);
-      } catch (error) {
-        console.error('[TVDetailScreen] Failed to validate reminder limit:', error);
-        handleToast(error instanceof Error ? error.message : t('reminder.failedToSet'));
-      }
-    })();
-  }, [canCreateReminder, handleToast, isAccountRequired, t, tvId]);
+    return canCreateReminder({ mediaType: 'tv', mediaId: tvId });
+  }, [canCreateReminder, isAccountRequired, tvId]);
 
   const {
     nextEpisodeInfo: originalNextEpisode,
@@ -890,6 +888,36 @@ export default function TVDetailScreen() {
             onSetReminder={handleSetReminder}
             onCancelReminder={handleCancelReminder}
             onShowToast={(message) => toastRef.current?.show(message)}
+            onBeforeSet={handleBeforeSetReminder}
+            calendarEvents={{
+              episode: effectiveNextEpisode?.airDate
+                ? buildEpisodeCalendarEvent(
+                    {
+                      showName: displayShowTitle,
+                      seasonNumber: effectiveNextEpisode.seasonNumber,
+                      episodeNumber: effectiveNextEpisode.episodeNumber,
+                      episodeName: effectiveNextEpisode.episodeName,
+                      airDate: effectiveNextEpisode.airDate,
+                      hideEpisodeName: isEpisodeHidden(
+                        effectiveNextEpisode.seasonNumber,
+                        effectiveNextEpisode.episodeNumber
+                      ),
+                    },
+                    t
+                  )
+                : null,
+              seasonPremiere:
+                nextSeasonAirDate && nextSeasonNumber
+                  ? buildSeasonPremiereCalendarEvent(
+                      {
+                        showName: displayShowTitle,
+                        seasonNumber: nextSeasonNumber,
+                        airDate: nextSeasonAirDate,
+                      },
+                      t
+                    )
+                  : null,
+            }}
           />
           <NoteModal ref={noteSheetRef} />
           <ListActionsModal ref={personFavoriteSheetRef} actions={personFavoriteActions} />

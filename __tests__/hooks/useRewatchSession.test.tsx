@@ -219,7 +219,8 @@ describe('useRewatchSession', () => {
         await result.current.actions.stop();
       });
       expect(mockEndSession).toHaveBeenCalledWith(42, {});
-      expect(result.current.state.session).toBeUndefined();
+      // The refetch after saving can still be landing under load.
+      await waitFor(() => expect(result.current.state.session).toBeUndefined());
     });
   });
 

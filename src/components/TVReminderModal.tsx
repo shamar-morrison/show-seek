@@ -1,5 +1,6 @@
 import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import {
+  AddToCalendarButton,
   BaseReminderModal,
   DevModeBanner,
   EPISODE_TIMING_OPTIONS,
@@ -21,6 +22,7 @@ import {
 } from '@/src/constants/theme';
 import { NextEpisodeInfo, ReminderTiming, TVReminderFrequency } from '@/src/types/reminder';
 import { formatTmdbDate, parseTmdbDate } from '@/src/utils/dateUtils';
+import type { PhoneCalendarEvent } from '@/src/utils/phoneCalendar';
 import {
   isFreemiumLimitError,
   isPremiumStatusPendingError,
@@ -66,6 +68,16 @@ interface TVReminderModalProps {
   ) => Promise<void>;
   onCancelReminder: () => Promise<void>;
   onShowToast?: (message: string) => void;
+  /**
+   * Checks before setting a reminder (sign-in, the free reminder limit). Returning false stops
+   * quietly: the check has already told the user why.
+   */
+  onBeforeSet?: () => Promise<boolean> | boolean;
+  /** The next episode and next season premiere as phone calendar events, for Add to calendar. */
+  calendarEvents?: {
+    episode?: PhoneCalendarEvent | null;
+    seasonPremiere?: PhoneCalendarEvent | null;
+  };
 }
 
 export default function TVReminderModal({
@@ -84,6 +96,8 @@ export default function TVReminderModal({
   onSetReminder,
   onCancelReminder,
   onShowToast,
+  onBeforeSet,
+  calendarEvents,
 }: TVReminderModalProps) {
   const { t } = useTranslation();
   const { enabled: hideEpisodeTitle } = useSpoilerProtection();
@@ -153,6 +167,7 @@ export default function TVReminderModal({
   const handleSetReminder = async () => {
     try {
       setIsLoading(true);
+      if (onBeforeSet && !(await onBeforeSet())) return;
       await onSetReminder(selectedTiming, selectedFrequency, nextEpisode);
       onShowToast?.(t('reminder.setSuccess'));
       onClose();
@@ -419,6 +434,23 @@ export default function TVReminderModal({
           onCancel={handleCancelReminder}
         />
       )}
+
+      {/* The release the reminder is for: the next episode, or the season premiere. It's one
+          event, so the label says which (later episodes aren't added). */}
+      <AddToCalendarButton
+        event={
+          selectedFrequency === 'every_episode'
+            ? calendarEvents?.episode
+            : calendarEvents?.seasonPremiere
+        }
+        label={
+          selectedFrequency === 'every_episode'
+            ? t('phoneCalendar.addEpisodeToCalendar')
+            : t('phoneCalendar.addPremiereToCalendar')
+        }
+        onError={onShowToast}
+        style={{ marginTop: SPACING.m }}
+      />
     </BaseReminderModal>
   );
 }

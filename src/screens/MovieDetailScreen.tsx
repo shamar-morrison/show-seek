@@ -47,6 +47,7 @@ import { LIST_MEMBERSHIP_INDEX_QUERY_KEY } from '@/src/constants/queryKeys';
 import { ACTIVE_OPACITY, COLORS } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { buildMovieCalendarEvent } from '@/src/utils/phoneCalendar';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useRegion } from '@/src/context/RegionProvider';
 import { useCurrentTab } from '@/src/context/TabContext';
@@ -107,14 +108,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Animated,
-  RefreshControl,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Animated, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Check if a movie can have a reminder (has a future release date)
@@ -416,25 +410,19 @@ export default function MovieDetailScreen() {
     navigateTo(`/movie/${movieId}/poster-picker`);
   }, [isAccountRequired, movieId, navigateTo]);
 
+  // The reminder sheet opens for everyone (it also holds Add to calendar); sign-in and the free
+  // reminder limit are checked when a reminder is set.
   const handleReminderPress = useCallback(() => {
+    setReminderModalVisible(true);
+  }, []);
+
+  const handleBeforeSetReminder = useCallback(async () => {
     if (isAccountRequired()) {
-      return;
+      setReminderModalVisible(false);
+      return false;
     }
-
-    void (async () => {
-      try {
-        const canOpenReminder = await canCreateReminder({ mediaType: 'movie', mediaId: movieId });
-        if (!canOpenReminder) {
-          return;
-        }
-
-        setReminderModalVisible(true);
-      } catch (error) {
-        console.error('[MovieDetailScreen] Failed to validate reminder limit:', error);
-        toastRef.current?.show(error instanceof Error ? error.message : t('reminder.failedToSet'));
-      }
-    })();
-  }, [canCreateReminder, isAccountRequired, movieId, t]);
+    return canCreateReminder({ mediaType: 'movie', mediaId: movieId });
+  }, [canCreateReminder, isAccountRequired, movieId]);
 
   // Progressive rendering: defer heavy component tree by one tick on cache hit
   const { isReady } = useProgressiveRender();
@@ -1187,6 +1175,18 @@ export default function MovieDetailScreen() {
             onSetReminder={handleSetReminder}
             onCancelReminder={handleCancelReminder}
             onShowToast={(message) => toastRef.current?.show(message)}
+            onBeforeSet={handleBeforeSetReminder}
+            calendarEvent={
+              displayReleaseDate || movie.release_date
+                ? buildMovieCalendarEvent(
+                    {
+                      title: displayMovieTitle,
+                      releaseDate: displayReleaseDate || movie.release_date,
+                    },
+                    t
+                  )
+                : null
+            }
           />
           <NoteModal ref={noteSheetRef} />
           <ListActionsModal ref={personFavoriteSheetRef} actions={personFavoriteActions} />

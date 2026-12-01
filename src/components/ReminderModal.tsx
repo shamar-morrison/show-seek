@@ -1,4 +1,5 @@
 import {
+  AddToCalendarButton,
   BaseReminderModal,
   DevModeBanner,
   MOVIE_TIMING_OPTIONS,
@@ -9,7 +10,8 @@ import {
   ReminderWarningBanner,
   useReminderModalStyles,
 } from '@/src/components/reminder';
-import { COLORS } from '@/src/constants/theme';
+import { COLORS, SPACING } from '@/src/constants/theme';
+import type { PhoneCalendarEvent } from '@/src/utils/phoneCalendar';
 import { ReminderTiming } from '@/src/types/reminder';
 import { formatTmdbDate } from '@/src/utils/dateUtils';
 import {
@@ -35,6 +37,13 @@ interface ReminderModalProps {
   onSetReminder: (timing: ReminderTiming) => Promise<void>;
   onCancelReminder: () => Promise<void>;
   onShowToast?: (message: string) => void;
+  /**
+   * Checks before setting a reminder (sign-in, the free reminder limit). Returning false stops
+   * quietly: the check has already told the user why.
+   */
+  onBeforeSet?: () => Promise<boolean> | boolean;
+  /** The release as a phone calendar event, for Add to calendar. */
+  calendarEvent?: PhoneCalendarEvent | null;
 }
 
 export default function ReminderModal({
@@ -47,6 +56,8 @@ export default function ReminderModal({
   onSetReminder,
   onCancelReminder,
   onShowToast,
+  onBeforeSet,
+  calendarEvent,
 }: ReminderModalProps) {
   const { t } = useTranslation();
   const sharedStyles = useReminderModalStyles();
@@ -91,6 +102,7 @@ export default function ReminderModal({
   const handleSetReminder = async () => {
     try {
       setIsLoading(true);
+      if (onBeforeSet && !(await onBeforeSet())) return;
       await onSetReminder(selectedTiming);
       onShowToast?.(t('reminder.setSuccess'));
       onClose();
@@ -187,6 +199,12 @@ export default function ReminderModal({
         isUpdateDisabled={selectedTiming === currentTiming}
         onSet={handleSetReminder}
         onCancel={handleCancelReminder}
+      />
+
+      <AddToCalendarButton
+        event={calendarEvent}
+        onError={onShowToast}
+        style={{ marginTop: SPACING.m }}
       />
     </BaseReminderModal>
   );

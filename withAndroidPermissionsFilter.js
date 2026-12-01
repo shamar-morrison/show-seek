@@ -22,6 +22,10 @@ const withAndroidPermissionsFilter = (config) => {
       'android.permission.READ_MEDIA_VIDEO',
       'android.permission.READ_MEDIA_AUDIO',
       'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      // Add to calendar opens the calendar app's own new-event screen, which needs no access to
+      // the user's calendars (docs/add-to-calendar-plan.md).
+      'android.permission.READ_CALENDAR',
+      'android.permission.WRITE_CALENDAR',
     ];
 
     permissionsToRemove.forEach((permissionName) => {

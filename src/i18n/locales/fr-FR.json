@@ -2680,5 +2680,15 @@
     "undoLogged_other": "{{count}} épisodes marqués comme revus",
     "started": "Revisionnage de {{name}}",
     "finished": "Revisionnage de {{name}} terminé"
+  },
+  "phoneCalendar": {
+    "addToCalendar": "Ajouter au calendrier",
+    "addEpisodeToCalendar": "Ajouter cet épisode au calendrier",
+    "addPremiereToCalendar": "Ajouter la première au calendrier",
+    "notes": "Ajouté depuis ShowSeek",
+    "episodeTitle": "{{show}} {{seasonEpisode}}",
+    "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
+    "failed": "Impossible d’ouvrir votre application de calendrier",
+    "seasonPremiereTitle": "{{show}} · Première de la {{season}}"
   }
 }

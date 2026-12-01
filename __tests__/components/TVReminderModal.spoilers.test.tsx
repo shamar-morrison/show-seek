@@ -2,6 +2,7 @@ import { render } from '@testing-library/react-native';
 import React from 'react';
 
 let mockSpoilerProtection = false;
+let mockCalendarButtonProps: any = null;
 
 jest.mock('@/src/hooks/useSpoilerProtection', () => ({
   useSpoilerProtection: () => ({ enabled: mockSpoilerProtection }),
@@ -32,6 +33,10 @@ jest.mock('@/src/components/reminder', () => {
   const actual = jest.requireActual('@/src/components/reminder/constants');
   return {
     ...actual,
+    AddToCalendarButton: (props: any) => {
+      mockCalendarButtonProps = props;
+      return null;
+    },
     BaseReminderModal: ({ children }: { children: React.ReactNode }) =>
       React.createElement(React.Fragment, null, children),
     DevModeBanner: () => null,
@@ -79,5 +84,49 @@ describe('TVReminderModal spoiler protection', () => {
 
     expect(getByText('Next episode: S2E5')).toBeTruthy();
     expect(queryByText(/The Twist/)).toBeNull();
+  });
+});
+
+describe('TVReminderModal Add to calendar', () => {
+  const episode = { title: 'Test Show S2E5', date: '2099-01-01', notes: 'n' };
+  const premiere = { title: 'Test Show · Season 3 premiere', date: '2099-03-01', notes: 'n' };
+
+  it('adds the next episode only, and says so', () => {
+    render(
+      <TVReminderModal
+        visible
+        onClose={jest.fn()}
+        tvTitle="Test Show"
+        nextEpisode={{ seasonNumber: 2, episodeNumber: 5, episodeName: 'X', airDate: '2099-01-01' }}
+        nextSeasonAirDate="2099-03-01"
+        nextSeasonNumber={3}
+        onSetReminder={jest.fn()}
+        onCancelReminder={jest.fn()}
+        calendarEvents={{ episode, seasonPremiere: premiere }}
+      />
+    );
+
+    expect(mockCalendarButtonProps.event).toEqual(episode);
+    expect(mockCalendarButtonProps.label).toBe('phoneCalendar.addEpisodeToCalendar');
+  });
+
+  it('adds the season premiere for a premiere reminder', () => {
+    render(
+      <TVReminderModal
+        visible
+        onClose={jest.fn()}
+        tvTitle="Test Show"
+        nextEpisode={null}
+        nextSeasonAirDate="2099-03-01"
+        nextSeasonNumber={3}
+        currentFrequency="season_premiere"
+        onSetReminder={jest.fn()}
+        onCancelReminder={jest.fn()}
+        calendarEvents={{ episode: null, seasonPremiere: premiere }}
+      />
+    );
+
+    expect(mockCalendarButtonProps.event).toEqual(premiere);
+    expect(mockCalendarButtonProps.label).toBe('phoneCalendar.addPremiereToCalendar');
   });
 });

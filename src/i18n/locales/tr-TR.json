@@ -2680,5 +2680,15 @@
     "undoLogged_other": "{{count}} bölüm tekrar izlendi olarak işaretlendi",
     "started": "{{name}} tekrar izleniyor",
     "finished": "{{name}} tekrar izlemesi bitti"
+  },
+  "phoneCalendar": {
+    "addToCalendar": "Takvime ekle",
+    "addEpisodeToCalendar": "Bu bölümü takvime ekle",
+    "addPremiereToCalendar": "Prömiyeri takvime ekle",
+    "notes": "ShowSeek'ten eklendi",
+    "episodeTitle": "{{show}} {{seasonEpisode}}",
+    "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
+    "failed": "Takvim uygulaman açılamadı",
+    "seasonPremiereTitle": "{{show}} · {{season}} prömiyeri"
   }
 }

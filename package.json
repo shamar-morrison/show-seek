@@ -34,6 +34,7 @@
     "expo": "~54.0.25",
     "expo-blur": "~15.0.7",
     "expo-build-properties": "~1.0.10",
+    "expo-calendar": "~15.0.8",
     "expo-clipboard": "^8.0.7",
     "expo-constants": "~18.0.11",
     "expo-dev-client": "^6.0.20",

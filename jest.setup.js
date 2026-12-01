@@ -120,6 +120,12 @@ jest.mock('expo-linear-gradient', () => {
 });
 
 // Mock expo-updates
+// The `expo` package's setup code can't run under Jest. Only native-module lookups are used from
+// it (src/utils/phoneCalendar.ts); no optional module is present unless a test says so.
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: jest.fn(() => null),
+}));
+
 jest.mock('expo-updates', () => ({
   reloadAsync: jest.fn(() => Promise.resolve()),
 }));
