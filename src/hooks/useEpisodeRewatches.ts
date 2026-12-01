@@ -33,7 +33,7 @@ const getUserId = () => {
 const getEpisodeKey = (seasonNumber: number, episodeNumber: number) =>
   `${seasonNumber}_${episodeNumber}`;
 
-const rewatchesQueryOptions = (userId: string | undefined, tvShowId: number) => ({
+export const rewatchesQueryOptions = (userId: string | undefined, tvShowId: number) => ({
   queryKey: getShowRewatchesQueryKey(userId, tvShowId),
   queryFn: () => episodeRewatchService.getShowRewatches(tvShowId),
   staleTime: READ_QUERY_CACHE_WINDOWS.statusStaleTimeMs,
@@ -86,7 +86,7 @@ interface OptimisticContext {
 }
 
 /** The cache as it will be once a change is saved. */
-const applyOptimistically = (
+export const applyEpisodeWatchesOptimistically = (
   queryClient: QueryClient,
   userId: string | undefined,
   params: ApplyEpisodeWatchesParams
@@ -155,7 +155,7 @@ export const useEpisodeWatchActions = (
         previousTracking: queryClient.getQueryData(trackingKey),
         previousRewatches: queryClient.getQueryData(rewatchesKey),
       };
-      applyOptimistically(queryClient, userId, params);
+      applyEpisodeWatchesOptimistically(queryClient, userId, params);
       return context;
     },
     onError: (_error, _params, context) => {

@@ -1,6 +1,7 @@
 import i18n from '../i18n';
 import type { TVShowEpisodeTracking, WatchedEpisode } from '../types/episodeTracking';
 
+import { sanitizeRewatchSession } from '../utils/rewatchSession';
 import { compareAddedAt, toMillis } from '../utils/timestamps';
 
 export { compareAddedAt, toMillis };
@@ -27,6 +28,12 @@ const getStringOrNull = (value: unknown): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+/** The stored rewatch session as metadata fields, when it's well-formed. */
+const withRewatchSession = (raw: unknown) => {
+  const rewatchSession = sanitizeRewatchSession(raw);
+  return rewatchSession ? { rewatchSession } : {};
+};
+
 const getNonEmptyString = (value: unknown): string | null => {
   if (typeof value !== 'string') {
     return null;
@@ -36,7 +43,9 @@ const getNonEmptyString = (value: unknown): string | null => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
-const parseEpisodeKey = (episodeKey: string): { seasonNumber: number; episodeNumber: number } | null => {
+const parseEpisodeKey = (
+  episodeKey: string
+): { seasonNumber: number; episodeNumber: number } | null => {
   const match = EPISODE_KEY_PATTERN.exec(episodeKey);
   if (!match) {
     return null;
@@ -60,8 +69,12 @@ export function normalizeEpisodeTrackingDoc(
   }
 
   const docData = raw as Record<string, unknown>;
-  const rawEpisodes = isRecord(docData.episodes) ? (docData.episodes as Record<string, unknown>) : {};
-  const rawMetadata = isRecord(docData.metadata) ? (docData.metadata as Record<string, unknown>) : {};
+  const rawEpisodes = isRecord(docData.episodes)
+    ? (docData.episodes as Record<string, unknown>)
+    : {};
+  const rawMetadata = isRecord(docData.metadata)
+    ? (docData.metadata as Record<string, unknown>)
+    : {};
   const fallbackTvShowId = toInteger(docId);
 
   const episodes: Record<string, WatchedEpisode> = {};
@@ -120,6 +133,7 @@ export function normalizeEpisodeTrackingDoc(
         ? { hiddenFromProgress: rawMetadata.hiddenFromProgress }
         : {}),
       ...(rawMetadata.hasRewatches === true ? { hasRewatches: true } : {}),
+      ...withRewatchSession(rawMetadata.rewatchSession),
     },
   };
 }

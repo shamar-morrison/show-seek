@@ -41,6 +41,11 @@ export interface EpisodeItemProps {
   onRevealSpoiler?: () => void;
   /** Times this episode was watched (first watch plus rewatches); 0 when unwatched. */
   watchCount?: number;
+  /**
+   * In a rewatch, a watched episode is ticked once it's rewatched: `rewatched`, or `pending`
+   * (watched before, not yet rewatched). The button then logs or takes back a rewatch.
+   */
+  rewatchState?: 'rewatched' | 'pending';
 }
 
 export const EpisodeItem = memo<EpisodeItemProps>(
@@ -60,10 +65,14 @@ export const EpisodeItem = memo<EpisodeItemProps>(
     isSpoilerHidden = false,
     onRevealSpoiler,
     watchCount = 0,
+    rewatchState,
   }) => {
     const styles = useSeasonScreenStyles();
     const { accentColor } = useAccentColor();
     const stillUrl = getImageUrl(episode.still_path, TMDB_IMAGE_SIZES.backdrop.small);
+    const inRewatch = isWatched && rewatchState !== undefined;
+    // Ticked: watched, or in a rewatch, rewatched.
+    const isTicked = inRewatch ? rewatchState === 'rewatched' : isWatched;
     const canToggleWatched = isWatched || hasAired || allowUnreleasedEpisodeWatches;
     const isDisabled = isPending || disableWatchButton || !canToggleWatched;
 
@@ -74,7 +83,11 @@ export const EpisodeItem = memo<EpisodeItemProps>(
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-      if (!isWatched) {
+      if (inRewatch) {
+        // Logs a rewatch, or takes back this rewatch's watch; the episode stays watched.
+        if (isTicked) onMarkUnwatched();
+        else onMarkWatched();
+      } else if (!isWatched) {
         onMarkWatched();
       } else if (watchCount > 1) {
         // Unwatching removes every watch, so say so first.
@@ -89,7 +102,7 @@ export const EpisodeItem = memo<EpisodeItemProps>(
       } else {
         onMarkUnwatched();
       }
-    }, [isDisabled, isWatched, onMarkWatched, onMarkUnwatched, t, watchCount]);
+    }, [inRewatch, isDisabled, isTicked, isWatched, onMarkWatched, onMarkUnwatched, t, watchCount]);
 
     return (
       <View style={styles.episodeCard}>
@@ -97,13 +110,21 @@ export const EpisodeItem = memo<EpisodeItemProps>(
         <TouchableOpacity activeOpacity={ACTIVE_OPACITY} onPress={onPress}>
           <View style={styles.episodeStillContainer}>
             {isWatched && (
-              <View style={styles.watchedOverlay}>
-                <AppIcon icon={Tick02Icon} size={24} color={COLORS.success} />
+              <View
+                style={styles.watchedOverlay}
+                testID={`episode-watched-tick-${episode.season_number}-${episode.episode_number}`}
+              >
+                {/* Watched before but not yet rewatched: a faint tick. */}
+                <AppIcon
+                  icon={Tick02Icon}
+                  size={24}
+                  color={isTicked ? COLORS.success : COLORS.textSecondary}
+                />
               </View>
             )}
             <SpoilerImage
               source={{ uri: stillUrl }}
-              style={[styles.episodeStill, isWatched && styles.episodeStillWatched]}
+              style={[styles.episodeStill, isTicked && styles.episodeStillWatched]}
               contentFit="cover"
               hidden={isSpoilerHidden}
               onReveal={onRevealSpoiler}
@@ -200,22 +221,27 @@ export const EpisodeItem = memo<EpisodeItemProps>(
         <TouchableOpacity
           style={[
             styles.watchButton,
-            isWatched && styles.watchedButton,
+            isTicked && styles.watchedButton,
             isDisabled && styles.disabledButton,
           ]}
           onPress={handleWatchToggle}
           disabled={isDisabled}
           activeOpacity={ACTIVE_OPACITY}
+          testID={`episode-watch-button-${episode.season_number}-${episode.episode_number}`}
         >
           {isPending ? (
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
             <Text style={styles.watchButtonText}>
-              {isWatched
-                ? t('media.markAsUnwatched')
-                : !hasAired && !allowUnreleasedEpisodeWatches
-                  ? t('media.notYetAired')
-                  : t('media.markAsWatched')}
+              {inRewatch
+                ? isTicked
+                  ? t('rewatchSession.rewatched')
+                  : t('rewatchSession.markRewatched')
+                : isWatched
+                  ? t('media.markAsUnwatched')
+                  : !hasAired && !allowUnreleasedEpisodeWatches
+                    ? t('media.notYetAired')
+                    : t('media.markAsWatched')}
             </Text>
           )}
         </TouchableOpacity>

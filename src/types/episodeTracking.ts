@@ -1,3 +1,5 @@
+import type { RewatchSession } from '@/functions/src/shared/rewatchSession';
+
 /**
  * Episode Tracking Types
  *
@@ -44,6 +46,11 @@ export interface EpisodeTrackingMetadata {
    * set after the last rewatch is removed. See src/types/episodeRewatches.ts.
    */
   hasRewatches?: boolean;
+  /**
+   * The show (or one season) being rewatched, followed by Watch Progress until every aired
+   * episode in it is rewatched. See docs/season-rewatch-plan.md.
+   */
+  rewatchSession?: RewatchSession;
 }
 
 /**
@@ -135,4 +142,16 @@ export interface InProgressShow {
     title: string;
   };
   nextEpisode: NextEpisodeState;
+  /**
+   * Set while the show (or one season) is being rewatched: `nextEpisode`, `percentage` and
+   * `timeRemaining` then follow the rewatch.
+   */
+  rewatch?: {
+    /** The season being rewatched; absent for the whole show. */
+    season?: number;
+    /** Aired episodes in the rewatch done so far. */
+    done: number;
+    /** Aired episodes in the rewatch. */
+    total: number;
+  };
 }

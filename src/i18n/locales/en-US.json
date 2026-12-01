@@ -1903,17 +1903,13 @@
   },
   "whatsNew": {
     "title": "What's New in ShowSeek?",
-    "manualOrder": {
-      "title": "Put your lists in order",
-      "description": "Rank custom lists and Favorites by hand. Open a list's ⋯ menu, tap Reorder and drag titles into place, or move one straight to a position. The list then shows in Custom order."
+    "rewatchSession": {
+      "title": "Rewatch a show or a season",
+      "description": "Going through a show again? On its Seasons screen, tap the tick of a season you've watched, or the rewatch button at the top for the whole show, and choose Rewatch. Watch Progress follows your rewatch episode by episode, and Stremio logs it as you play."
     },
-    "listGridCard": {
-      "title": "Share your list as a grid",
-      "description": "Share Card now shows what's in your list: its posters in order, numbered like a ranking. Find it in the list's ⋯ menu. Rather send the titles? Tap Share as text."
-    },
-    "undo": {
-      "title": "Undo a slip",
-      "description": "Unwatched an episode by mistake, or took a title off a list? Tap Undo on the message that pops up and everything goes back as it was, watch dates included."
+    "importRewatches": {
+      "title": "Imports keep your rewatches",
+      "description": "Trakt, TV Time and Simkl imports now bring every time you watched an episode, not just the latest, when your export includes them. Each episode shows how many times you've watched it, with every date."
     }
   },
   "posterPicker": {
@@ -2474,6 +2470,7 @@
     "caughtUp": "Caught up",
     "seriesComplete": "Series complete",
     "next": "Next",
+    "rewatching": "Rewatching",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}}h left",
     "timeRemainingHoursMinutes": "{{hours}}h {{minutes}}m left",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Tap to reveal",
     "reveal": "Reveal spoilers",
     "titleHidden": "Title hidden"
+  },
+  "rewatchSession": {
+    "wholeShow": "Whole show",
+    "progress": "{{done}} of {{total}} episodes",
+    "options": "Rewatch options",
+    "changeStartDate": "Change start date",
+    "stop": "Stop rewatching",
+    "stopTitle": "Stop rewatching?",
+    "stopMessage": "Every rewatch you logged stays.",
+    "rewatched": "Rewatched",
+    "markRewatched": "Mark as rewatched",
+    "rewatchSeason": "Rewatch season",
+    "rewatchShow": "Rewatch show",
+    "rewatchShowTitle": "Rewatch {{show}}?",
+    "rewatchShowMessage": "Watch Progress follows your rewatch from the first episode. Episodes you tick from now on count as rewatched.",
+    "rewatchSeasonTitle": "Rewatch {{seasonName}}?",
+    "seasonMenuMessage": "You've watched every episode of {{seasonName}}. Rewatch it to follow it in Watch Progress, or unmark all its episodes.",
+    "replaceMessage": "This replaces your current rewatch ({{current}}).",
+    "markSeasonTitle": "Mark season as rewatched?",
+    "markSeasonMessage": "Logs a rewatch of the {{count}} episodes of {{seasonName}} you haven't rewatched yet.",
+    "markSeasonMessage_one": "Logs a rewatch of the {{count}} episode of {{seasonName}} you haven't rewatched yet.",
+    "markSeasonMessage_other": "Logs a rewatch of the {{count}} episodes of {{seasonName}} you haven't rewatched yet.",
+    "undoLogged": "Marked {{count}} episodes as rewatched",
+    "undoLogged_one": "Marked {{count}} episode as rewatched",
+    "undoLogged_other": "Marked {{count}} episodes as rewatched",
+    "started": "Rewatching {{name}}",
+    "finished": "Finished rewatching {{name}}"
   }
 }

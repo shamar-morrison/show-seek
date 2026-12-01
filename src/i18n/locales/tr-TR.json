@@ -1903,17 +1903,13 @@
   },
   "whatsNew": {
     "title": "ShowSeek'te neler yeni?",
-    "manualOrder": {
-      "title": "Listelerini istediğin gibi sırala",
-      "description": "Özel listelerini ve Favorilerini elle sırala. Bir listenin ⋯ menüsünü aç, Yeniden sırala'ya dokun ve başlıkları sürükle ya da birini doğrudan bir sıraya taşı. Liste artık Özel sıralama ile görünür."
+    "rewatchSession": {
+      "title": "Bir diziyi ya da sezonu tekrar izle",
+      "description": "Bir diziye yeniden mi başlıyorsun? Sezonlar ekranında izlediğin bir sezonun onay işaretine ya da tüm dizi için üstteki tekrar izle düğmesine dokun ve tekrar izlemeyi seç. İzleme ilerlemesi tekrar izlemeni bölüm bölüm takip eder, Stremio da oynattıkça kaydeder."
     },
-    "listGridCard": {
-      "title": "Listeni ızgara olarak paylaş",
-      "description": "Paylaşım kartı artık listende ne olduğunu gösteriyor: posterleri sırayla, bir sıralama gibi numaralı. Listenin ⋯ menüsünde bulabilirsin. Başlıkları göndermeyi mi tercih edersin? Metin olarak paylaş'a dokun."
-    },
-    "undo": {
-      "title": "Bir hatayı geri al",
-      "description": "Bir bölümü yanlışlıkla izlenmedi mi yaptın ya da bir listeden başlık mı çıkardın? Çıkan mesajdaki Geri al'a dokun; izleme tarihleri dahil her şey eski haline döner."
+    "importRewatches": {
+      "title": "İçe aktarmalar tekrar izlemelerini getirir",
+      "description": "Trakt, TV Time ve Simkl içe aktarmaları artık bir bölümün yalnızca en sonunu değil, her izleyişini getirir (dışa aktarman bunları içeriyorsa). Her bölüm kaç kez izlediğini tüm tarihleriyle gösterir."
     }
   },
   "posterPicker": {
@@ -2474,6 +2470,7 @@
     "caughtUp": "Güncel",
     "seriesComplete": "Dizi tamamlandı",
     "next": "Sonraki",
+    "rewatching": "Tekrar izleniyor",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}}s kaldı",
     "timeRemainingHoursMinutes": "{{hours}}s {{minutes}}d kaldı",
@@ -2589,7 +2586,7 @@
       },
       "hideShows": {
         "title": "İzleme ilerlemenizi düzenleyin",
-        "description": "İzleme İlerlemesi'nde bir diziye uzun basarak dizileri seçin ve gizleyin."
+        "description": "İzleme ilerlemesi'nde bir diziye uzun basarak dizileri seçin ve gizleyin."
       },
       "removeRatings": {
         "title": "Puanları toplu kaldırın",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Görmek için dokun",
     "reveal": "Sürprizleri göster",
     "titleHidden": "Başlık gizli"
+  },
+  "rewatchSession": {
+    "wholeShow": "Tüm dizi",
+    "progress": "{{done}} / {{total}} bölüm",
+    "options": "Tekrar izleme seçenekleri",
+    "changeStartDate": "Başlangıç tarihini değiştir",
+    "stop": "Tekrar izlemeyi bırak",
+    "stopTitle": "Tekrar izleme bırakılsın mı?",
+    "stopMessage": "Kaydettiğin tüm tekrar izlemeler kalır.",
+    "rewatched": "Tekrar izlendi",
+    "markRewatched": "Tekrar izlendi olarak işaretle",
+    "rewatchSeason": "Sezonu tekrar izle",
+    "rewatchShow": "Diziyi tekrar izle",
+    "rewatchShowTitle": "{{show}} tekrar izlensin mi?",
+    "rewatchShowMessage": "İzleme ilerlemesi tekrar izlemeni ilk bölümden itibaren takip eder. Bundan sonra işaretlediğin bölümler tekrar izlenmiş sayılır.",
+    "rewatchSeasonTitle": "{{seasonName}} tekrar izlensin mi?",
+    "seasonMenuMessage": "{{seasonName}} bölümlerinin hepsini izledin. İzleme ilerlemesi'nde takip etmek için tekrar izle ya da tüm bölümlerin işaretini kaldır.",
+    "replaceMessage": "Bu, şu anki tekrar izlemenin ({{current}}) yerini alır.",
+    "markSeasonTitle": "Sezon tekrar izlendi olarak işaretlensin mi?",
+    "markSeasonMessage": "{{seasonName}} sezonunda henüz tekrar izlemediğin {{count}} bölüm kaydedilir.",
+    "markSeasonMessage_one": "{{seasonName}} sezonunda henüz tekrar izlemediğin {{count}} bölüm kaydedilir.",
+    "markSeasonMessage_other": "{{seasonName}} sezonunda henüz tekrar izlemediğin {{count}} bölüm kaydedilir.",
+    "undoLogged": "{{count}} bölüm tekrar izlendi olarak işaretlendi",
+    "undoLogged_one": "{{count}} bölüm tekrar izlendi olarak işaretlendi",
+    "undoLogged_other": "{{count}} bölüm tekrar izlendi olarak işaretlendi",
+    "started": "{{name}} tekrar izleniyor",
+    "finished": "{{name}} tekrar izlemesi bitti"
   }
 }

@@ -21,6 +21,21 @@ jest.mock('@/src/services/EpisodeTrackingService', () => ({
   },
 }));
 
+const mockGetShowRewatches = jest.fn();
+const mockEndSession = jest.fn();
+
+jest.mock('@/src/services/EpisodeRewatchService', () => ({
+  episodeRewatchService: {
+    getShowRewatches: (...args: unknown[]) => mockGetShowRewatches(...args),
+  },
+}));
+
+jest.mock('@/src/services/RewatchSessionService', () => ({
+  rewatchSessionService: {
+    endSession: (...args: unknown[]) => mockEndSession(...args),
+  },
+}));
+
 jest.mock('@/src/api/tmdb', () => ({
   tmdbApi: {
     getTVShowDetails: (...args: unknown[]) => mockGetTVShowDetails(...args),
@@ -28,7 +43,11 @@ jest.mock('@/src/api/tmdb', () => ({
   },
 }));
 
-import { isContinuousNumbering, isTmdb404, useCurrentlyWatching } from '@/src/hooks/useCurrentlyWatching';
+import {
+  isContinuousNumbering,
+  isTmdb404,
+  useCurrentlyWatching,
+} from '@/src/hooks/useCurrentlyWatching';
 import i18n from '@/src/i18n';
 
 function createQueryClient() {
@@ -382,15 +401,87 @@ describe('useCurrentlyWatching', () => {
           lastUpdated: 9100,
         },
         episodes: {
-          '1_1': { episodeId: 101, tvShowId: 704, seasonNumber: 1, episodeNumber: 1, watchedAt: 1000, episodeName: 'Episode 1', episodeAirDate: '2026-01-01' },
-          '1_2': { episodeId: 102, tvShowId: 704, seasonNumber: 1, episodeNumber: 2, watchedAt: 1500, episodeName: 'Episode 2', episodeAirDate: '2026-01-08' },
-          '1_3': { episodeId: 103, tvShowId: 704, seasonNumber: 1, episodeNumber: 3, watchedAt: 2000, episodeName: 'Episode 3', episodeAirDate: '2026-01-15' },
-          '1_4': { episodeId: 104, tvShowId: 704, seasonNumber: 1, episodeNumber: 4, watchedAt: 2500, episodeName: 'Episode 4', episodeAirDate: '2026-01-22' },
-          '1_5': { episodeId: 105, tvShowId: 704, seasonNumber: 1, episodeNumber: 5, watchedAt: 3000, episodeName: 'Episode 5', episodeAirDate: '2026-01-29' },
-          '1_6': { episodeId: 106, tvShowId: 704, seasonNumber: 1, episodeNumber: 6, watchedAt: 3500, episodeName: 'Episode 6', episodeAirDate: '2026-02-05' },
-          '1_7': { episodeId: 107, tvShowId: 704, seasonNumber: 1, episodeNumber: 7, watchedAt: 4000, episodeName: 'Episode 7', episodeAirDate: '2026-02-12' },
-          '1_8': { episodeId: 108, tvShowId: 704, seasonNumber: 1, episodeNumber: 8, watchedAt: 4500, episodeName: 'Episode 8', episodeAirDate: '2026-02-19' },
-          '1_9': { episodeId: 109, tvShowId: 704, seasonNumber: 1, episodeNumber: 9, watchedAt: 5000, episodeName: 'Episode 9', episodeAirDate: '2026-02-26' },
+          '1_1': {
+            episodeId: 101,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 1,
+            watchedAt: 1000,
+            episodeName: 'Episode 1',
+            episodeAirDate: '2026-01-01',
+          },
+          '1_2': {
+            episodeId: 102,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 2,
+            watchedAt: 1500,
+            episodeName: 'Episode 2',
+            episodeAirDate: '2026-01-08',
+          },
+          '1_3': {
+            episodeId: 103,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 3,
+            watchedAt: 2000,
+            episodeName: 'Episode 3',
+            episodeAirDate: '2026-01-15',
+          },
+          '1_4': {
+            episodeId: 104,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 4,
+            watchedAt: 2500,
+            episodeName: 'Episode 4',
+            episodeAirDate: '2026-01-22',
+          },
+          '1_5': {
+            episodeId: 105,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 5,
+            watchedAt: 3000,
+            episodeName: 'Episode 5',
+            episodeAirDate: '2026-01-29',
+          },
+          '1_6': {
+            episodeId: 106,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 6,
+            watchedAt: 3500,
+            episodeName: 'Episode 6',
+            episodeAirDate: '2026-02-05',
+          },
+          '1_7': {
+            episodeId: 107,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 7,
+            watchedAt: 4000,
+            episodeName: 'Episode 7',
+            episodeAirDate: '2026-02-12',
+          },
+          '1_8': {
+            episodeId: 108,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 8,
+            watchedAt: 4500,
+            episodeName: 'Episode 8',
+            episodeAirDate: '2026-02-19',
+          },
+          '1_9': {
+            episodeId: 109,
+            tvShowId: 704,
+            seasonNumber: 1,
+            episodeNumber: 9,
+            watchedAt: 5000,
+            episodeName: 'Episode 9',
+            episodeAirDate: '2026-02-26',
+          },
           '1_10': {
             episodeId: 110,
             tvShowId: 704,
@@ -1139,9 +1230,24 @@ describe('useCurrentlyWatching', () => {
     act(() => {
       resolveSeasonDetails(
         buildSeasonDetails([
-          { season_number: 2, episode_number: 63, name: 'S2 Ep 63 Real Title', air_date: '2026-03-01' },
-          { season_number: 2, episode_number: 64, name: 'S2 Ep 64 Real Title', air_date: '2026-03-03' },
-          { season_number: 2, episode_number: 65, name: 'S2 Ep 65 Real Title', air_date: '2026-03-05' },
+          {
+            season_number: 2,
+            episode_number: 63,
+            name: 'S2 Ep 63 Real Title',
+            air_date: '2026-03-01',
+          },
+          {
+            season_number: 2,
+            episode_number: 64,
+            name: 'S2 Ep 64 Real Title',
+            air_date: '2026-03-03',
+          },
+          {
+            season_number: 2,
+            episode_number: 65,
+            name: 'S2 Ep 65 Real Title',
+            air_date: '2026-03-05',
+          },
         ])
       );
     });
@@ -1649,7 +1755,6 @@ describe('useCurrentlyWatching', () => {
   });
 });
 
-
 describe('useCurrentlyWatching continueWatchingFrom', () => {
   beforeAll(() => {
     notifyManager.setNotifyFunction((fn: () => void) => act(fn));
@@ -1896,5 +2001,208 @@ describe('useCurrentlyWatching continueWatchingFrom', () => {
       expect.objectContaining({ kind: 'unwatched', season: 1, episode: 4 })
     );
     expect(afterFurthest.skippedCount).toBe(0);
+  });
+});
+
+describe('useCurrentlyWatching rewatch sessions', () => {
+  beforeAll(() => {
+    notifyManager.setNotifyFunction((fn: () => void) => act(fn));
+  });
+
+  afterAll(() => {
+    notifyManager.setNotifyFunction((fn: () => void) => fn());
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers().setSystemTime(new Date('2026-03-09T12:00:00Z'));
+    mockGetShowRewatches.mockResolvedValue({});
+    mockEndSession.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const TV_ID = 950;
+  const START = 10_000;
+
+  /** Every episode of `seasons` watched before the session (watchedAt 1000 + episode). */
+  const watchedAll = (seasons: number[]) =>
+    Object.fromEntries(
+      seasons.flatMap((count, index) =>
+        Array.from({ length: count }, (_, episodeIndex) => {
+          const season = index + 1;
+          const episode = episodeIndex + 1;
+          return [
+            `${season}_${episode}`,
+            {
+              episodeId: season * 1000 + episode,
+              tvShowId: TV_ID,
+              seasonNumber: season,
+              episodeNumber: episode,
+              watchedAt: 1000 + episode,
+              episodeName: `S${season}E${episode} name`,
+              episodeAirDate: '2026-01-01',
+            },
+          ];
+        })
+      )
+    );
+
+  /** An ended show, fully watched, with `seasons[n]` episodes per season. */
+  const mockShow = ({
+    seasons,
+    session,
+    hasRewatches = false,
+    episodes = watchedAll(seasons),
+  }: {
+    seasons: number[];
+    session?: { startedAt: number; season?: number };
+    hasRewatches?: boolean;
+    episodes?: Record<string, unknown>;
+  }) => {
+    mockGetAllWatchedShows.mockResolvedValue([
+      {
+        metadata: {
+          tvShowName: 'Rewatched Show',
+          posterPath: null,
+          lastUpdated: 5000,
+          ...(hasRewatches ? { hasRewatches: true } : {}),
+          ...(session ? { rewatchSession: session } : {}),
+        },
+        episodes,
+      },
+    ]);
+    mockGetTVShowDetails.mockResolvedValue(
+      buildShowDetails({
+        id: TV_ID,
+        status: 'Ended',
+        seasons: seasons.map((count, index) => ({
+          season_number: index + 1,
+          episode_count: count,
+          air_date: '2026-01-01',
+        })),
+        last_episode_to_air: {
+          season_number: seasons.length,
+          episode_number: seasons[seasons.length - 1],
+          air_date: '2026-02-01',
+        },
+      })
+    );
+    mockGetSeasonDetails.mockImplementation(async (_tvId: number, season: number) =>
+      buildSeasonDetails(
+        Array.from({ length: seasons[season - 1] ?? 0 }, (_, index) => ({
+          season_number: season,
+          episode_number: index + 1,
+          name: `S${season}E${index + 1} name`,
+          air_date: '2026-02-01',
+        }))
+      )
+    );
+  };
+
+  const renderShow = async (continueWatchingFrom?: 'first-unwatched' | 'after-furthest') => {
+    const client = createQueryClient();
+    const { result } = renderHook(
+      () => useCurrentlyWatching(continueWatchingFrom ? { continueWatchingFrom } : undefined),
+      { wrapper: createWrapper(client) }
+    );
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.data).toHaveLength(1);
+      if (result.current.data[0].nextEpisode?.kind === 'unwatched') {
+        expect(result.current.data[0].nextEpisode.title).toMatch(/ name$/);
+      }
+    });
+    return result.current.data[0];
+  };
+
+  it('follows a whole-show rewatch of a finished show', async () => {
+    mockShow({ seasons: [4, 4], session: { startedAt: START }, hasRewatches: true });
+    // S1E1 and S1E2 rewatched since the start; S1E3 rewatched before it.
+    mockGetShowRewatches.mockResolvedValue({
+      '1_1': { a: START + 1 },
+      '1_2': { b: START + 2 },
+      '1_3': { c: START - 1 },
+    });
+
+    expect(await renderShow()).toEqual(
+      expect.objectContaining({
+        nextEpisode: { kind: 'unwatched', season: 1, episode: 3, title: 'S1E3 name' },
+        percentage: 25,
+        timeRemaining: 6 * 30,
+        rewatch: { done: 2, total: 8 },
+      })
+    );
+    expect(mockGetShowRewatches).toHaveBeenCalledWith(TV_ID);
+    expect(mockEndSession).not.toHaveBeenCalled();
+  });
+
+  it('starts a fresh rewatch at the first episode, reading no rewatches when there are none', async () => {
+    mockShow({ seasons: [3], session: { startedAt: START } });
+
+    expect(await renderShow()).toEqual(
+      expect.objectContaining({
+        nextEpisode: { kind: 'unwatched', season: 1, episode: 1, title: 'S1E1 name' },
+        percentage: 0,
+        rewatch: { done: 0, total: 3 },
+      })
+    );
+    expect(mockGetShowRewatches).not.toHaveBeenCalled();
+  });
+
+  it('follows only its season in a season rewatch', async () => {
+    mockShow({ seasons: [3, 4, 2], session: { startedAt: START, season: 2 }, hasRewatches: true });
+    mockGetShowRewatches.mockResolvedValue({ '2_1': { a: START + 1 }, '1_1': { b: START + 1 } });
+
+    expect(await renderShow()).toEqual(
+      expect.objectContaining({
+        nextEpisode: { kind: 'unwatched', season: 2, episode: 2, title: 'S2E2 name' },
+        percentage: 25,
+        timeRemaining: 3 * 30,
+        rewatch: { season: 2, done: 1, total: 4 },
+      })
+    );
+  });
+
+  it('goes on after the furthest rewatched episode when set to, then back to the skipped ones', async () => {
+    mockShow({ seasons: [4], session: { startedAt: START }, hasRewatches: true });
+    mockGetShowRewatches.mockResolvedValue({ '1_1': { a: START + 1 }, '1_3': { b: START + 3 } });
+
+    expect((await renderShow('after-furthest')).nextEpisode).toEqual(
+      expect.objectContaining({ season: 1, episode: 4 })
+    );
+
+    mockGetShowRewatches.mockResolvedValue({
+      '1_1': { a: START + 1 },
+      '1_3': { b: START + 3 },
+      '1_4': { c: START + 4 },
+    });
+    expect(await renderShow('after-furthest')).toEqual(
+      expect.objectContaining({
+        nextEpisode: expect.objectContaining({ season: 1, episode: 2 }),
+        skippedCount: 1,
+      })
+    );
+  });
+
+  it('shows a finished rewatch as complete again and ends the session', async () => {
+    mockShow({ seasons: [2], session: { startedAt: START }, hasRewatches: true });
+    mockGetShowRewatches.mockResolvedValue({ '1_1': { a: START + 1 }, '1_2': { b: START + 2 } });
+
+    const show = await renderShow();
+    expect(show.nextEpisode).toEqual({ kind: 'complete' });
+    expect(show).not.toHaveProperty('rewatch');
+    await waitFor(() => expect(mockEndSession).toHaveBeenCalledWith(TV_ID));
+  });
+
+  it('ends a session whose season has nothing watched left', async () => {
+    const episodes = watchedAll([2]);
+    mockShow({ seasons: [2, 2], session: { startedAt: START, season: 2 }, episodes });
+
+    const show = await renderShow();
+    expect(show).not.toHaveProperty('rewatch');
+    await waitFor(() => expect(mockEndSession).toHaveBeenCalledWith(TV_ID));
   });
 });

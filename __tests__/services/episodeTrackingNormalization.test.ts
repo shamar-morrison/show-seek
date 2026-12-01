@@ -14,6 +14,22 @@ describe('episodeTrackingNormalization', () => {
     expect(doc({})?.metadata).not.toHaveProperty('hasRewatches');
   });
 
+  it('keeps a well-formed rewatch session and drops a broken one', () => {
+    const doc = (rewatchSession: unknown) =>
+      normalizeEpisodeTrackingDoc(
+        { metadata: { tvShowName: 'Soap', lastUpdated: 1, rewatchSession }, episodes: {} },
+        '42'
+      );
+
+    expect(doc({ startedAt: 500, season: 2 })?.metadata.rewatchSession).toEqual({
+      startedAt: 500,
+      season: 2,
+    });
+    expect(doc({ startedAt: 500 })?.metadata.rewatchSession).toEqual({ startedAt: 500 });
+    expect(doc({ startedAt: 'yesterday' })?.metadata).not.toHaveProperty('rewatchSession');
+    expect(doc(undefined)?.metadata).not.toHaveProperty('rewatchSession');
+  });
+
   it('normalizes sparse Trakt docs and derives missing identifiers from the episode key and doc id', () => {
     const watchedAtMs = new Date('2026-03-07T12:00:00Z').getTime();
     const lastUpdatedMs = new Date('2026-03-08T09:30:00Z').getTime();

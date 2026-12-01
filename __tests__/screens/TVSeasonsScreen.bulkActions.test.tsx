@@ -128,6 +128,28 @@ jest.mock('@/src/hooks/useEpisodeRewatches', () => ({
   useShowRewatches: () => ({ tracking: undefined, rewatches: {}, isLoading: false }),
 }));
 
+let mockRewatchSession: { startedAt: number; season?: number } | undefined;
+const mockStartRewatch = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/src/hooks/useRewatchSession', () => ({
+  useRewatchSession: () => ({
+    session: mockRewatchSession,
+    isStale: false,
+    countedKeys: new Set(),
+    tracking: undefined,
+    rewatches: {},
+    isLoading: false,
+  }),
+  useRewatchSessionActions: () => ({
+    start: mockStartRewatch,
+    update: jest.fn(),
+    stop: jest.fn().mockResolvedValue(undefined),
+    logRewatches: jest.fn(),
+    undoLogRewatches: jest.fn(),
+    untick: jest.fn(),
+    isPending: false,
+  }),
+}));
+
 jest.mock('@/src/hooks/useEpisodeTracking', () => ({
   useShowEpisodeTracking: () => mockUseShowEpisodeTracking(),
   useMarkEpisodeWatched: () => ({
@@ -215,6 +237,13 @@ jest.mock('@/src/components/AddToListModal', () => {
   });
   MockAddToListModal.displayName = 'MockAddToListModal';
   return { __esModule: true, default: MockAddToListModal };
+});
+
+jest.mock('@/src/components/ListActionsModal', () => {
+  const React = require('react');
+  const MockListActionsModal = React.forwardRef(() => null);
+  MockListActionsModal.displayName = 'MockListActionsModal';
+  return { __esModule: true, default: MockListActionsModal };
 });
 
 jest.mock('@/src/components/ui/Toast', () => {
@@ -577,7 +606,7 @@ describe('TVSeasonsScreen bulk-action deferral', () => {
       expect(headerButton.props.accessibilityState?.disabled).toBeFalsy();
     });
 
-    it('disables the header Mark All button when all eligible episodes across regular seasons are watched', () => {
+    const watchedEverything = () =>
       mockUseShowEpisodeTracking.mockReturnValue({
         data: {
           episodes: {
@@ -585,13 +614,60 @@ describe('TVSeasonsScreen bulk-action deferral', () => {
             '1_2': { episodeId: 12, watchedAt: Date.now() },
             '2_1': { episodeId: 21, watchedAt: Date.now() },
           },
+          metadata: { tvShowName: 'Mock Show', posterPath: null, lastUpdated: 1 },
         },
       });
+
+    it('offers to rewatch the show once every episode is watched', () => {
+      watchedEverything();
+      mockRewatchSession = undefined;
 
       const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
       const headerButton = getByTestId('header-mark-all-button');
 
-      expect(headerButton.props.accessibilityState?.disabled).toBe(true);
+      expect(headerButton.props.accessibilityState?.disabled).toBe(false);
+      expect(headerButton.props.accessibilityLabel).toBe('Rewatch show');
+      act(() => {
+        fireEvent.press(headerButton);
+      });
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Rewatch Mock Show?',
+        expect.stringContaining('Watch Progress follows your rewatch'),
+        expect.any(Array)
+      );
+
+      const [, , buttons] = (Alert.alert as jest.Mock).mock.calls[0];
+      act(() => {
+        buttons.find((button: { text: string }) => button.text === 'Rewatch show').onPress();
+      });
+      expect(mockStartRewatch).toHaveBeenCalledWith({ startedAt: expect.any(Number) }, false);
+    });
+
+    it('says a season rewatch gets replaced when the show is rewatched', () => {
+      watchedEverything();
+      mockRewatchSession = { startedAt: 1, season: 1 };
+
+      const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
+      act(() => {
+        fireEvent.press(getByTestId('header-mark-all-button'));
+      });
+
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Rewatch Mock Show?',
+        expect.stringContaining('This replaces your current rewatch (Season 1).'),
+        expect.any(Array)
+      );
+      mockRewatchSession = undefined;
+    });
+
+    it('disables the header button while the whole show is being rewatched', () => {
+      watchedEverything();
+      mockRewatchSession = { startedAt: 1 };
+
+      const { getByTestId } = renderWithProviders(<TVSeasonsScreen />);
+
+      expect(getByTestId('header-mark-all-button').props.accessibilityState?.disabled).toBe(true);
+      mockRewatchSession = undefined;
     });
 
     it('shows confirmation alert for aired episodes only when allowUnreleased is false', () => {

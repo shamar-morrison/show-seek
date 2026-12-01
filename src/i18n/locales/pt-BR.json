@@ -2299,17 +2299,13 @@
   },
   "whatsNew": {
     "title": "O que há de novo no ShowSeek?",
-    "manualOrder": {
-      "title": "Organize suas listas do seu jeito",
-      "description": "Ordene à mão suas listas personalizadas e Favoritos. Abra o menu ⋯ de uma lista, toque em Reordenar e arraste os títulos, ou mova um direto para uma posição. A lista passa a aparecer em Ordem personalizada."
+    "rewatchSession": {
+      "title": "Assista a uma série ou temporada de novo",
+      "description": "Vai assistir a uma série de novo? Na tela de temporadas, toque na marca de uma temporada que você já viu, ou no botão de assistir de novo no topo para a série inteira, e escolha assistir de novo. Progresso de visualização acompanha episódio por episódio, e o Stremio registra enquanto você assiste."
     },
-    "listGridCard": {
-      "title": "Compartilhe sua lista em grade",
-      "description": "O Cartão para compartilhar agora mostra o que há na sua lista: os pôsteres em ordem, numerados como um ranking. Ele fica no menu ⋯ da lista. Prefere enviar os títulos? Toque em Compartilhar como texto."
-    },
-    "undo": {
-      "title": "Desfaça um deslize",
-      "description": "Desmarcou um episódio sem querer ou tirou um título de uma lista? Toque em Desfazer na mensagem que aparece e tudo volta a ser como era, datas incluídas."
+    "importRewatches": {
+      "title": "Importações trazem cada vez que você assistiu",
+      "description": "As importações do Trakt, TV Time e Simkl agora trazem cada vez que você assistiu a um episódio, não só a última, quando sua exportação inclui isso. Cada episódio mostra quantas vezes você o assistiu, com todas as datas."
     }
   },
   "shuffle": {
@@ -2438,6 +2434,7 @@
     "caughtUp": "Em dia",
     "seriesComplete": "Série completa",
     "next": "Próximo",
+    "rewatching": "Assistindo de novo",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}}h restantes",
     "timeRemainingHoursMinutes": "{{hours}}h {{minutes}}min restantes",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Toque para revelar",
     "reveal": "Revelar spoilers",
     "titleHidden": "Título oculto"
+  },
+  "rewatchSession": {
+    "wholeShow": "Série inteira",
+    "progress": "{{done}} de {{total}} episódios",
+    "options": "Opções de assistir de novo",
+    "changeStartDate": "Alterar data de início",
+    "stop": "Parar de assistir de novo",
+    "stopTitle": "Parar de assistir de novo?",
+    "stopMessage": "Todas as vezes que você registrou continuam salvas.",
+    "rewatched": "Assistido de novo",
+    "markRewatched": "Marcar como assistido de novo",
+    "rewatchSeason": "Assistir a temporada de novo",
+    "rewatchShow": "Assistir a série de novo",
+    "rewatchShowTitle": "Assistir {{show}} de novo?",
+    "rewatchShowMessage": "Progresso de visualização acompanha sua nova maratona a partir do primeiro episódio. Os episódios que você marcar a partir de agora contam como assistidos de novo.",
+    "rewatchSeasonTitle": "Assistir {{seasonName}} de novo?",
+    "seasonMenuMessage": "Você assistiu a todos os episódios de {{seasonName}}. Assista de novo para acompanhar em Progresso de visualização, ou desmarque todos os episódios.",
+    "replaceMessage": "Isso substitui o que você está assistindo de novo agora ({{current}}).",
+    "markSeasonTitle": "Marcar a temporada como assistida de novo?",
+    "markSeasonMessage": "Registra os {{count}} episódios de {{seasonName}} que você ainda não assistiu de novo.",
+    "markSeasonMessage_one": "Registra o {{count}} episódio de {{seasonName}} que você ainda não assistiu de novo.",
+    "markSeasonMessage_other": "Registra os {{count}} episódios de {{seasonName}} que você ainda não assistiu de novo.",
+    "undoLogged": "{{count}} episódios marcados como assistidos de novo",
+    "undoLogged_one": "{{count}} episódio marcado como assistido de novo",
+    "undoLogged_other": "{{count}} episódios marcados como assistidos de novo",
+    "started": "Assistindo {{name}} de novo",
+    "finished": "Você terminou de assistir {{name}} de novo"
   }
 }

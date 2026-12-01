@@ -2333,17 +2333,13 @@
   },
   "whatsNew": {
     "title": "O que há de novo no ShowSeek?",
-    "manualOrder": {
-      "title": "Organize as suas listas à sua maneira",
-      "description": "Ordene à mão as suas listas personalizadas e Favoritos. Abra o menu ⋯ de uma lista, toque em Reordenar e arraste os títulos, ou mova um diretamente para uma posição. A lista passa a aparecer em Ordem personalizada."
+    "rewatchSession": {
+      "title": "Veja uma série ou temporada outra vez",
+      "description": "Vai ver uma série outra vez? No ecrã de temporadas, toque na marca de uma temporada que já viu, ou no botão de ver outra vez no topo para a série inteira, e escolha ver outra vez. O Progresso de visualização acompanha episódio a episódio, e o Stremio regista enquanto vê."
     },
-    "listGridCard": {
-      "title": "Partilhe a sua lista em grelha",
-      "description": "O Cartão para partilhar mostra agora o que há na sua lista: os cartazes por ordem, numerados como um ranking. Está no menu ⋯ da lista. Prefere enviar os títulos? Toque em Partilhar como texto."
-    },
-    "undo": {
-      "title": "Anule um engano",
-      "description": "Desmarcou um episódio sem querer ou tirou um título de uma lista? Toque em Anular na mensagem que aparece e tudo volta a ficar como estava, datas incluídas."
+    "importRewatches": {
+      "title": "As importações trazem cada visualização",
+      "description": "As importações do Trakt, TV Time e Simkl trazem agora todas as vezes que viu um episódio, não só a última, quando a sua exportação as inclui. Cada episódio mostra quantas vezes o viu, com todas as datas."
     }
   },
   "shuffle": {
@@ -2472,6 +2468,7 @@
     "caughtUp": "Em dia",
     "seriesComplete": "Série completa",
     "next": "Próximo",
+    "rewatching": "A ver outra vez",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}}h restantes",
     "timeRemainingHoursMinutes": "{{hours}}h {{minutes}}min restantes",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Toque para revelar",
     "reveal": "Revelar spoilers",
     "titleHidden": "Título oculto"
+  },
+  "rewatchSession": {
+    "wholeShow": "Série inteira",
+    "progress": "{{done}} de {{total}} episódios",
+    "options": "Opções de ver outra vez",
+    "changeStartDate": "Alterar data de início",
+    "stop": "Parar de ver outra vez",
+    "stopTitle": "Parar de ver outra vez?",
+    "stopMessage": "Todas as vezes que registou mantêm-se.",
+    "rewatched": "Visto outra vez",
+    "markRewatched": "Marcar como visto outra vez",
+    "rewatchSeason": "Ver a temporada outra vez",
+    "rewatchShow": "Ver a série outra vez",
+    "rewatchShowTitle": "Ver {{show}} outra vez?",
+    "rewatchShowMessage": "Progresso de visualização acompanha a sua nova visualização a partir do primeiro episódio. Os episódios que marcar a partir de agora contam como vistos outra vez.",
+    "rewatchSeasonTitle": "Ver {{seasonName}} outra vez?",
+    "seasonMenuMessage": "Viu todos os episódios de {{seasonName}}. Veja-a outra vez para a acompanhar em Progresso de visualização, ou desmarque todos os episódios.",
+    "replaceMessage": "Isto substitui o que está a ver outra vez agora ({{current}}).",
+    "markSeasonTitle": "Marcar a temporada como vista outra vez?",
+    "markSeasonMessage": "Regista os {{count}} episódios de {{seasonName}} que ainda não viu outra vez.",
+    "markSeasonMessage_one": "Regista o {{count}} episódio de {{seasonName}} que ainda não viu outra vez.",
+    "markSeasonMessage_other": "Regista os {{count}} episódios de {{seasonName}} que ainda não viu outra vez.",
+    "undoLogged": "{{count}} episódios marcados como vistos outra vez",
+    "undoLogged_one": "{{count}} episódio marcado como visto outra vez",
+    "undoLogged_other": "{{count}} episódios marcados como vistos outra vez",
+    "started": "A ver {{name}} outra vez",
+    "finished": "Terminou de ver {{name}} outra vez"
   }
 }

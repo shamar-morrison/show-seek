@@ -41,12 +41,14 @@ jest.mock('@/src/components/ui/AppIcon', () => ({
 
 const mockT: any = (key: string, options?: any) => {
   if (key === 'watching.next') return 'Next';
+  if (key === 'watching.rewatching') return 'Rewatching';
   if (key === 'watching.nextEpisode') return `${options?.seasonEpisode} · ${options?.title}`;
   if (key === 'media.seasonEpisode') return `S${options?.season}E${options?.episode}`;
   if (key === 'watching.caughtUp') return 'Caught up';
   if (key === 'watching.seriesComplete') return 'Series complete';
   if (key === 'watching.timeRemainingMinutes') return `${options?.count}m left`;
-  if (key === 'watching.timeRemainingHoursMinutes') return `${options?.hours}h ${options?.minutes}m left`;
+  if (key === 'watching.timeRemainingHoursMinutes')
+    return `${options?.hours}h ${options?.minutes}m left`;
   if (key === 'watching.skipped') return `${options?.count} skipped`;
   if (key === 'media.episodeNumber') return `Episode ${options?.number}`;
   return key;
@@ -99,6 +101,23 @@ describe('WatchingShowCard', () => {
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/library/tv/101/seasons?season=1');
   });
 
+  it('labels the next episode of a rewatch and opens its season', () => {
+    const show: InProgressShow = {
+      ...baseShow,
+      nextEpisode: { kind: 'unwatched', season: 2, episode: 4, title: 'Episode 4' },
+      rewatch: { season: 2, done: 3, total: 10 },
+    };
+
+    const { getByText, queryByText } = render(<WatchingShowCard show={show} t={mockT} />);
+
+    expect(getByText('Rewatching')).toBeTruthy();
+    expect(queryByText('Next')).toBeNull();
+    expect(getByText(/S2E4 · Episode 4/)).toBeTruthy();
+
+    fireEvent.press(getByText('Test Show'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/library/tv/101/seasons?season=2');
+  });
+
   it('renders correctly and navigates to generic seasons screen for upcoming episodes', () => {
     const show: InProgressShow = {
       ...baseShow,
@@ -112,7 +131,9 @@ describe('WatchingShowCard', () => {
       },
     };
 
-    const { getByText, queryByText, queryByTestId } = render(<WatchingShowCard show={show} t={mockT} />);
+    const { getByText, queryByText, queryByTestId } = render(
+      <WatchingShowCard show={show} t={mockT} />
+    );
 
     expect(getByText('Test Show')).toBeTruthy();
     expect(getByText('Next')).toBeTruthy();
@@ -138,7 +159,9 @@ describe('WatchingShowCard', () => {
       },
     };
 
-    const { getByText, queryByText, queryByTestId } = render(<WatchingShowCard show={show} t={mockT} />);
+    const { getByText, queryByText, queryByTestId } = render(
+      <WatchingShowCard show={show} t={mockT} />
+    );
 
     expect(getByText('Test Show')).toBeTruthy();
     expect(getByText('Series complete')).toBeTruthy();
@@ -192,7 +215,9 @@ describe('WatchingShowCard', () => {
     );
     expect(queryByTestId('watching-card-skipped')).toBeNull();
 
-    rerender(<WatchingShowCard show={{ ...baseShow, skippedCount: 0, nextEpisode: next }} t={mockT} />);
+    rerender(
+      <WatchingShowCard show={{ ...baseShow, skippedCount: 0, nextEpisode: next }} t={mockT} />
+    );
     expect(queryByTestId('watching-card-skipped')).toBeNull();
 
     rerender(

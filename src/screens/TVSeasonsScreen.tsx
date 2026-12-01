@@ -1,6 +1,8 @@
 import type { Episode } from '@/src/api/tmdb';
 import { tmdbApi } from '@/src/api/tmdb';
 import { EpisodeItem } from '@/src/components/tv/EpisodeItem';
+import { RewatchSessionBanner } from '@/src/components/tv/RewatchSessionBanner';
+import { RewatchStartDateModal } from '@/src/components/tv/RewatchStartDateModal';
 import {
   SeasonItem,
   type BulkSeasonActionState,
@@ -8,6 +10,10 @@ import {
 } from '@/src/components/tv/SeasonItem';
 import { useSeasonScreenStyles } from '@/src/components/tv/seasonScreenStyles';
 import AddToListModal, { type AddToListModalRef } from '@/src/components/AddToListModal';
+import ListActionsModal, {
+  type ListAction,
+  type ListActionsModalRef,
+} from '@/src/components/ListActionsModal';
 import RatingModal from '@/src/components/RatingModal';
 import Toast, { type ToastRef } from '@/src/components/ui/Toast';
 import NoteModal, { type NoteModalRef } from '@/src/components/NotesModal';
@@ -36,6 +42,11 @@ import {
   useShowEpisodeTracking,
 } from '@/src/hooks/useEpisodeTracking';
 import { useShowRewatches } from '@/src/hooks/useEpisodeRewatches';
+import {
+  useRewatchSession,
+  useRewatchSessionActions,
+  type SessionRewatchUndoRecord,
+} from '@/src/hooks/useRewatchSession';
 import { useUndoEpisodeChange } from '@/src/hooks/useEpisodeUndo';
 import {
   countUndoEpisodes,
@@ -66,6 +77,11 @@ import { buildEpisodeSpoilerKey, isSeasonSummarySpoiler } from '@/src/utils/epis
 import { useSpoilerProtection, useSpoilerReveal } from '@/src/hooks/useSpoilerProtection';
 import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import { getMarkableEpisodes } from '@/src/utils/episodeEligibility';
+import {
+  getRewatchSessionProgress,
+  isInRewatchSessionScope,
+  type RewatchSession,
+} from '@/src/utils/rewatchSession';
 import { getDisplayMediaTitle } from '@/src/utils/mediaTitle';
 import { buildSeasonListItem } from '@/src/utils/seasonListItem';
 import type { SeasonActionButtonId } from '@/src/utils/seasonActionOrder';
@@ -80,7 +96,10 @@ import {
   Image01Icon,
   Note01Icon,
   NoteDoneIcon,
+  Calendar03Icon,
   PlusSignIcon,
+  RepeatIcon,
+  RepeatOffIcon,
   Search01Icon,
   StarIcon,
   Tick02Icon,
@@ -144,6 +163,18 @@ export default function TVSeasonsScreen() {
   const { data: episodeTracking } = useShowEpisodeTracking(tvId);
   // Rewatch counts for the badges (read only for shows that have rewatches).
   const { rewatches } = useShowRewatches(tvId);
+  // A rewatch of the show or one season, if one is running (docs/season-rewatch-plan.md).
+  const {
+    session: rewatchSession,
+    isStale: isRewatchSessionStale,
+    countedKeys: rewatchCountedKeys,
+  } = useRewatchSession(tvId);
+  const rewatchActions = useRewatchSessionActions(tvId);
+  const [isRewatchStartDateVisible, setIsRewatchStartDateVisible] = useState(false);
+  const rewatchOptionsRef = useRef<ListActionsModalRef>(null);
+  const [pendingRewatchKeys, setPendingRewatchKeys] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
   const { enabled: spoilerProtection } = useSpoilerProtection();
   const { isRevealed: isSpoilerRevealed, reveal: revealSpoiler } = useSpoilerReveal();
 
@@ -546,6 +577,334 @@ export default function TVSeasonsScreen() {
     return unwatchedMarkableShowEpisodes.length === 0;
   }, [regularSeasons.length, unwatchedMarkableShowEpisodes.length]);
 
+  // Every aired episode of the show watched: the show can be rewatched.
+  const isEveryAiredEpisodeWatched = useMemo(() => {
+    const aired = regularSeasons.flatMap((seasonData) =>
+      (seasonData.episodes || [])
+        .filter((episode) => hasEpisodeAired(episode.air_date))
+        .map((episode) => `${seasonData.season_number}_${episode.episode_number}`)
+    );
+    return aired.length > 0 && aired.every((key) => !!episodeTracking?.episodes?.[key]);
+  }, [regularSeasons, episodeTracking?.episodes]);
+
+  // The aired episodes the running rewatch covers, and how far along it is.
+  const rewatchAiredKeys = useMemo(() => {
+    if (!rewatchSession) return [];
+    return regularSeasons
+      .filter((seasonData) => isInRewatchSessionScope(rewatchSession, seasonData.season_number))
+      .flatMap((seasonData) =>
+        (seasonData.episodes || [])
+          .filter((episode) => hasEpisodeAired(episode.air_date))
+          .map((episode) => `${seasonData.season_number}_${episode.episode_number}`)
+      );
+  }, [regularSeasons, rewatchSession]);
+  const rewatchProgress = useMemo(
+    () => (rewatchSession ? getRewatchSessionProgress(rewatchAiredKeys, rewatchCountedKeys) : null),
+    [rewatchAiredKeys, rewatchCountedKeys, rewatchSession]
+  );
+
+  // The header's tick rewatches the show once every aired episode is watched (unless the whole
+  // show is already being rewatched).
+  const canRewatchShow =
+    isEveryAiredEpisodeWatched && !(rewatchSession && rewatchSession.season === undefined);
+
+  /** "Season 2", or the show's name for a whole-show rewatch. */
+  const getRewatchName = useCallback(
+    (session: RewatchSession) =>
+      session.season === undefined
+        ? displayShowTitle
+        : (regularSeasons.find((seasonData) => seasonData.season_number === session.season)?.name ??
+          t('media.seasonNumber', { number: session.season })),
+    [displayShowTitle, regularSeasons, t]
+  );
+
+  // Clear a rewatch that ended without a tick here (nothing left watched in its scope, or
+  // finished on another device, in Stremio or a sync). Once per screen visit.
+  const clearedRewatchRef = useRef(false);
+  const rewatchStoppingRef = useRef(false);
+  useEffect(() => {
+    if (clearedRewatchRef.current || rewatchStoppingRef.current) return;
+    if (!isRewatchSessionStale && !rewatchProgress?.finished) return;
+    clearedRewatchRef.current = true;
+    rewatchActions.stop().catch((error) => {
+      clearedRewatchRef.current = false;
+      console.warn('[TVSeasonsScreen] Could not clear an ended rewatch:', error);
+    });
+  }, [isRewatchSessionStale, rewatchActions, rewatchProgress?.finished]);
+
+  const showRewatchError = useCallback(
+    (error: unknown) => {
+      console.error('[TVSeasonsScreen] Rewatch change failed:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      toastRef.current?.show(t('common.error'));
+    },
+    [t]
+  );
+
+  /** Starts rewatching the show, or one season, from now. */
+  const startRewatch = useCallback(
+    (season?: number) => {
+      if (isAccountRequired()) return;
+      const session: RewatchSession = {
+        startedAt: Date.now(),
+        ...(season !== undefined ? { season } : {}),
+      };
+      clearedRewatchRef.current = false;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      rewatchActions
+        .start(session, episodeTracking?.metadata?.hiddenFromProgress === true)
+        .then(() => {
+          toastRef.current?.show(t('rewatchSession.started', { name: getRewatchName(session) }));
+        })
+        .catch(showRewatchError);
+      const firstSeason = season ?? regularSeasons[0]?.season_number;
+      if (firstSeason !== undefined) setExpandedSeason(firstSeason);
+    },
+    [
+      episodeTracking?.metadata?.hiddenFromProgress,
+      getRewatchName,
+      isAccountRequired,
+      regularSeasons,
+      rewatchActions,
+      showRewatchError,
+      t,
+    ]
+  );
+
+  /** Asks before replacing a running rewatch with a new one. */
+  const confirmStartRewatch = useCallback(
+    (season?: number) => {
+      const title =
+        season === undefined
+          ? t('rewatchSession.rewatchShowTitle', { show: displayShowTitle })
+          : t('rewatchSession.rewatchSeasonTitle', {
+              seasonName:
+                regularSeasons.find((seasonData) => seasonData.season_number === season)?.name ??
+                t('media.seasonNumber', { number: season }),
+            });
+      const replaces = rewatchSession
+        ? t('rewatchSession.replaceMessage', {
+            current:
+              rewatchSession.season === undefined
+                ? t('rewatchSession.wholeShow')
+                : t('media.seasonNumber', { number: rewatchSession.season }),
+          })
+        : null;
+      const message =
+        season === undefined
+          ? [t('rewatchSession.rewatchShowMessage'), replaces].filter(Boolean).join(' ')
+          : replaces;
+      if (season !== undefined && !message) {
+        startRewatch(season);
+        return;
+      }
+      Alert.alert(title, message ?? undefined, [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text:
+            season === undefined
+              ? t('rewatchSession.rewatchShow')
+              : t('rewatchSession.rewatchSeason'),
+          onPress: () => startRewatch(season),
+        },
+      ]);
+    },
+    [displayShowTitle, regularSeasons, rewatchSession, startRewatch, t]
+  );
+
+  /** Whether logging `keys` finishes the running rewatch. */
+  const willFinishRewatch = useCallback(
+    (keys: readonly string[]) =>
+      rewatchAiredKeys.length > 0 &&
+      rewatchAiredKeys.every((key) => rewatchCountedKeys.has(key) || keys.includes(key)),
+    [rewatchAiredKeys, rewatchCountedKeys]
+  );
+
+  const setRewatchKeysPending = useCallback((keys: readonly string[], pending: boolean) => {
+    setPendingRewatchKeys((current) => {
+      const next = new Set(current);
+      keys.forEach((key) => (pending ? next.add(key) : next.delete(key)));
+      return next;
+    });
+  }, []);
+
+  /** After a log finished the rewatch: says so, with Undo bringing everything back. */
+  const announceRewatchFinished = useCallback(
+    (session: RewatchSession, undo: () => Promise<unknown>) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showUndoToast(
+        toastRef.current,
+        t('rewatchSession.finished', { name: getRewatchName(session) }),
+        undo,
+        t
+      );
+    },
+    [getRewatchName, t]
+  );
+
+  /** Ticks a watched episode in the rewatch: logs a rewatch of it, dated now. */
+  const handleLogEpisodeRewatch = useCallback(
+    async (episodeKey: string) => {
+      if (isAccountRequired() || !rewatchSession) return;
+      const session = rewatchSession;
+      const finishes = willFinishRewatch([episodeKey]);
+      if (finishes) rewatchStoppingRef.current = true;
+      setRewatchKeysPending([episodeKey], true);
+      try {
+        const record = await rewatchActions.logRewatches([episodeKey], { endSession: finishes });
+        if (finishes) {
+          announceRewatchFinished(session, () => rewatchActions.undoLogRewatches(record));
+        }
+      } catch (error) {
+        showRewatchError(error);
+      } finally {
+        rewatchStoppingRef.current = false;
+        setRewatchKeysPending([episodeKey], false);
+      }
+    },
+    [
+      announceRewatchFinished,
+      isAccountRequired,
+      rewatchActions,
+      rewatchSession,
+      setRewatchKeysPending,
+      showRewatchError,
+      willFinishRewatch,
+    ]
+  );
+
+  /** Un-ticks an episode in the rewatch: takes back its latest watch since the start. */
+  const handleUntickEpisodeRewatch = useCallback(
+    async (episodeKey: string) => {
+      if (isAccountRequired()) return;
+      setRewatchKeysPending([episodeKey], true);
+      try {
+        await rewatchActions.untick(episodeKey);
+      } catch (error) {
+        showRewatchError(error);
+      } finally {
+        setRewatchKeysPending([episodeKey], false);
+      }
+    },
+    [isAccountRequired, rewatchActions, setRewatchKeysPending, showRewatchError]
+  );
+
+  /**
+   * Marks a season of the rewatch as rewatched: a rewatch of each watched episode not rewatched
+   * yet, and a first watch of episodes never watched. Offers Undo for all of it.
+   */
+  const handleMarkSeasonRewatched = useCallback(
+    async (seasonData: SeasonWithEpisodes, keysToLog: string[], unwatchedEpisodes: Episode[]) => {
+      if (isAccountRequired() || !rewatchSession) return;
+      const session = rewatchSession;
+      const markedKeys = unwatchedEpisodes.map(
+        (episode) => `${seasonData.season_number}_${episode.episode_number}`
+      );
+      const finishes = willFinishRewatch([...keysToLog, ...markedKeys]);
+      if (finishes) rewatchStoppingRef.current = true;
+      const allKeys = [...keysToLog, ...markedKeys];
+      setRewatchKeysPending(allKeys, true);
+      try {
+        const markRecord =
+          unwatchedEpisodes.length > 0
+            ? await markAllWatched.mutateAsync({
+                tvShowId: tvId,
+                seasonNumber: seasonData.season_number,
+                episodes: unwatchedEpisodes,
+                showMetadata: { tvShowName: showName, posterPath: showPosterPath },
+              })
+            : null;
+        const logRecord: SessionRewatchUndoRecord = await rewatchActions.logRewatches(keysToLog, {
+          endSession: finishes,
+        });
+        const undo = async () => {
+          await rewatchActions.undoLogRewatches(logRecord);
+          if (markRecord) await undoEpisodeChange(markRecord);
+        };
+        if (finishes) {
+          announceRewatchFinished(session, undo);
+        } else {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showUndoToast(
+            toastRef.current,
+            t('rewatchSession.undoLogged', { count: allKeys.length }),
+            undo,
+            t
+          );
+        }
+      } catch (error) {
+        showRewatchError(error);
+      } finally {
+        rewatchStoppingRef.current = false;
+        setRewatchKeysPending(allKeys, false);
+      }
+    },
+    [
+      announceRewatchFinished,
+      isAccountRequired,
+      markAllWatched,
+      rewatchActions,
+      rewatchSession,
+      setRewatchKeysPending,
+      showName,
+      showPosterPath,
+      showRewatchError,
+      t,
+      tvId,
+      undoEpisodeChange,
+      willFinishRewatch,
+    ]
+  );
+
+  /** The banner's ⋯ menu: change the start date, or stop. Both open after the sheet closes. */
+  const rewatchOptions = useMemo<ListAction[]>(
+    () => [
+      {
+        id: 'change-start-date',
+        icon: Calendar03Icon,
+        label: t('rewatchSession.changeStartDate'),
+        opensSheet: true,
+        onPress: () => setIsRewatchStartDateVisible(true),
+      },
+      {
+        id: 'stop-rewatching',
+        icon: RepeatOffIcon,
+        label: t('rewatchSession.stop'),
+        color: COLORS.error,
+        opensSheet: true,
+        onPress: () =>
+          Alert.alert(t('rewatchSession.stopTitle'), t('rewatchSession.stopMessage'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            {
+              text: t('rewatchSession.stop'),
+              style: 'destructive',
+              onPress: () => {
+                rewatchActions.stop().catch(showRewatchError);
+              },
+            },
+          ]),
+      },
+    ],
+    [rewatchActions, showRewatchError, t]
+  );
+  const handleRewatchOptions = useCallback(() => {
+    void rewatchOptionsRef.current?.present();
+  }, []);
+
+  /** A new start date: watches from the start of that day count. */
+  const handleRewatchStartDateSelect = useCallback(
+    (date: Date) => {
+      setIsRewatchStartDateVisible(false);
+      if (!rewatchSession) return;
+      const startOfDay = new Date(date);
+      startOfDay.setHours(0, 0, 0, 0);
+      rewatchActions
+        .update({ ...rewatchSession, startedAt: Math.min(startOfDay.getTime(), Date.now()) })
+        .catch(showRewatchError);
+    },
+    [rewatchActions, rewatchSession, showRewatchError]
+  );
+
   const bulkActionState = useMemo<BulkSeasonActionState>(() => {
     if (optimisticBulkAction) {
       return {
@@ -586,6 +945,8 @@ export default function TVSeasonsScreen() {
 
   const isAnyBulkActionPending =
     bulkActionState.isPending || !!showWideMarkState?.isPending || markShowAllWatched.isPending;
+  const isHeaderTickDisabled = isAnyBulkActionPending || (isShowFullyWatched && !canRewatchShow);
+  const offersShowRewatch = isShowFullyWatched && canRewatchShow;
 
   const handleCancelShowWideMark = useCallback(() => {
     cancelTokenRef.current.isCancelled = true;
@@ -597,7 +958,13 @@ export default function TVSeasonsScreen() {
       return;
     }
 
-    if (unwatchedMarkableShowEpisodes.length === 0 || isAnyBulkActionPending) {
+    if (isAnyBulkActionPending) {
+      return;
+    }
+
+    if (unwatchedMarkableShowEpisodes.length === 0) {
+      // Everything is watched: the same button rewatches the show.
+      if (canRewatchShow) confirmStartRewatch();
       return;
     }
 
@@ -669,6 +1036,8 @@ export default function TVSeasonsScreen() {
     isAccountRequired,
     unwatchedMarkableShowEpisodes,
     isAnyBulkActionPending,
+    canRewatchShow,
+    confirmStartRewatch,
     preferences?.allowUnreleasedEpisodeWatches,
     preferences?.autoAddToWatching,
     t,
@@ -1074,6 +1443,26 @@ export default function TVSeasonsScreen() {
           (episode) => !hasEpisodeAired(episode.air_date)
         );
         const shouldShowMarkAllButton = hasBulkMarkableEpisodes || hasWatchedEpisodesToUnmark;
+        // In a rewatch, the season's tick is about rewatching it.
+        const isSeasonInRewatch =
+          !!rewatchSession && isInRewatchSessionScope(rewatchSession, seasonData.season_number);
+        const airedSeasonEpisodes = seasonEpisodes.filter((episode) =>
+          hasEpisodeAired(episode.air_date)
+        );
+        const seasonKey = (episode: Episode) =>
+          `${seasonData.season_number}_${episode.episode_number}`;
+        const isSeasonRewatched =
+          isSeasonInRewatch &&
+          airedSeasonEpisodes.length > 0 &&
+          airedSeasonEpisodes.every((episode) => rewatchCountedKeys.has(seasonKey(episode)));
+        // Every aired episode watched: the season can be rewatched (unless it already is).
+        const canRewatchSeason =
+          shouldOfferUnmarkAll &&
+          !isSeasonInRewatch &&
+          seasonData.season_number > 0 &&
+          airedSeasonEpisodes.length > 0 &&
+          airedSeasonEpisodes.every((episode) => !!episodeTracking?.episodes?.[seasonKey(episode)]);
+        const isSeasonTickActive = isSeasonInRewatch ? isSeasonRewatched : shouldOfferUnmarkAll;
         const isBulkActionPending =
           !!bulkActionState.isPending &&
           bulkActionState.seasonNumber === seasonData.season_number &&
@@ -1093,8 +1482,65 @@ export default function TVSeasonsScreen() {
           ? seasonUserRating.toString()
           : seasonUserRating.toFixed(1);
 
+        const seasonName =
+          seasonData.name || t('media.seasonNumber', { number: seasonData.season_number });
+
         const handleMarkAllPress = () => {
           if (!hasBulkMarkableEpisodes && !hasWatchedEpisodesToUnmark) return;
+
+          if (isSeasonInRewatch && !isSeasonRewatched) {
+            // Rewatch whatever of the season isn't rewatched yet.
+            const keysToLog = markableEpisodes
+              .filter(
+                (episode) =>
+                  !!episodeTracking?.episodes?.[seasonKey(episode)] &&
+                  !rewatchCountedKeys.has(seasonKey(episode))
+              )
+              .map(seasonKey);
+            const unwatchedEpisodes = markableEpisodes.filter(
+              (episode) => !episodeTracking?.episodes?.[seasonKey(episode)]
+            );
+            const count = keysToLog.length + unwatchedEpisodes.length;
+            if (count === 0) return;
+            Alert.alert(
+              t('rewatchSession.markSeasonTitle'),
+              t('rewatchSession.markSeasonMessage', { count, seasonName }),
+              [
+                { text: t('common.cancel'), style: 'cancel' },
+                {
+                  text: t('watched.markAll'),
+                  onPress: () => {
+                    void handleMarkSeasonRewatched(seasonData, keysToLog, unwatchedEpisodes);
+                  },
+                },
+              ]
+            );
+            return;
+          }
+
+          if (canRewatchSeason) {
+            // Watched in full: rewatch it, or unmark it all.
+            Alert.alert(seasonName, t('rewatchSession.seasonMenuMessage', { seasonName }), [
+              { text: t('common.cancel'), style: 'cancel' },
+              {
+                text: t('watched.unmarkAll'),
+                style: 'destructive',
+                onPress: () => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  handleMarkAllUnwatched({
+                    tvShowId: tvId,
+                    seasonNumber: seasonData.season_number,
+                    episodes: watchedSeasonEpisodes,
+                  });
+                },
+              },
+              {
+                text: t('rewatchSession.rewatchSeason'),
+                onPress: () => confirmStartRewatch(seasonData.season_number),
+              },
+            ]);
+            return;
+          }
 
           if (shouldOfferUnmarkAll) {
             Alert.alert(
@@ -1171,7 +1617,7 @@ export default function TVSeasonsScreen() {
               key="markAll"
               style={[
                 styles.seasonActionButton,
-                shouldOfferUnmarkAll && styles.seasonActionButtonActive,
+                isSeasonTickActive && styles.seasonActionButtonActive,
                 isBulkActionPending && styles.seasonActionButtonDisabled,
               ]}
               onPress={handleMarkAllPress}
@@ -1179,7 +1625,7 @@ export default function TVSeasonsScreen() {
               activeOpacity={ACTIVE_OPACITY}
               accessibilityRole="button"
               accessibilityLabel={
-                shouldOfferUnmarkAll ? t('watched.unmarkAll') : t('watched.markAll')
+                isSeasonTickActive ? t('watched.unmarkAll') : t('watched.markAll')
               }
               testID={`season-mark-all-button-${seasonData.season_number}`}
             >
@@ -1193,7 +1639,7 @@ export default function TVSeasonsScreen() {
                 <AppIcon
                   icon={Tick02Icon}
                   size={24}
-                  color={shouldOfferUnmarkAll ? accentColor : COLORS.white}
+                  color={isSeasonTickActive ? accentColor : COLORS.white}
                 />
               )}
             </TouchableOpacity>
@@ -1307,7 +1753,17 @@ export default function TVSeasonsScreen() {
       const watchCount = isWatched ? 1 + Object.keys(rewatches[episodeKey] ?? {}).length : 0;
       const spoilerKey = buildEpisodeSpoilerKey(seasonData.season_number, episode.episode_number);
       const isSpoilerHidden = spoilerProtection && !isWatched && !isSpoilerRevealed(spoilerKey);
+      // In a rewatch, a watched episode's tick logs or takes back a rewatch.
+      const isInRewatchScope =
+        !!rewatchSession && isInRewatchSessionScope(rewatchSession, seasonData.season_number);
+      const rewatchState =
+        isWatched && isInRewatchScope
+          ? rewatchCountedKeys.has(episodeKey)
+            ? ('rewatched' as const)
+            : ('pending' as const)
+          : undefined;
       const isEpisodePending =
+        pendingRewatchKeys.has(episodeKey) ||
         (markWatched.isPending &&
           markWatched.variables?.episodeNumber === episode.episode_number &&
           markWatched.variables?.seasonNumber === seasonData.season_number) ||
@@ -1330,6 +1786,7 @@ export default function TVSeasonsScreen() {
             showPosterPath={showPosterPath}
             isWatched={isWatched}
             watchCount={watchCount}
+            rewatchState={rewatchState}
             isPending={isEpisodePending}
             hasAired={hasAired}
             allowUnreleasedEpisodeWatches={!!preferences.allowUnreleasedEpisodeWatches}
@@ -1338,6 +1795,13 @@ export default function TVSeasonsScreen() {
             formatDate={formatDate}
             onPress={() => handleEpisodePress(episode, seasonData.season_number)}
             onMarkWatched={() => {
+              if (rewatchState) {
+                void handleLogEpisodeRewatch(episodeKey);
+                return;
+              }
+              // Watching an episode never seen before can finish the rewatch too.
+              const finishesRewatch =
+                !!rewatchSession && isInRewatchScope && willFinishRewatch([episodeKey]);
               const projectedProgress = !isWatched
                 ? getProjectedSeasonProgress(seasonData, episode)
                 : progress;
@@ -1381,6 +1845,11 @@ export default function TVSeasonsScreen() {
                     if (willComplete) {
                       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     }
+                    if (finishesRewatch && rewatchSession) {
+                      toastRef.current?.show(
+                        t('rewatchSession.finished', { name: getRewatchName(rewatchSession) })
+                      );
+                    }
                   },
                   onError: (error) => {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -1390,6 +1859,10 @@ export default function TVSeasonsScreen() {
               );
             }}
             onMarkUnwatched={() => {
+              if (rewatchState) {
+                void handleUntickEpisodeRewatch(episodeKey);
+                return;
+              }
               handleMarkUnwatched({
                 tvShowId: tvId,
                 seasonNumber: seasonData.season_number,
@@ -1463,6 +1936,15 @@ export default function TVSeasonsScreen() {
       getProjectedSeasonProgress,
       isAnyBulkActionPending,
       preferences.allowUnreleasedEpisodeWatches,
+      rewatchSession,
+      rewatchCountedKeys,
+      pendingRewatchKeys,
+      handleLogEpisodeRewatch,
+      handleUntickEpisodeRewatch,
+      handleMarkSeasonRewatched,
+      confirmStartRewatch,
+      willFinishRewatch,
+      getRewatchName,
     ]
   );
 
@@ -1533,22 +2015,24 @@ export default function TVSeasonsScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.headerActionButton,
-              (isShowFullyWatched || isAnyBulkActionPending) && styles.headerActionButtonDisabled,
-              pressed && !isShowFullyWatched && !isAnyBulkActionPending && { opacity: 0.7 },
+              isHeaderTickDisabled && styles.headerActionButtonDisabled,
+              pressed && !isHeaderTickDisabled && { opacity: 0.7 },
             ]}
             onPress={handleHeaderMarkAllPress}
-            disabled={isShowFullyWatched || isAnyBulkActionPending}
-            accessibilityState={{ disabled: isShowFullyWatched || isAnyBulkActionPending }}
-            aria-disabled={isShowFullyWatched || isAnyBulkActionPending}
+            disabled={isHeaderTickDisabled}
+            accessibilityState={{ disabled: isHeaderTickDisabled }}
+            aria-disabled={isHeaderTickDisabled}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={t('watched.markAll')}
+            accessibilityLabel={
+              offersShowRewatch ? t('rewatchSession.rewatchShow') : t('watched.markAll')
+            }
             testID="header-mark-all-button"
           >
             <AppIcon
-              icon={Tick02Icon}
+              icon={offersShowRewatch ? RepeatIcon : Tick02Icon}
               size={22}
-              color={isShowFullyWatched ? COLORS.textSecondary : COLORS.white}
+              color={isHeaderTickDisabled ? COLORS.textSecondary : COLORS.white}
             />
           </Pressable>
         </SafeAreaView>
@@ -1568,7 +2052,30 @@ export default function TVSeasonsScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         ListEmptyComponent={isFiltering ? <SearchEmptyState /> : null}
+        ListHeaderComponent={
+          rewatchSession && rewatchProgress ? (
+            <RewatchSessionBanner
+              season={rewatchSession.season}
+              done={rewatchProgress.done}
+              total={rewatchProgress.total}
+              onOptions={handleRewatchOptions}
+            />
+          ) : null
+        }
       />
+      <ListActionsModal
+        ref={rewatchOptionsRef}
+        title={t('rewatchSession.options')}
+        actions={rewatchOptions}
+      />
+      {isRewatchStartDateVisible ? (
+        <RewatchStartDateModal
+          visible
+          startedAt={rewatchSession?.startedAt}
+          onSelect={handleRewatchStartDateSelect}
+          onClose={() => setIsRewatchStartDateVisible(false)}
+        />
+      ) : null}
 
       <LoadingModal
         visible={isAnyBulkActionPending}

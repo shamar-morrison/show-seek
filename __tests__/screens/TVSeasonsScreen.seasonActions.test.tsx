@@ -48,21 +48,24 @@ jest.mock('@shopify/flash-list', () => {
   const React = require('react');
   const { View } = require('react-native');
 
-  const FlashList = React.forwardRef(({ data, renderItem, ListEmptyComponent }: any, ref: any) => {
-    React.useImperativeHandle(ref, () => ({
-      scrollToIndex: jest.fn().mockResolvedValue(undefined),
-      scrollToOffset: jest.fn(),
-    }));
+  const FlashList = React.forwardRef(
+    ({ data, renderItem, ListEmptyComponent, ListHeaderComponent }: any, ref: any) => {
+      React.useImperativeHandle(ref, () => ({
+        scrollToIndex: jest.fn().mockResolvedValue(undefined),
+        scrollToOffset: jest.fn(),
+      }));
 
-    return (
-      <View>
-        {(data || []).length === 0 && ListEmptyComponent}
-        {(data || []).map((item: any, index: number) => (
-          <View key={item.key ?? `${index}`}>{renderItem({ item, index, target: 'Cell' })}</View>
-        ))}
-      </View>
-    );
-  });
+      return (
+        <View>
+          {ListHeaderComponent}
+          {(data || []).length === 0 && ListEmptyComponent}
+          {(data || []).map((item: any, index: number) => (
+            <View key={item.key ?? `${index}`}>{renderItem({ item, index, target: 'Cell' })}</View>
+          ))}
+        </View>
+      );
+    }
+  );
 
   return { FlashList };
 });
@@ -119,6 +122,30 @@ let mockEpisodeTracking: { episodes: Record<string, object> } | null = null;
 
 jest.mock('@/src/hooks/useEpisodeRewatches', () => ({
   useShowRewatches: () => ({ tracking: undefined, rewatches: {}, isLoading: false }),
+}));
+
+let mockRewatchSession: { startedAt: number; season?: number } | undefined;
+let mockRewatchCounted = new Set<string>();
+let mockRewatchStale = false;
+const mockRewatchActions = {
+  start: jest.fn().mockResolvedValue(undefined),
+  update: jest.fn().mockResolvedValue(undefined),
+  stop: jest.fn().mockResolvedValue(undefined),
+  logRewatches: jest.fn().mockResolvedValue({ tvShowId: 101, added: {} }),
+  undoLogRewatches: jest.fn().mockResolvedValue(undefined),
+  untick: jest.fn().mockResolvedValue(true),
+  isPending: false,
+};
+jest.mock('@/src/hooks/useRewatchSession', () => ({
+  useRewatchSession: () => ({
+    session: mockRewatchSession,
+    isStale: mockRewatchStale,
+    countedKeys: mockRewatchCounted,
+    tracking: undefined,
+    rewatches: {},
+    isLoading: false,
+  }),
+  useRewatchSessionActions: () => mockRewatchActions,
 }));
 
 jest.mock('@/src/hooks/useEpisodeTracking', () => ({
@@ -198,6 +225,29 @@ jest.mock('@/src/components/AddToListModal', () => {
   });
   MockAddToListModal.displayName = 'MockAddToListModal';
   return { __esModule: true, default: MockAddToListModal };
+});
+
+const mockActionsPresent = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/src/components/ListActionsModal', () => {
+  const React = require('react');
+  const { Text, View } = require('react-native');
+  const MockListActionsModal = React.forwardRef(({ actions }: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      present: mockActionsPresent,
+      dismiss: jest.fn().mockResolvedValue(undefined),
+    }));
+    return (
+      <View>
+        {actions.map((action: any) => (
+          <Text key={action.id} testID={`sheet-action-${action.id}`} onPress={action.onPress}>
+            {action.label}
+          </Text>
+        ))}
+      </View>
+    );
+  });
+  MockListActionsModal.displayName = 'MockListActionsModal';
+  return { __esModule: true, default: MockListActionsModal };
 });
 
 jest.mock('@/src/components/ui/Toast', () => {
@@ -783,6 +833,164 @@ describe('TVSeasonsScreen season actions', () => {
 
       expect(latestPropsFor(2).isSpoilerHidden).toBe(false);
       expect(screen.queryByTestId('season-overview-1-reveal')).toBeNull();
+    });
+  });
+
+  describe('rewatching', () => {
+    const episode = (episodeNumber: number) => ({
+      id: 10 + episodeNumber,
+      episode_number: episodeNumber,
+      name: `Episode ${episodeNumber}`,
+      overview: '',
+      air_date: '2020-01-01',
+      still_path: null,
+      vote_average: 0,
+      runtime: 42,
+      season_number: 1,
+    });
+    const twoEpisodeSeason = { ...buildSeason('Overview'), episodes: [episode(1), episode(2)] };
+    const watched = (keys: string[]) => ({
+      episodes: Object.fromEntries(
+        keys.map((key) => {
+          const [seasonNumber, episodeNumber] = key.split('_').map(Number);
+          return [key, { seasonNumber, episodeNumber, watchedAt: 100 }];
+        })
+      ),
+      metadata: { tvShowName: 'Mock Show', posterPath: null, lastUpdated: 1 },
+    });
+    const latestPropsFor = (episodeNumber: number) =>
+      [...mockEpisodeItemProps]
+        .reverse()
+        .find((props) => props.episode.episode_number === episodeNumber);
+    const alertButton = (text: string, call = 0) =>
+      (Alert.alert as jest.Mock).mock.calls[call][2].find(
+        (button: { text: string }) => button.text === text
+      );
+
+    beforeEach(() => {
+      mockEpisodeItemProps = [];
+      mockRewatchSession = undefined;
+      mockRewatchCounted = new Set();
+      mockRewatchStale = false;
+    });
+
+    afterEach(() => {
+      mockEpisodeTracking = null;
+      mockRewatchSession = undefined;
+    });
+
+    it('offers to rewatch a fully watched season from its tick, next to unmarking it', () => {
+      mockEpisodeTracking = watched(['1_1', '1_2']);
+      mockQueries('Overview', [twoEpisodeSeason]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      act(() => {
+        screen.getByTestId('season-mark-all-button-1').props.onPress();
+      });
+
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Season 1',
+        expect.stringContaining('Rewatch it to follow it in Watch Progress'),
+        expect.any(Array)
+      );
+      expect(alertButton('Unmark all')).toBeTruthy();
+      act(() => alertButton('Rewatch season').onPress());
+      expect(mockRewatchActions.start).toHaveBeenCalledWith(
+        { startedAt: expect.any(Number), season: 1 },
+        false
+      );
+    });
+
+    it('shows each watched episode as rewatched or not yet, with the progress in a banner', () => {
+      mockEpisodeTracking = watched(['1_1', '1_2']);
+      mockRewatchSession = { startedAt: 50, season: 1 };
+      mockRewatchCounted = new Set(['1_1']);
+      mockQueries('Overview', [twoEpisodeSeason]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      expect(latestPropsFor(1).rewatchState).toBe('rewatched');
+      expect(latestPropsFor(2).rewatchState).toBe('pending');
+      expect(screen.getByText('Rewatching · Season 1')).toBeTruthy();
+      expect(screen.getByText('1 of 2 episodes')).toBeTruthy();
+      // The season isn't rewatched in full yet, so its tick isn't lit.
+      expect(screen.getByTestId('season-mark-all-button-1')).toHaveProp(
+        'accessibilityLabel',
+        'Mark all'
+      );
+    });
+
+    it('logs a rewatch from a tick, ending the rewatch when it was the last episode', async () => {
+      mockEpisodeTracking = watched(['1_1', '1_2']);
+      mockRewatchSession = { startedAt: 50, season: 1 };
+      mockRewatchCounted = new Set(['1_1']);
+      mockQueries('Overview', [twoEpisodeSeason]);
+      renderWithProviders(<TVSeasonsScreen />);
+
+      await act(async () => {
+        latestPropsFor(2).onMarkWatched();
+      });
+      expect(mockRewatchActions.logRewatches).toHaveBeenCalledWith(['1_2'], { endSession: true });
+
+      await act(async () => {
+        latestPropsFor(1).onMarkUnwatched();
+      });
+      expect(mockRewatchActions.untick).toHaveBeenCalledWith('1_1');
+    });
+
+    it('marks the rest of a season as rewatched from its tick', async () => {
+      mockEpisodeTracking = watched(['1_1', '1_2']);
+      mockRewatchSession = { startedAt: 50 };
+      mockQueries('Overview', [twoEpisodeSeason]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      act(() => {
+        screen.getByTestId('season-mark-all-button-1').props.onPress();
+      });
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Mark season as rewatched?',
+        "Logs a rewatch of the 2 episodes of Season 1 you haven't rewatched yet.",
+        expect.any(Array)
+      );
+
+      await act(async () => {
+        alertButton('Mark all').onPress();
+      });
+      expect(mockRewatchActions.logRewatches).toHaveBeenCalledWith(['1_1', '1_2'], {
+        endSession: true,
+      });
+    });
+
+    it('offers to change the start date or stop from the banner menu', () => {
+      mockEpisodeTracking = watched(['1_1', '1_2']);
+      mockRewatchSession = { startedAt: 50 };
+      mockQueries('Overview', [twoEpisodeSeason]);
+      const screen = renderWithProviders(<TVSeasonsScreen />);
+
+      act(() => {
+        screen.getByTestId('rewatch-session-options').props.onPress();
+      });
+      expect(mockActionsPresent).toHaveBeenCalled();
+      expect(screen.getByTestId('sheet-action-change-start-date')).toBeTruthy();
+
+      act(() => {
+        screen.getByTestId('sheet-action-stop-rewatching').props.onPress();
+      });
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Stop rewatching?',
+        'Every rewatch you logged stays.',
+        expect.any(Array)
+      );
+      act(() => alertButton('Stop rewatching').onPress());
+      expect(mockRewatchActions.stop).toHaveBeenCalled();
+    });
+
+    it('clears a rewatch with nothing watched left in it', () => {
+      mockEpisodeTracking = watched(['1_1']);
+      mockRewatchStale = true;
+      mockQueries('Overview', [twoEpisodeSeason]);
+      renderWithProviders(<TVSeasonsScreen />);
+
+      expect(mockRewatchActions.stop).toHaveBeenCalled();
     });
   });
 });

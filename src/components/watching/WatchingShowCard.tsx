@@ -62,7 +62,9 @@ export function WatchingShowCard({
     const tab = currentTab || 'library';
     if (show.nextEpisode?.kind === 'unwatched') {
       // Has unwatched aired episode → deep-link to that season
-      router.push(`/(tabs)/${tab}/tv/${show.tvShowId}/seasons?season=${show.nextEpisode.season}` as any);
+      router.push(
+        `/(tabs)/${tab}/tv/${show.tvShowId}/seasons?season=${show.nextEpisode.season}` as any
+      );
     } else if (show.nextEpisode?.kind === 'complete') {
       // Series complete → navigate to show detail page
       router.push(`/(tabs)/${tab}/tv/${show.tvShowId}` as any);
@@ -159,7 +161,10 @@ export function WatchingShowCard({
                 <Text style={styles.episodeText}>{t('watching.seriesComplete')}</Text>
               ) : (
                 <>
-                  <Text style={[styles.seasonEpLabel, { color: accentColor }]}>{t('watching.next')}</Text>{' '}
+                  {/* While rewatching, the next episode is the next one to rewatch. */}
+                  <Text style={[styles.seasonEpLabel, { color: accentColor }]}>
+                    {show.rewatch ? t('watching.rewatching') : t('watching.next')}
+                  </Text>{' '}
                   {show.nextEpisode?.kind === 'unwatched' || show.nextEpisode?.kind === 'upcoming'
                     ? show.nextEpisode.season > 0
                       ? hideEpisodeTitle

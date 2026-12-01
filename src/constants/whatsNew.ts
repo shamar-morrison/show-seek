@@ -27,33 +27,24 @@ export interface WhatsNewAnnouncement {
  * strings in every locale. Set it to null to show nothing.
  */
 export const CURRENT_WHATS_NEW: WhatsNewAnnouncement | null = {
-  id: '2026-11-list-order-grid-undo',
+  id: '2026-11-rewatch-sessions-import-rewatches',
   sections: [
     {
-      id: 'manual-order',
-      titleKey: 'whatsNew.manualOrder.title',
-      descriptionKey: 'whatsNew.manualOrder.description',
+      id: 'rewatch-session',
+      titleKey: 'whatsNew.rewatchSession.title',
+      descriptionKey: 'whatsNew.rewatchSession.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/manual-order.png'),
+        source: require('@/assets/images/whats-new/rewatch-session.png'),
       },
     },
     {
-      id: 'list-grid-card',
-      titleKey: 'whatsNew.listGridCard.title',
-      descriptionKey: 'whatsNew.listGridCard.description',
+      id: 'import-rewatches',
+      titleKey: 'whatsNew.importRewatches.title',
+      descriptionKey: 'whatsNew.importRewatches.description',
       visual: {
         type: 'image',
-        source: require('@/assets/images/whats-new/list-grid-card.png'),
-      },
-    },
-    {
-      id: 'undo',
-      titleKey: 'whatsNew.undo.title',
-      descriptionKey: 'whatsNew.undo.description',
-      visual: {
-        type: 'image',
-        source: require('@/assets/images/whats-new/undo.png'),
+        source: require('@/assets/images/whats-new/import-rewatches.png'),
       },
     },
   ],

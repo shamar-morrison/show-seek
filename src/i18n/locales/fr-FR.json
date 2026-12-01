@@ -2051,17 +2051,13 @@
   },
   "whatsNew": {
     "title": "Quoi de neuf sur ShowSeek ?",
-    "manualOrder": {
-      "title": "Classez vos listes à votre façon",
-      "description": "Classez à la main vos listes personnalisées et vos Favoris. Ouvrez le menu ⋯ d'une liste, touchez Réorganiser et faites glisser les titres, ou envoyez-en un directement à une position. La liste s'affiche alors en Ordre personnalisé."
+    "rewatchSession": {
+      "title": "Revoir une série ou une saison",
+      "description": "Vous replongez dans une série ? Sur son écran des saisons, touchez la coche d’une saison déjà vue, ou le bouton Revoir en haut pour toute la série, puis choisissez Revoir. Progression du visionnage suit votre revisionnage épisode par épisode, et Stremio l’enregistre pendant la lecture."
     },
-    "listGridCard": {
-      "title": "Partagez votre liste en grille",
-      "description": "La Carte de partage montre désormais le contenu de votre liste : ses affiches dans l'ordre, numérotées comme un classement. Elle se trouve dans le menu ⋯ de la liste. Vous préférez envoyer les titres ? Touchez Partager en texte."
-    },
-    "undo": {
-      "title": "Annulez une erreur",
-      "description": "Vous avez marqué un épisode comme non vu par erreur, ou retiré un titre d'une liste ? Touchez Annuler sur le message qui s'affiche et tout redevient comme avant, dates comprises."
+    "importRewatches": {
+      "title": "Les imports gardent vos revisionnages",
+      "description": "Les imports Trakt, TV Time et Simkl apportent désormais chaque visionnage d’un épisode, pas seulement le dernier, quand votre export les contient. Chaque épisode indique combien de fois vous l’avez vu, avec toutes les dates."
     }
   },
   "posterPicker": {
@@ -2508,6 +2504,7 @@
     "caughtUp": "À jour",
     "seriesComplete": "Série terminée",
     "next": "Suivant",
+    "rewatching": "Revisionnage",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}} h restantes",
     "timeRemainingHoursMinutes": "{{hours}} h {{minutes}} min restantes",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Touchez pour afficher",
     "reveal": "Afficher les spoilers",
     "titleHidden": "Titre masqué"
+  },
+  "rewatchSession": {
+    "wholeShow": "Toute la série",
+    "progress": "{{done}} sur {{total}} épisodes",
+    "options": "Options du revisionnage",
+    "changeStartDate": "Changer la date de début",
+    "stop": "Arrêter le revisionnage",
+    "stopTitle": "Arrêter le revisionnage ?",
+    "stopMessage": "Tous les visionnages enregistrés sont conservés.",
+    "rewatched": "Revu",
+    "markRewatched": "Marquer comme revu",
+    "rewatchSeason": "Revoir la saison",
+    "rewatchShow": "Revoir la série",
+    "rewatchShowTitle": "Revoir {{show}} ?",
+    "rewatchShowMessage": "Progression du visionnage suit votre revisionnage depuis le premier épisode. Les épisodes que vous cochez à partir de maintenant comptent comme revus.",
+    "rewatchSeasonTitle": "Revoir {{seasonName}} ?",
+    "seasonMenuMessage": "Vous avez vu tous les épisodes de {{seasonName}}. Revoyez-la pour la suivre dans Progression du visionnage, ou démarquez tous ses épisodes.",
+    "replaceMessage": "Cela remplace votre revisionnage en cours ({{current}}).",
+    "markSeasonTitle": "Marquer la saison comme revue ?",
+    "markSeasonMessage": "Enregistre un visionnage des {{count}} épisodes de {{seasonName}} que vous n’avez pas encore revus.",
+    "markSeasonMessage_one": "Enregistre un visionnage du {{count}} épisode de {{seasonName}} que vous n’avez pas encore revu.",
+    "markSeasonMessage_other": "Enregistre un visionnage des {{count}} épisodes de {{seasonName}} que vous n’avez pas encore revus.",
+    "undoLogged": "{{count}} épisodes marqués comme revus",
+    "undoLogged_one": "{{count}} épisode marqué comme revu",
+    "undoLogged_other": "{{count}} épisodes marqués comme revus",
+    "started": "Revisionnage de {{name}}",
+    "finished": "Revisionnage de {{name}} terminé"
   }
 }

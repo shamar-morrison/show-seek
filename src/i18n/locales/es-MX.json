@@ -2286,17 +2286,13 @@
   },
   "whatsNew": {
     "title": "¿Qué hay de nuevo en ShowSeek?",
-    "manualOrder": {
-      "title": "Ordena tus listas a tu manera",
-      "description": "Ordena a mano tus listas personalizadas y Favoritos. Abre el menú ⋯ de una lista, toca Reordenar y arrastra los títulos a su lugar, o mueve uno directamente a una posición. La lista se mostrará en Orden personalizado."
+    "rewatchSession": {
+      "title": "Vuelve a ver una serie o una temporada",
+      "description": "¿Vas a ver una serie otra vez? En su pantalla de temporadas, toca la marca de una temporada que ya viste, o el botón de volver a ver de arriba para toda la serie, y elige Volver a ver. Progreso de visionado te acompaña episodio a episodio, y Stremio lo registra mientras reproduces."
     },
-    "listGridCard": {
-      "title": "Comparte tu lista en cuadrícula",
-      "description": "La Tarjeta para compartir ahora muestra lo que hay en tu lista: sus pósters en orden y numerados como un ranking. Está en el menú ⋯ de la lista. ¿Prefieres enviar los títulos? Toca Compartir como texto."
-    },
-    "undo": {
-      "title": "Deshaz un error",
-      "description": "¿Desmarcaste un episodio por error o quitaste un título de una lista? Toca Deshacer en el mensaje que aparece y todo vuelve a estar como antes, fechas incluidas."
+    "importRewatches": {
+      "title": "Tus importaciones traen cada visionado",
+      "description": "Las importaciones de Trakt, TV Time y Simkl ahora traen cada vez que viste un episodio, no solo la última, si tu exportación las incluye. Cada episodio muestra cuántas veces lo viste, con todas las fechas."
     }
   },
   "posterPicker": {
@@ -2438,6 +2434,7 @@
     "caughtUp": "Al día",
     "seriesComplete": "Serie completa",
     "next": "Siguiente",
+    "rewatching": "Volviendo a ver",
     "nextEpisode": "{{seasonEpisode}} · {{title}}",
     "timeRemainingHours": "{{count}} h restantes",
     "timeRemainingHoursMinutes": "{{hours}} h {{minutes}} min restantes",
@@ -2656,5 +2653,32 @@
     "tapToReveal": "Toca para revelar",
     "reveal": "Revelar spoilers",
     "titleHidden": "Título oculto"
+  },
+  "rewatchSession": {
+    "wholeShow": "Toda la serie",
+    "progress": "{{done}} de {{total}} episodios",
+    "options": "Opciones de volver a ver",
+    "changeStartDate": "Cambiar fecha de inicio",
+    "stop": "Dejar de volver a ver",
+    "stopTitle": "¿Dejar de volver a ver?",
+    "stopMessage": "Se conservan todas las veces que registraste.",
+    "rewatched": "Vuelto a ver",
+    "markRewatched": "Marcar como vuelto a ver",
+    "rewatchSeason": "Volver a ver la temporada",
+    "rewatchShow": "Volver a ver la serie",
+    "rewatchShowTitle": "¿Volver a ver {{show}}?",
+    "rewatchShowMessage": "Progreso de visionado seguirá tu nuevo visionado desde el primer episodio. Los episodios que marques a partir de ahora cuentan como vueltos a ver.",
+    "rewatchSeasonTitle": "¿Volver a ver {{seasonName}}?",
+    "seasonMenuMessage": "Has visto todos los episodios de {{seasonName}}. Vuelve a verla para seguirla en Progreso de visionado, o desmarca todos sus episodios.",
+    "replaceMessage": "Esto reemplaza lo que estás volviendo a ver ahora ({{current}}).",
+    "markSeasonTitle": "¿Marcar la temporada como vuelta a ver?",
+    "markSeasonMessage": "Registra los {{count}} episodios de {{seasonName}} que aún no has vuelto a ver.",
+    "markSeasonMessage_one": "Registra el {{count}} episodio de {{seasonName}} que aún no has vuelto a ver.",
+    "markSeasonMessage_other": "Registra los {{count}} episodios de {{seasonName}} que aún no has vuelto a ver.",
+    "undoLogged": "{{count}} episodios marcados como vueltos a ver",
+    "undoLogged_one": "{{count}} episodio marcado como vuelto a ver",
+    "undoLogged_other": "{{count}} episodios marcados como vueltos a ver",
+    "started": "Volviendo a ver {{name}}",
+    "finished": "Terminaste de volver a ver {{name}}"
   }
 }

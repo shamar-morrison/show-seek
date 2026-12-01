@@ -5,7 +5,10 @@ jest.mock(
   'firebase-admin/firestore',
   () => ({
     Timestamp: require('./helpers/stremioFirestore').TestTimestamp,
-    FieldValue: { delete: () => require('./helpers/stremioFirestore').DELETE_FIELD },
+    FieldValue: {
+      delete: () => require('./helpers/stremioFirestore').DELETE_FIELD,
+      serverTimestamp: () => 'SERVER_TIME',
+    },
   }),
   { virtual: true }
 );
@@ -392,6 +395,66 @@ describe('mobile-shaped watched transactions', () => {
     });
     expect(db.data(TRACKING)).toEqual(original);
     expect(db.writes).toHaveLength(0);
+  });
+
+  describe('in a rewatch session', () => {
+    const REWATCHES = `${USER}/episode_rewatches/46298`;
+    const seedWatched = (rewatchSession?: Record<string, unknown>) =>
+      db.seed(TRACKING, {
+        episodes: {
+          '2_63': { watched: true, watchedAt: TestTimestamp.fromMillis(1), runtimeMinutes: 23 },
+        },
+        metadata: { lastUpdated: 1, ...(rewatchSession ? { rewatchSession } : {}) },
+      });
+
+    it('logs a watched episode as a rewatch once, keeping the episode and the session', async () => {
+      seedWatched({ startedAt: NOW - 1000 });
+
+      expect(await writeStremioWatch('member', HASH, episode, NOW)).toEqual({ outcome: 'written' });
+      expect(db.data(REWATCHES)).toEqual({
+        episodes: { '2_63': { [`stremio-${NOW}`]: NOW } },
+        updatedAt: 'SERVER_TIME',
+      });
+      expect(db.data(TRACKING)).toEqual({
+        episodes: {
+          '2_63': { watched: true, watchedAt: TestTimestamp.fromMillis(1), runtimeMinutes: 23 },
+        },
+        metadata: {
+          lastUpdated: NOW,
+          hasRewatches: true,
+          rewatchSession: { startedAt: NOW - 1000 },
+        },
+      });
+
+      // Another stop of the same episode: it already counts in the session.
+      expect(await writeStremioWatch('member', HASH, episode, NOW + 60_000)).toEqual({
+        outcome: 'skipped_duplicate',
+      });
+      expect(Object.keys(db.data(REWATCHES)!.episodes['2_63'])).toHaveLength(1);
+    });
+
+    it('skips an episode outside the session, or a show not being rewatched', async () => {
+      seedWatched({ startedAt: NOW - 1000, season: 1 });
+      expect(await writeStremioWatch('member', HASH, episode, NOW)).toEqual({
+        outcome: 'skipped_duplicate',
+      });
+
+      seedWatched();
+      expect(await writeStremioWatch('member', HASH, episode, NOW)).toEqual({
+        outcome: 'skipped_duplicate',
+      });
+      expect(db.data(REWATCHES)).toBeUndefined();
+    });
+
+    it('skips an episode already rewatched since the start', async () => {
+      seedWatched({ startedAt: NOW - 1000 });
+      db.seed(REWATCHES, { episodes: { '2_63': { mine: NOW - 500 } } });
+
+      expect(await writeStremioWatch('member', HASH, episode, NOW)).toEqual({
+        outcome: 'skipped_duplicate',
+      });
+      expect(db.data(REWATCHES)).toEqual({ episodes: { '2_63': { mine: NOW - 500 } } });
+    });
   });
 
   it.each([movie, episode])('serializes concurrent duplicate stops for $kind', async (title) => {

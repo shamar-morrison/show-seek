@@ -1,13 +1,21 @@
 import { tmdbApi, type Episode, type Season, type TVShowDetails } from '@/src/api/tmdb';
 import { isTmdb404 } from '@/src/utils/tmdbErrors';
 import { useAuth } from '@/src/context/auth';
+import { rewatchesQueryOptions } from '@/src/hooks/useEpisodeRewatches';
 import i18n from '@/src/i18n';
 import { episodeTrackingService } from '@/src/services/EpisodeTrackingService';
+import { rewatchSessionService } from '@/src/services/RewatchSessionService';
+import type { ShowRewatches } from '@/src/types/episodeRewatches';
 import { InProgressShow, NextEpisodeState, WatchedEpisode } from '@/src/types/episodeTracking';
 import type { ContinueWatchingFrom } from '@/src/types/preferences';
 import { isTmdbDateOnOrBefore } from '@/src/utils/dateUtils';
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import {
+  getRewatchSessionEpisodeKeys,
+  hasWatchedEpisodesInRewatchScope,
+  type RewatchSession,
+} from '@/src/utils/rewatchSession';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef } from 'react';
 
 const STALE_TIME = 5 * 60 * 1000; // 5 minutes
 const RETRY_COUNT = 2;
@@ -419,6 +427,135 @@ const isShowStillActive = (showDetails: TVShowDetails): boolean =>
   showDetails.status === 'In Production' ||
   Boolean(showDetails.next_episode_to_air);
 
+interface RewatchSessionPlan {
+  /** The next episode to rewatch, or null when the session is finished. */
+  next: { season: number; episode: number } | null;
+  /** Aired episodes in the session's scope rewatched so far. */
+  done: number;
+  /** Aired episodes in the session's scope. */
+  total: number;
+  /** Aired episodes in scope still to rewatch. */
+  remaining: number;
+  /** Episodes left behind before the furthest one rewatched (see `skippedCount`). */
+  skippedCount: number;
+  finished: boolean;
+}
+
+/**
+ * Where a rewatch session stands, with the same scan Watch Progress uses for first watches:
+ * "watched" means rewatched in the session. A season session scans only its season: the
+ * seasons before it look fully watched and the scan stops at its last aired episode. Returns
+ * null when the session's season isn't on TMDB.
+ */
+const planRewatchSession = ({
+  session,
+  countedKeys,
+  trackingEpisodes,
+  seasonCounts,
+  lastAiredEpisode,
+  seasonsData,
+  isContinuous,
+  continueWatchingFrom,
+}: {
+  session: RewatchSession;
+  countedKeys: ReadonlySet<string>;
+  trackingEpisodes: Record<string, WatchedEpisode>;
+  seasonCounts: [number, number][];
+  lastAiredEpisode: { seasonNumber: number; episodeNumber: number } | null;
+  seasonsData?: Map<number, SeasonDetails>;
+  isContinuous: boolean;
+  continueWatchingFrom: ContinueWatchingFrom;
+}): RewatchSessionPlan | null => {
+  const scopeSeason = session.season;
+  const scopeIndex =
+    scopeSeason === undefined
+      ? -1
+      : seasonCounts.findIndex(([seasonNumber]) => seasonNumber === scopeSeason);
+  if (scopeSeason !== undefined && scopeIndex < 0) return null;
+
+  const priorCounts =
+    scopeSeason === undefined
+      ? 0
+      : seasonCounts.slice(0, scopeIndex).reduce((sum, [, count]) => sum + count, 0);
+
+  // The last aired episode the session covers.
+  let scopeLastAired = lastAiredEpisode;
+  if (scopeSeason !== undefined && lastAiredEpisode) {
+    if (lastAiredEpisode.seasonNumber < scopeSeason) {
+      scopeLastAired = null;
+    } else if (lastAiredEpisode.seasonNumber > scopeSeason) {
+      const count = seasonCounts[scopeIndex][1];
+      scopeLastAired = {
+        seasonNumber: scopeSeason,
+        episodeNumber: isContinuous ? priorCounts + count : count,
+      };
+    }
+  }
+
+  const sessionEpisodes: Record<string, WatchedEpisode> = {};
+  countedKeys.forEach((key) => {
+    const episode = trackingEpisodes[key];
+    if (episode) sessionEpisodes[key] = episode;
+  });
+  if (scopeSeason !== undefined) {
+    // Seasons before the session's one look fully watched, so the scan passes them by.
+    seasonCounts.slice(0, scopeIndex).forEach(([seasonNumber, count]) => {
+      for (let index = 1; index <= count; index += 1) {
+        sessionEpisodes[`before-${seasonNumber}_${index}`] = {
+          episodeId: 0,
+          tvShowId: 0,
+          seasonNumber,
+          episodeNumber: index,
+          watchedAt: 0,
+          episodeName: '',
+          episodeAirDate: null,
+        };
+      }
+    });
+  }
+
+  const counted = [...countedKeys]
+    .map((key) => trackingEpisodes[key])
+    .filter((episode): episode is WatchedEpisode => !!episode)
+    .sort(compareWatchedEpisodes);
+  const furthest = counted[counted.length - 1];
+
+  const scan = scopeLastAired
+    ? scanUnwatchedAiredEpisodes(
+        seasonCounts,
+        scopeLastAired,
+        sessionEpisodes,
+        seasonsData,
+        isContinuous,
+        furthest
+      )
+    : EMPTY_SCAN;
+  const total = scopeLastAired
+    ? Math.max(
+        0,
+        getEpisodePosition(
+          seasonCounts,
+          scopeLastAired.seasonNumber,
+          scopeLastAired.episodeNumber,
+          isContinuous
+        ) - priorCounts
+      )
+    : 0;
+  const remaining = scan.unwatchedCount;
+  const finished = total > 0 && remaining === 0;
+
+  return {
+    // Rewatching goes on from the furthest episode when set to, but never ends with skipped
+    // episodes left: they come next once nothing is left after it.
+    next: finished ? null : (pickNextUnwatched(scan, continueWatchingFrom) ?? scan.firstUnwatched),
+    done: Math.max(0, total - remaining),
+    total,
+    remaining,
+    skippedCount: continueWatchingFrom === 'after-furthest' ? scan.skippedCount : 0,
+    finished,
+  };
+};
+
 /**
  * Hook to fetch and compute currently watching shows with optimized React Query caching.
  *
@@ -458,12 +595,20 @@ export function useCurrentlyWatching({
         if (episodes.length === 0) return null;
         const sortedWatched = [...episodes].sort(compareWatchedEpisodes);
         const furthestWatched = sortedWatched[sortedWatched.length - 1];
+        // A session whose scope has nothing watched left has ended (cleared below).
+        const storedSession = show.metadata.rewatchSession;
+        const session =
+          storedSession && hasWatchedEpisodesInRewatchScope(storedSession, show.episodes)
+            ? storedSession
+            : undefined;
 
         return {
           trackingDoc: show,
           furthestWatched,
           tvShowId: furthestWatched.tvShowId,
           maxWatchedSeason: furthestWatched.seasonNumber,
+          session,
+          hasStaleSession: !!storedSession && !session,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -473,6 +618,45 @@ export function useCurrentlyWatching({
     () => activeShowsWithInfo.map((item) => item.tvShowId),
     [activeShowsWithInfo]
   );
+
+  // 2b. Rewatches of shows being rewatched (shared with their seasons screen). Shows without
+  // a session, or without rewatches yet, read nothing.
+  const sessionRewatchShowIds = useMemo(
+    () =>
+      activeShowsWithInfo
+        .filter((item) => item.session && item.trackingDoc.metadata.hasRewatches)
+        .map((item) => item.tvShowId),
+    [activeShowsWithInfo]
+  );
+  const sessionRewatchQueries = useQueries({
+    queries: sessionRewatchShowIds.map((tvShowId) => ({
+      ...rewatchesQueryOptions(userId, tvShowId),
+      enabled: !!userId,
+    })),
+  });
+  const sessionRewatchDataKey = sessionRewatchQueries
+    .map((query) => `${query.dataUpdatedAt}:${query.data === undefined ? 0 : 1}`)
+    .join(',');
+  const sessionCountsByShow = useMemo(() => {
+    const byShow = new Map<number, { countedKeys: ReadonlySet<string>; isReady: boolean }>();
+    activeShowsWithInfo.forEach((item) => {
+      if (!item.session) return;
+      const queryIndex = sessionRewatchShowIds.indexOf(item.tvShowId);
+      const query = queryIndex >= 0 ? sessionRewatchQueries[queryIndex] : undefined;
+      const rewatches: ShowRewatches = query?.data ?? {};
+      byShow.set(item.tvShowId, {
+        countedKeys: getRewatchSessionEpisodeKeys(
+          item.session,
+          item.trackingDoc.episodes,
+          rewatches
+        ),
+        isReady: !query || query.data !== undefined,
+      });
+    });
+    return byShow;
+    // The query results are a new array each render; recompute only when their data changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeShowsWithInfo, sessionRewatchShowIds, sessionRewatchDataKey]);
 
   // 3. Fetch TV show details for each active show
   const showDetailsQueries = useQueries({
@@ -523,7 +707,30 @@ export function useCurrentlyWatching({
         isContinuous
       );
 
-      if (showLevelLastAiredEpisode) {
+      const sessionCounts = showInfo.session ? sessionCountsByShow.get(tvShowId) : undefined;
+      const sessionPlan =
+        showInfo.session && sessionCounts
+          ? planRewatchSession({
+              session: showInfo.session,
+              countedKeys: sessionCounts.countedKeys,
+              trackingEpisodes: showInfo.trackingDoc.episodes,
+              seasonCounts,
+              lastAiredEpisode: showLevelLastAiredEpisode,
+              isContinuous,
+              continueWatchingFrom,
+            })
+          : null;
+
+      if (sessionPlan?.next) {
+        // Being rewatched: fetch the season of the next episode to rewatch.
+        requestSeasonNumbers.add(sessionPlan.next.season);
+        if (!showLevelLastAiredEpisode) {
+          const fallbackBoundarySeasonNumber = getFallbackBoundarySeasonNumber(showDetails, today);
+          if (fallbackBoundarySeasonNumber !== null) {
+            requestSeasonNumbers.add(fallbackBoundarySeasonNumber);
+          }
+        }
+      } else if (showLevelLastAiredEpisode) {
         // Fetch the season of the episode that will come next, so it shows its real name.
         const nextUnwatched = pickNextUnwatched(
           scanUnwatchedAiredEpisodes(
@@ -560,7 +767,7 @@ export function useCurrentlyWatching({
     });
 
     return queries;
-  }, [activeShowsWithInfo, showDetailsQueries, continueWatchingFrom]);
+  }, [activeShowsWithInfo, showDetailsQueries, continueWatchingFrom, sessionCountsByShow]);
 
   // 5. Fetch season details for relevant seasons only
   const seasonDetailsQueries = useQueries({
@@ -696,6 +903,62 @@ export function useCurrentlyWatching({
           targetSeasonNumber
         );
 
+        // Being rewatched: the card follows the rewatch until it's finished.
+        const sessionCounts = showInfo.session ? sessionCountsByShow.get(tvShowId) : undefined;
+        const sessionPlan =
+          showInfo.session && sessionCounts
+            ? planRewatchSession({
+                session: showInfo.session,
+                countedKeys: sessionCounts.countedKeys,
+                trackingEpisodes: trackingDoc.episodes,
+                seasonCounts,
+                lastAiredEpisode,
+                seasonsData,
+                isContinuous,
+                continueWatchingFrom,
+              })
+            : null;
+        if (showInfo.session && sessionPlan && !sessionPlan.finished && sessionPlan.next) {
+          const { next } = sessionPlan;
+          const fetchedEpisode =
+            seasonsData
+              .get(next.season)
+              ?.episodes.find(
+                (episode) =>
+                  episode.season_number === next.season && episode.episode_number === next.episode
+              ) ?? null;
+          processedShows.push({
+            tvShowId,
+            tvShowName: metadata.tvShowName,
+            posterPath: showDetails.poster_path ?? metadata.posterPath,
+            backdropPath: showDetails.backdrop_path,
+            lastUpdated: metadata.lastUpdated,
+            percentage:
+              sessionPlan.total > 0 ? Math.round((sessionPlan.done / sessionPlan.total) * 100) : 0,
+            timeRemaining: sessionPlan.remaining * avgRuntime,
+            isHidden: metadata.hiddenFromProgress === true,
+            showEnded: !isShowStillActive(showDetails),
+            skippedCount: sessionPlan.skippedCount,
+            lastWatchedEpisode: {
+              season: furthestWatched.seasonNumber,
+              episode: furthestWatched.episodeNumber,
+              title: furthestWatched.episodeName,
+            },
+            nextEpisode: {
+              kind: 'unwatched',
+              season: next.season,
+              episode: next.episode,
+              title: fetchedEpisode?.name || buildEpisodeNameFallback(next.episode),
+            },
+            rewatch: {
+              ...(showInfo.session.season !== undefined ? { season: showInfo.session.season } : {}),
+              done: sessionPlan.done,
+              total: sessionPlan.total,
+            },
+          });
+          return;
+        }
+
         // Determine aired episode count for "remaining unwatched aired" calculation
         const totalAiredEpisodes = lastAiredEpisode
           ? getEpisodePosition(
@@ -738,9 +1001,7 @@ export function useCurrentlyWatching({
 
         // Denominator: always total known episodes (aired + announced unaired)
         const percentage =
-          totalKnownEpisodes > 0
-            ? Math.round((watchedCount / totalKnownEpisodes) * 100)
-            : 0;
+          totalKnownEpisodes > 0 ? Math.round((watchedCount / totalKnownEpisodes) * 100) : 0;
 
         // Time remaining: only for unwatched aired episodes, not unaired ones
         const timeRemaining = remainingAiredEpisodes > 0 ? remainingAiredEpisodes * avgRuntime : 0;
@@ -764,8 +1025,7 @@ export function useCurrentlyWatching({
             season: firstUnwatchedAiredEpisode.season,
             episode: firstUnwatchedAiredEpisode.episode,
             title:
-              fetchedEpisode?.name ||
-              buildEpisodeNameFallback(firstUnwatchedAiredEpisode.episode),
+              fetchedEpisode?.name || buildEpisodeNameFallback(firstUnwatchedAiredEpisode.episode),
           };
         } else if (showStillActive) {
           // State: caught up on all aired episodes, show still airing → kind: 'upcoming'
@@ -857,7 +1117,87 @@ export function useCurrentlyWatching({
     seasonDetailsQueries,
     seasonQueries,
     continueWatchingFrom,
+    sessionCountsByShow,
   ]);
+
+  // 7. Clear sessions that have ended: finished (every aired episode in scope rewatched, here
+  // or on another device, in Stremio or a sync) or with nothing watched left in their scope.
+  // Each show is cleared once; failures are retried on the next visit.
+  const queryClient = useQueryClient();
+  const clearedSessionsRef = useRef(new Set<string>());
+  const endedSessionShowIds = useMemo(() => {
+    const today = new Date();
+    const ids: number[] = [];
+    activeShowsWithInfo.forEach((showInfo, index) => {
+      if (showInfo.hasStaleSession) {
+        ids.push(showInfo.tvShowId);
+        return;
+      }
+      const sessionCounts = showInfo.session
+        ? sessionCountsByShow.get(showInfo.tvShowId)
+        : undefined;
+      const showDetails = showDetailsQueries[index]?.data;
+      if (!showInfo.session || !sessionCounts?.isReady || !showDetails) return;
+
+      const seasonCounts = buildSeasonCounts(showDetails);
+      const seasonsData = new Map<number, SeasonDetails>();
+      seasonQueries.forEach((query, queryIndex) => {
+        const data = seasonDetailsQueries[queryIndex]?.data;
+        if (query.tvShowId === showInfo.tvShowId && data) seasonsData.set(query.seasonNumber, data);
+      });
+      const lastAiredEpisode = resolveLastAiredEpisode(showDetails, today, seasonsData);
+      const plan = planRewatchSession({
+        session: showInfo.session,
+        countedKeys: sessionCounts.countedKeys,
+        trackingEpisodes: showInfo.trackingDoc.episodes,
+        seasonCounts,
+        lastAiredEpisode,
+        seasonsData,
+        isContinuous: isContinuousNumbering(
+          seasonCounts,
+          lastAiredEpisode,
+          showInfo.trackingDoc.episodes,
+          seasonsData,
+          resolveTargetSeasonNumber(
+            seasonCounts,
+            showInfo.trackingDoc.episodes,
+            showInfo.furthestWatched.seasonNumber
+          )
+        ),
+        continueWatchingFrom,
+      });
+      if (plan?.finished) ids.push(showInfo.tvShowId);
+    });
+    return ids;
+  }, [
+    activeShowsWithInfo,
+    sessionCountsByShow,
+    showDetailsQueries,
+    seasonQueries,
+    seasonDetailsQueries,
+    continueWatchingFrom,
+  ]);
+
+  useEffect(() => {
+    if (!userId) return;
+    endedSessionShowIds.forEach((tvShowId) => {
+      const key = `${userId}:${tvShowId}`;
+      if (clearedSessionsRef.current.has(key)) return;
+      clearedSessionsRef.current.add(key);
+      rewatchSessionService
+        .endSession(tvShowId)
+        .then(() =>
+          Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['episodeTracking', 'allShows', userId] }),
+            queryClient.invalidateQueries({ queryKey: ['episodeTracking', userId, tvShowId] }),
+          ])
+        )
+        .catch((error) => {
+          clearedSessionsRef.current.delete(key);
+          console.warn('[useCurrentlyWatching] Could not clear an ended rewatch session:', error);
+        });
+    });
+  }, [endedSessionShowIds, queryClient, userId]);
 
   // Only show loading spinner on true initial load (no data at all from any source)
   // Once we have computed data, it means React Query had cached data and we're good

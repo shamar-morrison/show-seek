@@ -249,4 +249,47 @@ describe('EpisodeItem', () => {
       alertSpy.mockRestore();
     });
   });
+
+  describe('in a rewatch', () => {
+    it('logs a rewatch of an episode watched before, without unwatching it', () => {
+      const onMarkWatched = jest.fn();
+      const onMarkUnwatched = jest.fn();
+      const { getByText, getByTestId } = renderWithProviders(
+        <EpisodeItem
+          {...defaultProps}
+          isWatched
+          watchCount={1}
+          rewatchState="pending"
+          onMarkWatched={onMarkWatched}
+          onMarkUnwatched={onMarkUnwatched}
+        />
+      );
+
+      expect(getByTestId('episode-watched-tick-1-1')).toBeTruthy();
+      fireEvent.press(getByText(mockT('rewatchSession.markRewatched')));
+
+      expect(onMarkWatched).toHaveBeenCalledTimes(1);
+      expect(onMarkUnwatched).not.toHaveBeenCalled();
+    });
+
+    it('takes back a rewatch without asking, even for an episode watched many times', () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const onMarkUnwatched = jest.fn();
+      const { getByText } = renderWithProviders(
+        <EpisodeItem
+          {...defaultProps}
+          isWatched
+          watchCount={4}
+          rewatchState="rewatched"
+          onMarkUnwatched={onMarkUnwatched}
+        />
+      );
+
+      fireEvent.press(getByText(mockT('rewatchSession.rewatched')));
+
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(onMarkUnwatched).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
+    });
+  });
 });
