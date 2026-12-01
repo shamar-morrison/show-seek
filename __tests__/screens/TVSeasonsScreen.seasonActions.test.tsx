@@ -127,6 +127,7 @@ jest.mock('@/src/hooks/useEpisodeRewatches', () => ({
 let mockRewatchSession: { startedAt: number; season?: number } | undefined;
 let mockRewatchCounted = new Set<string>();
 let mockRewatchStale = false;
+let mockStoredRewatchSession: { startedAt: number; season?: number } | undefined;
 const mockRewatchActions = {
   start: jest.fn().mockResolvedValue(undefined),
   update: jest.fn().mockResolvedValue(undefined),
@@ -139,6 +140,7 @@ const mockRewatchActions = {
 jest.mock('@/src/hooks/useRewatchSession', () => ({
   useRewatchSession: () => ({
     session: mockRewatchSession,
+    storedSession: mockStoredRewatchSession ?? mockRewatchSession,
     isStale: mockRewatchStale,
     countedKeys: mockRewatchCounted,
     tracking: undefined,
@@ -987,10 +989,13 @@ describe('TVSeasonsScreen season actions', () => {
     it('clears a rewatch with nothing watched left in it', () => {
       mockEpisodeTracking = watched(['1_1']);
       mockRewatchStale = true;
+      mockStoredRewatchSession = { startedAt: 70, season: 2 };
       mockQueries('Overview', [twoEpisodeSeason]);
       renderWithProviders(<TVSeasonsScreen />);
 
-      expect(mockRewatchActions.stop).toHaveBeenCalled();
+      // Only that session: one started meanwhile would stay.
+      expect(mockRewatchActions.stop).toHaveBeenCalledWith({ onlyIfStartedAt: 70 });
+      mockStoredRewatchSession = undefined;
     });
   });
 });

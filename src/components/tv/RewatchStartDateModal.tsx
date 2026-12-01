@@ -1,6 +1,6 @@
 import { CustomDatePicker } from '@/src/components/CustomDatePicker';
 import { COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, StyleSheet, Text, TouchableWithoutFeedback, View } from 'react-native';
 
@@ -20,6 +20,12 @@ export function RewatchStartDateModal({
   onClose,
 }: RewatchStartDateModalProps) {
   const { t } = useTranslation();
+  // One Date per start: the picker resets its selection whenever this changes identity, so a
+  // new object on every render would undo the user's choice when the screen re-renders.
+  const selectedDate = useMemo(
+    () => (startedAt !== undefined ? new Date(startedAt) : undefined),
+    [startedAt]
+  );
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -29,7 +35,7 @@ export function RewatchStartDateModal({
             <View style={styles.content} testID="rewatch-start-date-modal">
               <Text style={styles.title}>{t('rewatchSession.changeStartDate')}</Text>
               <CustomDatePicker
-                selectedDate={startedAt !== undefined ? new Date(startedAt) : undefined}
+                selectedDate={selectedDate}
                 onDateSelect={onSelect}
                 onCancel={onClose}
               />

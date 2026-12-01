@@ -1,4 +1,4 @@
-import { doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { doc, runTransaction, updateDoc, writeBatch } from 'firebase/firestore';
 
 let mockUserId: string | null = 'user-1';
 
@@ -92,6 +92,41 @@ describe('updateSession and endSession', () => {
     await rewatchSessionService.endSession(42);
 
     expect(updateDoc).toHaveBeenCalledWith(TRACKING, { 'metadata.rewatchSession': DELETE });
+  });
+});
+
+describe('endSession for one session', () => {
+  const runWith = (stored: unknown) => {
+    const transaction = {
+      get: jest.fn().mockResolvedValue({ data: () => ({ metadata: { rewatchSession: stored } }) }),
+      update: jest.fn(),
+    };
+    (runTransaction as jest.Mock).mockImplementation(async (_db, run) => run(transaction));
+    return transaction;
+  };
+
+  it('removes the session when it is still the one being cleared', async () => {
+    const transaction = runWith({ startedAt: 3_000 });
+    await rewatchSessionService.endSession(42, { onlyIfStartedAt: 3_000 });
+
+    expect(transaction.update).toHaveBeenCalledWith(TRACKING, {
+      'metadata.rewatchSession': DELETE,
+    });
+    expect(updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('leaves a session started since alone', async () => {
+    const transaction = runWith({ startedAt: 4_000, season: 2 });
+    await rewatchSessionService.endSession(42, { onlyIfStartedAt: 3_000 });
+
+    expect(transaction.update).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the session is already gone', async () => {
+    const transaction = runWith(undefined);
+    await rewatchSessionService.endSession(42, { onlyIfStartedAt: 3_000 });
+
+    expect(transaction.update).not.toHaveBeenCalled();
   });
 });
 

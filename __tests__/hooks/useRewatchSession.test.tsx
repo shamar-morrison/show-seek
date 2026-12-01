@@ -218,8 +218,31 @@ describe('useRewatchSession', () => {
       await act(async () => {
         await result.current.actions.stop();
       });
-      expect(mockEndSession).toHaveBeenCalledWith(42);
+      expect(mockEndSession).toHaveBeenCalledWith(42, {});
       expect(result.current.state.session).toBeUndefined();
+    });
+  });
+
+  it('clears only the session it was asked to, keeping a newer one', async () => {
+    mockGetShowTracking.mockResolvedValue(tracking({ startedAt: START }));
+    let finishSave: () => void = () => {};
+    mockEndSession.mockImplementation(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const client = createQueryClient();
+    const { result } = renderSession(client);
+    await waitFor(() => expect(result.current.state.session).toBeDefined());
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.actions.stop({ onlyIfStartedAt: START - 1 });
+    });
+
+    await waitFor(() =>
+      expect(mockEndSession).toHaveBeenCalledWith(42, { onlyIfStartedAt: START - 1 })
+    );
+    expect(cachedMetadata(client)?.rewatchSession).toEqual({ startedAt: START });
+    await act(async () => {
+      finishSave();
+      await pending;
     });
   });
 

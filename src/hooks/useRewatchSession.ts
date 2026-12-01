@@ -62,6 +62,8 @@ export const useRewatchSession = (tvShowId: number) => {
 
   return {
     session: isActive ? storedSession : undefined,
+    /** The session as stored, even one that has ended (to clear exactly that one). */
+    storedSession,
     isStale: !!storedSession && !isActive && !isLoading,
     countedKeys,
     tracking,
@@ -206,11 +208,15 @@ export const useRewatchSessionActions = (tvShowId: number) => {
     (session) => (metadata) => ({ ...metadata, rewatchSession: session })
   );
 
-  const stopMutation = useMetadataMutation<void>(
+  const stopMutation = useMetadataMutation<{ onlyIfStartedAt?: number }>(
     tvShowId,
     settle,
-    () => rewatchSessionService.endSession(tvShowId),
-    () => withoutSession
+    (options) => rewatchSessionService.endSession(tvShowId, options),
+    ({ onlyIfStartedAt }) =>
+      (metadata) =>
+        onlyIfStartedAt === undefined || metadata.rewatchSession?.startedAt === onlyIfStartedAt
+          ? withoutSession(metadata)
+          : metadata
   );
 
   const logMutation = useMutation<
@@ -261,8 +267,14 @@ export const useRewatchSessionActions = (tvShowId: number) => {
   /** Rewrites the session, e.g. with a new start date. */
   const update = useCallback((session: RewatchSession) => updateAsync(session), [updateAsync]);
 
-  /** Ends the session; the rewatches it logged stay. */
-  const stop = useCallback(() => stopAsync(), [stopAsync]);
+  /**
+   * Ends the session; the rewatches it logged stay. With `onlyIfStartedAt` (clearing an ended
+   * session), a newer session started meanwhile is kept.
+   */
+  const stop = useCallback(
+    (options: { onlyIfStartedAt?: number } = {}) => stopAsync(options),
+    [stopAsync]
+  );
 
   /**
    * Logs a rewatch, dated now, of each watched episode in `episodeKeys`. Episodes that aren't
@@ -339,6 +351,9 @@ export const useRewatchSessionActions = (tvShowId: number) => {
           (watch) => watch.id !== sessionWatch.id
         ),
       };
+      // A read still in flight would otherwise land on top of the change shown below.
+      await queryClient.cancelQueries({ queryKey: ['episodeTracking'] });
+      await queryClient.cancelQueries({ queryKey: getShowRewatchesQueryKey(userId, tvShowId) });
       const snapshot = takeSnapshot(queryClient, userId, tvShowId);
       applyEpisodeWatchesOptimistically(queryClient, userId, params);
       try {

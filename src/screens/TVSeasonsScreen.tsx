@@ -77,6 +77,7 @@ import { buildEpisodeSpoilerKey, isSeasonSummarySpoiler } from '@/src/utils/epis
 import { useSpoilerProtection, useSpoilerReveal } from '@/src/hooks/useSpoilerProtection';
 import { SpoilerCover } from '@/src/components/ui/SpoilerCover';
 import { getMarkableEpisodes } from '@/src/utils/episodeEligibility';
+import { MAX_REWATCHES_PER_EPISODE } from '@/src/types/episodeRewatches';
 import {
   getRewatchSessionProgress,
   isInRewatchSessionScope,
@@ -166,6 +167,7 @@ export default function TVSeasonsScreen() {
   // A rewatch of the show or one season, if one is running (docs/season-rewatch-plan.md).
   const {
     session: rewatchSession,
+    storedSession: storedRewatchSession,
     isStale: isRewatchSessionStale,
     countedKeys: rewatchCountedKeys,
   } = useRewatchSession(tvId);
@@ -619,18 +621,21 @@ export default function TVSeasonsScreen() {
   );
 
   // Clear a rewatch that ended without a tick here (nothing left watched in its scope, or
-  // finished on another device, in Stremio or a sync). Once per screen visit.
-  const clearedRewatchRef = useRef(false);
+  // finished on another device, in Stremio or a sync). Each session once (by its start); only
+  // that session is removed, so one started meanwhile stays.
+  const clearedRewatchStartsRef = useRef(new Set<number>());
   const rewatchStoppingRef = useRef(false);
   useEffect(() => {
-    if (clearedRewatchRef.current || rewatchStoppingRef.current) return;
+    if (!storedRewatchSession || rewatchStoppingRef.current) return;
     if (!isRewatchSessionStale && !rewatchProgress?.finished) return;
-    clearedRewatchRef.current = true;
-    rewatchActions.stop().catch((error) => {
-      clearedRewatchRef.current = false;
+    const { startedAt } = storedRewatchSession;
+    if (clearedRewatchStartsRef.current.has(startedAt)) return;
+    clearedRewatchStartsRef.current.add(startedAt);
+    rewatchActions.stop({ onlyIfStartedAt: startedAt }).catch((error) => {
+      clearedRewatchStartsRef.current.delete(startedAt);
       console.warn('[TVSeasonsScreen] Could not clear an ended rewatch:', error);
     });
-  }, [isRewatchSessionStale, rewatchActions, rewatchProgress?.finished]);
+  }, [isRewatchSessionStale, rewatchActions, rewatchProgress?.finished, storedRewatchSession]);
 
   const showRewatchError = useCallback(
     (error: unknown) => {
@@ -649,7 +654,6 @@ export default function TVSeasonsScreen() {
         startedAt: Date.now(),
         ...(season !== undefined ? { season } : {}),
       };
-      clearedRewatchRef.current = false;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       rewatchActions
         .start(session, episodeTracking?.metadata?.hiddenFromProgress === true)
@@ -779,14 +783,20 @@ export default function TVSeasonsScreen() {
       if (isAccountRequired()) return;
       setRewatchKeysPending([episodeKey], true);
       try {
-        await rewatchActions.untick(episodeKey);
+        const removed = await rewatchActions.untick(episodeKey);
+        if (!removed) {
+          // Counted only because it's at the rewatch limit: there's no rewatch to take back.
+          toastRef.current?.show(
+            t('watched.rewatchLimit', { count: MAX_REWATCHES_PER_EPISODE + 1 })
+          );
+        }
       } catch (error) {
         showRewatchError(error);
       } finally {
         setRewatchKeysPending([episodeKey], false);
       }
     },
-    [isAccountRequired, rewatchActions, setRewatchKeysPending, showRewatchError]
+    [isAccountRequired, rewatchActions, setRewatchKeysPending, showRewatchError, t]
   );
 
   /**

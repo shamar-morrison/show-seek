@@ -1,9 +1,16 @@
 import { db } from '@/src/firebase/config';
 import { getEpisodeRewatchesRef } from '@/src/services/episodeRewatchRefs';
 import { requireSignedInUser, rethrowFirestoreError } from '@/src/services/serviceSupport';
-import type { RewatchSession } from '@/src/utils/rewatchSession';
+import { sanitizeRewatchSession, type RewatchSession } from '@/src/utils/rewatchSession';
 import { raceWithTimeout } from '@/src/utils/timeout';
-import { deleteField, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import {
+  deleteField,
+  doc,
+  runTransaction,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
 
 /** Rewatches to add, by episode key: watch id → when it was watched (epoch ms). */
 export type SessionRewatchAdditions = Record<string, Record<string, number>>;
@@ -54,12 +61,27 @@ class RewatchSessionService {
     }
   }
 
-  /** Ends the session. Every rewatch it logged stays. */
-  async endSession(tvShowId: number): Promise<void> {
+  /**
+   * Ends the session. Every rewatch it logged stays. With `onlyIfStartedAt` (clearing a session
+   * found to have ended), only that session is removed: a newer one started meanwhile, on this
+   * device or another, is left alone.
+   */
+  async endSession(tvShowId: number, options: { onlyIfStartedAt?: number } = {}): Promise<void> {
     try {
       const user = requireSignedInUser();
+      const ref = trackingRef(user.uid, tvShowId);
+      const { onlyIfStartedAt } = options;
+      if (onlyIfStartedAt === undefined) {
+        await raceWithTimeout(updateDoc(ref, { 'metadata.rewatchSession': deleteField() }));
+        return;
+      }
       await raceWithTimeout(
-        updateDoc(trackingRef(user.uid, tvShowId), { 'metadata.rewatchSession': deleteField() })
+        runTransaction(db, async (transaction) => {
+          const snapshot = await transaction.get(ref);
+          const stored = sanitizeRewatchSession(snapshot.data()?.metadata?.rewatchSession);
+          if (stored?.startedAt !== onlyIfStartedAt) return;
+          transaction.update(ref, { 'metadata.rewatchSession': deleteField() });
+        })
       );
     } catch (error) {
       rethrowFirestoreError('RewatchSessionService.endSession', error);

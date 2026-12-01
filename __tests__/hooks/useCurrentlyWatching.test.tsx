@@ -2194,7 +2194,9 @@ describe('useCurrentlyWatching rewatch sessions', () => {
     const show = await renderShow();
     expect(show.nextEpisode).toEqual({ kind: 'complete' });
     expect(show).not.toHaveProperty('rewatch');
-    await waitFor(() => expect(mockEndSession).toHaveBeenCalledWith(TV_ID));
+    await waitFor(() =>
+      expect(mockEndSession).toHaveBeenCalledWith(TV_ID, { onlyIfStartedAt: START })
+    );
   });
 
   it('ends a session whose season has nothing watched left', async () => {
@@ -2203,6 +2205,67 @@ describe('useCurrentlyWatching rewatch sessions', () => {
 
     const show = await renderShow();
     expect(show).not.toHaveProperty('rewatch');
-    await waitFor(() => expect(mockEndSession).toHaveBeenCalledWith(TV_ID));
+    await waitFor(() =>
+      expect(mockEndSession).toHaveBeenCalledWith(TV_ID, { onlyIfStartedAt: START })
+    );
+  });
+
+  it('waits for the rewatch counts rather than showing the rewatch at 0%', async () => {
+    mockShow({ seasons: [4], session: { startedAt: START }, hasRewatches: true });
+    let resolveRewatches: (value: unknown) => void = () => {};
+    mockGetShowRewatches.mockImplementation(
+      () => new Promise((resolve) => (resolveRewatches = resolve))
+    );
+    const client = createQueryClient();
+    const { result } = renderHook(() => useCurrentlyWatching(), {
+      wrapper: createWrapper(client),
+    });
+
+    await waitFor(() => expect(mockGetShowRewatches).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.data).toHaveLength(0);
+
+    await act(async () => {
+      resolveRewatches({ '1_1': { a: START + 1 } });
+    });
+    await waitFor(() =>
+      expect(result.current.data[0]).toEqual(
+        expect.objectContaining({ rewatch: { done: 1, total: 4 } })
+      )
+    );
+  });
+
+  it("shows the show as it is when its rewatch counts can't be read", async () => {
+    mockShow({ seasons: [2], session: { startedAt: START }, hasRewatches: true });
+    mockGetShowRewatches.mockRejectedValue(new Error('offline'));
+
+    const show = await renderShow();
+    expect(show.nextEpisode).toEqual({ kind: 'complete' });
+    expect(show).not.toHaveProperty('rewatch');
+    expect(mockEndSession).not.toHaveBeenCalled();
+  });
+
+  it("fetches the rewatch's season for its name when TMDB has no last aired episode", async () => {
+    mockShow({ seasons: [3, 3], session: { startedAt: START } });
+    mockGetTVShowDetails.mockResolvedValue(
+      buildShowDetails({
+        id: TV_ID,
+        status: 'Ended',
+        seasons: [
+          { season_number: 1, episode_count: 3, air_date: '2026-01-01' },
+          { season_number: 2, episode_count: 3, air_date: '2026-01-15' },
+        ],
+        last_episode_to_air: null,
+      })
+    );
+
+    const show = await renderShow();
+    expect(show.nextEpisode).toEqual({
+      kind: 'unwatched',
+      season: 1,
+      episode: 1,
+      title: 'S1E1 name',
+    });
+    expect(mockGetSeasonDetails).toHaveBeenCalledWith(TV_ID, 1);
   });
 });
