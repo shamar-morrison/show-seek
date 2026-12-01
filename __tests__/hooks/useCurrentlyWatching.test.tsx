@@ -2222,8 +2222,9 @@ describe('useCurrentlyWatching rewatch sessions', () => {
     });
 
     await waitFor(() => expect(mockGetShowRewatches).toHaveBeenCalled());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    // Its only show is waiting: loading, never the empty state.
     expect(result.current.data).toHaveLength(0);
+    expect(result.current.isLoading).toBe(true);
 
     await act(async () => {
       resolveRewatches({ '1_1': { a: START + 1 } });

@@ -1256,7 +1256,10 @@ export function useCurrentlyWatching({
       (trackingQuery.isLoading ||
         (showDetailsQueries.length > 0 && showDetailsQueries.some((q) => q.isLoading)) ||
         (seasonDetailsQueries.length > 0 && seasonDetailsQueries.some((q) => q.isLoading)))) ||
-    (data.length === 0 && pendingFallbackBoundaryData);
+    (data.length === 0 && pendingFallbackBoundaryData) ||
+    // Every show is waiting for its rewatch counts: still loading, not empty.
+    (data.length === 0 &&
+      sessionRewatchQueries.some((query) => query.data === undefined && !query.isError));
 
   // Track if background refetch is happening (useful for subtle refresh indicators)
   // Only show this when we already have data to display
