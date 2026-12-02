@@ -2299,13 +2299,29 @@
   },
   "whatsNew": {
     "title": "O que há de novo no ShowSeek?",
-    "rewatchSession": {
-      "title": "Assista a uma série ou temporada de novo",
-      "description": "Vai assistir a uma série de novo? Na tela de temporadas, toque na marca de uma temporada que você já viu, ou no botão de assistir de novo no topo para a série inteira, e escolha assistir de novo. Progresso de visualização acompanha episódio por episódio, e o Stremio registra enquanto você assiste."
+    "addToCalendar": {
+      "title": "Leve os lançamentos para a sua agenda",
+      "description": "Abra o lembrete de um filme ou série, ou um episódio que ainda não foi ao ar, e toque em Adicionar à agenda. Seu app de agenda abre com o dia do lançamento já preenchido, pronto para salvar."
     },
-    "importRewatches": {
-      "title": "Importações trazem cada vez que você assistiu",
-      "description": "As importações do Trakt, TV Time e Simkl agora trazem cada vez que você assistiu a um episódio, não só a última, quando sua exportação inclui isso. Cada episódio mostra quantas vezes você o assistiu, com todas as datas."
+    "rewatches": {
+      "title": "Assista episódios, temporadas e séries de novo",
+      "description": "Toque em Assistir de novo em um episódio para registrar mais uma vez. Vai assistir a uma temporada ou série inteira de novo? Toque na marca dela na tela de temporadas, escolha assistir de novo, e o Progresso de visualização acompanha. As importações do Trakt, TV Time e Simkl também trazem cada vez que você assistiu."
+    },
+    "notInterested": {
+      "title": "Oculte o que você nunca vai assistir",
+      "description": "Viu um filme ou série que nunca vai assistir? Toque e segure e escolha Não tenho interesse para tirá-lo de Descobrir e das suas recomendações. Mudou de ideia? Traga de volta em Configurações › Conteúdo › Títulos ocultos."
+    },
+    "spoilerProtection": {
+      "title": "Proteção contra spoilers para episódios",
+      "description": "Ainda não está em dia? A proteção contra spoilers agora também oculta os títulos, imagens e resumos dos episódios que você não assistiu. Toque em qualquer item oculto para revelá-lo. Já desfocava o enredo? Ela já está ativada. Se não, ative em Configurações › Preferências › Proteção contra spoilers."
+    },
+    "lists": {
+      "title": "Ordene e compartilhe suas listas",
+      "description": "Abra o menu ⋯ de uma lista e toque em Reordenar para colocar os títulos na sua ordem. O Cartão para compartilhar mostra então seus pôsteres em uma grade numerada, ou toque em Compartilhar como texto."
+    },
+    "undo": {
+      "title": "Desfaça um deslize",
+      "description": "Desmarcou um episódio sem querer ou tirou um título de uma lista? Toque em Desfazer na mensagem que aparece e tudo volta a ser como era, datas incluídas."
     }
   },
   "shuffle": {

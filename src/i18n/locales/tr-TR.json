@@ -1903,13 +1903,29 @@
   },
   "whatsNew": {
     "title": "ShowSeek'te neler yeni?",
-    "rewatchSession": {
-      "title": "Bir diziyi ya da sezonu tekrar izle",
-      "description": "Bir diziye yeniden mi başlıyorsun? Sezonlar ekranında izlediğin bir sezonun onay işaretine ya da tüm dizi için üstteki tekrar izle düğmesine dokun ve tekrar izlemeyi seç. İzleme ilerlemesi tekrar izlemeni bölüm bölüm takip eder, Stremio da oynattıkça kaydeder."
+    "addToCalendar": {
+      "title": "Çıkışları takvimine ekle",
+      "description": "Bir filmin ya da dizinin hatırlatıcısını veya henüz yayınlanmamış bir bölümü aç ve Takvime ekle'ye dokun. Takvim uygulaman çıkış günü doldurulmuş olarak, kaydetmeye hazır açılır."
     },
-    "importRewatches": {
-      "title": "İçe aktarmalar tekrar izlemelerini getirir",
-      "description": "Trakt, TV Time ve Simkl içe aktarmaları artık bir bölümün yalnızca en sonunu değil, her izleyişini getirir (dışa aktarman bunları içeriyorsa). Her bölüm kaç kez izlediğini tüm tarihleriyle gösterir."
+    "rewatches": {
+      "title": "Bölümleri, sezonları ve dizileri tekrar izle",
+      "description": "Başka bir izleyişi kaydetmek için bir bölümde Tekrar izle'ye dokun. Bütün bir sezona ya da diziye yeniden mi başlıyorsun? Sezonlar ekranında onay işaretine dokun, tekrar izlemeyi seç; İzleme ilerlemesi seni takip eder. Trakt, TV Time ve Simkl içe aktarmaları da tekrar izlemelerini getirir."
+    },
+    "notInterested": {
+      "title": "Asla izlemeyeceklerini gizle",
+      "description": "Asla izlemeyeceğin bir film veya dizi mi gördün? Ona uzun basıp İlgilenmiyorum'u seçerek Keşfet'ten ve önerilerinden çıkar. Fikrini mi değiştirdin? Ayarlar › İçerik › Gizli başlıklar bölümünden geri getirebilirsin."
+    },
+    "spoilerProtection": {
+      "title": "Bölümler için sürpriz koruması",
+      "description": "Henüz yetişemediniz mi? Sürpriz koruması artık izlemediğiniz bölümlerin başlıklarını, görsellerini ve özetlerini de gizliyor. Gizli bir öğeyi görmek için ona dokunun. Konuları zaten bulanıklaştırıyorsanız açık. Değilse Ayarlar › Tercihler › Sürpriz koruması bölümünden açın."
+    },
+    "lists": {
+      "title": "Listelerini sırala ve paylaş",
+      "description": "Bir listenin ⋯ menüsünü aç ve başlıkları kendi sırana koymak için Yeniden sırala'ya dokun. Paylaşım kartı posterlerini numaralı bir ızgara olarak gösterir; istersen Metin olarak paylaş'a dokun."
+    },
+    "undo": {
+      "title": "Bir hatayı geri al",
+      "description": "Bir bölümü yanlışlıkla izlenmedi mi yaptın ya da bir listeden başlık mı çıkardın? Çıkan mesajdaki Geri al'a dokun; izleme tarihleri dahil her şey eski haline döner."
     }
   },
   "posterPicker": {

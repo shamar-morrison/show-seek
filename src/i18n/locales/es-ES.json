@@ -2286,13 +2286,29 @@
   },
   "whatsNew": {
     "title": "¿Qué hay de nuevo en ShowSeek?",
-    "rewatchSession": {
-      "title": "Vuelve a ver una serie o una temporada",
-      "description": "¿Vas a ver una serie otra vez? En su pantalla de temporadas, toca la marca de una temporada que ya viste, o el botón de volver a ver de arriba para toda la serie, y elige Volver a ver. Progreso de visionado te acompaña episodio a episodio, y Stremio lo registra mientras reproduces."
+    "addToCalendar": {
+      "title": "Lleva los estrenos a tu calendario",
+      "description": "Abre el recordatorio de una película o serie, o un episodio que aún no se ha emitido, y toca Añadir al calendario. Tu app de calendario se abre con el día del estreno ya puesto, lista para guardar."
     },
-    "importRewatches": {
-      "title": "Tus importaciones traen cada visionado",
-      "description": "Las importaciones de Trakt, TV Time y Simkl ahora traen cada vez que viste un episodio, no solo la última, si tu exportación las incluye. Cada episodio muestra cuántas veces lo viste, con todas las fechas."
+    "rewatches": {
+      "title": "Vuelve a ver episodios, temporadas y series",
+      "description": "Toca Volver a ver en un episodio para registrar otro visionado. ¿Vas a ver una temporada o una serie entera otra vez? Toca su marca en la pantalla de temporadas, elige Volver a ver y Progreso de visionado te acompaña. Las importaciones de Trakt, TV Time y Simkl también traen lo que volviste a ver."
+    },
+    "notInterested": {
+      "title": "Oculta lo que nunca vas a ver",
+      "description": "¿Ves una película o serie que nunca vas a ver? Mantenla pulsada y elige No me interesa para que no aparezca en Descubrir ni en tus recomendaciones. ¿Cambiaste de idea? Recupérala en Ajustes › Contenido › Títulos ocultos."
+    },
+    "spoilerProtection": {
+      "title": "Protección contra spoilers en episodios",
+      "description": "¿Aún no te has puesto al día? La protección contra spoilers ahora también oculta los títulos, imágenes y resúmenes de los episodios que no has visto. Toca cualquier elemento oculto para revelarlo. Si ya difuminabas la trama, ya está activada. Si no, actívala en Ajustes › Preferencias › Protección contra spoilers."
+    },
+    "lists": {
+      "title": "Ordena y comparte tus listas",
+      "description": "Abre el menú ⋯ de una lista y toca Reordenar para poner los títulos en tu propio orden. La Tarjeta para compartir muestra entonces tus pósteres en una cuadrícula numerada, o toca Compartir como texto."
+    },
+    "undo": {
+      "title": "Deshaz un error",
+      "description": "¿Desmarcaste un episodio por error o quitaste un título de una lista? Toca Deshacer en el mensaje que aparece y todo vuelve a estar como antes, fechas incluidas."
     }
   },
   "posterPicker": {

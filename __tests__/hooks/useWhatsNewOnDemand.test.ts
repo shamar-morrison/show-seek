@@ -6,7 +6,10 @@ jest.mock('@/src/services/whatsNewService', () => ({
   shouldShowWhatsNew: jest.fn(() => Promise.resolve(false)),
 }));
 
-let mockAnnouncement: { id: string; sections: unknown[] } | null = { id: 'nov', sections: [] };
+let mockAnnouncement: { id: string; sections: unknown[] } | null = {
+  id: 'nov',
+  sections: [{ id: 'section' }],
+};
 jest.mock('@/src/constants/whatsNew', () => ({
   get CURRENT_WHATS_NEW() {
     return mockAnnouncement;
@@ -18,7 +21,7 @@ import { useWhatsNewOnDemand } from '@/src/hooks/useWhatsNew';
 describe('useWhatsNewOnDemand', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockAnnouncement = { id: 'nov', sections: [] };
+    mockAnnouncement = { id: 'nov', sections: [{ id: 'section' }] };
   });
 
   it('opens the current announcement and can open it again after closing', () => {
@@ -26,7 +29,7 @@ describe('useWhatsNewOnDemand', () => {
     expect(result.current.openAnnouncement).toBeNull();
 
     act(() => result.current.open?.());
-    expect(result.current.openAnnouncement).toEqual({ id: 'nov', sections: [] });
+    expect(result.current.openAnnouncement).toEqual({ id: 'nov', sections: [{ id: 'section' }] });
 
     act(() => result.current.handleDismiss());
     expect(result.current.openAnnouncement).toBeNull();

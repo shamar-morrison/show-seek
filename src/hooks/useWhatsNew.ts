@@ -1,6 +1,18 @@
-import { CURRENT_WHATS_NEW } from '@/src/constants/whatsNew';
+import { CURRENT_WHATS_NEW, type WhatsNewAnnouncement } from '@/src/constants/whatsNew';
 import { markWhatsNewSeen, shouldShowWhatsNew } from '@/src/services/whatsNewService';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+/**
+ * The current announcement with only the sections this build can show (a section can be for a
+ * feature older store builds don't have); null when none are left.
+ */
+export function getShownAnnouncement(
+  announcement: WhatsNewAnnouncement | null = CURRENT_WHATS_NEW
+): WhatsNewAnnouncement | null {
+  if (!announcement) return null;
+  const sections = announcement.sections.filter((section) => section.isAvailable?.() ?? true);
+  return sections.length > 0 ? { ...announcement, sections } : null;
+}
 
 // Decided once per launch and shared, so the sheet (shown over the first tab) and Home's review
 // prompt agree: once the sheet marks the announcement seen, a fresh read would say "don't show"
@@ -21,7 +33,8 @@ export function resetWhatsNewLaunchDecision(): void {
 
 /** Decides whether this launch shows the current announcement (the same answer everywhere). */
 export function useWhatsNew() {
-  const announcement = CURRENT_WHATS_NEW;
+  // Fixed for the build, so worked out once per use.
+  const announcement = useMemo(() => getShownAnnouncement(CURRENT_WHATS_NEW), []);
   // Null while checking. Stays true after dismissal, so it describes the whole session.
   const [shouldShow, setShouldShow] = useState<boolean | null>(announcement ? null : false);
 
@@ -52,7 +65,8 @@ export function useWhatsNew() {
  * when there's no announcement. Closing it marks it seen, so Home doesn't show it again.
  */
 export function useWhatsNewOnDemand() {
-  const announcement = CURRENT_WHATS_NEW;
+  // Fixed for the build, so worked out once per use.
+  const announcement = useMemo(() => getShownAnnouncement(CURRENT_WHATS_NEW), []);
   const [isOpen, setIsOpen] = useState(false);
 
   const open = useCallback(() => setIsOpen(true), []);

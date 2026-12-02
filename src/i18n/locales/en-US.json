@@ -1903,13 +1903,29 @@
   },
   "whatsNew": {
     "title": "What's New in ShowSeek?",
-    "rewatchSession": {
-      "title": "Rewatch a show or a season",
-      "description": "Going through a show again? On its Seasons screen, tap the tick of a season you've watched, or the rewatch button at the top for the whole show, and choose Rewatch. Watch Progress follows your rewatch episode by episode, and Stremio logs it as you play."
+    "addToCalendar": {
+      "title": "Put releases in your calendar",
+      "description": "Open the reminder of a movie or show, or an episode that hasn't aired, and tap Add to calendar. Your calendar app opens with the release day filled in, ready to save."
     },
-    "importRewatches": {
-      "title": "Imports keep your rewatches",
-      "description": "Trakt, TV Time and Simkl imports now bring every time you watched an episode, not just the latest, when your export includes them. Each episode shows how many times you've watched it, with every date."
+    "rewatches": {
+      "title": "Rewatch episodes, seasons and shows",
+      "description": "Tap Watch again on an episode to log another viewing. Going through a whole season or show again? Tap its tick on the Seasons screen, choose Rewatch, and Watch Progress follows along. Trakt, TV Time and Simkl imports bring your rewatches too."
+    },
+    "notInterested": {
+      "title": "Hide what you'll never watch",
+      "description": "Seeing a movie or show you'll never watch? Long-press it and choose Not interested to keep it out of Discover and your recommendations. Changed your mind? Bring it back in Settings › Content › Hidden titles."
+    },
+    "spoilerProtection": {
+      "title": "Spoiler protection for episodes",
+      "description": "Haven't caught up yet? Spoiler protection now also hides the titles, images and summaries of episodes you haven't watched. Tap anything hidden to reveal it. Already blurring plots? It's on for you. Otherwise, turn it on in Settings › Preferences › Spoiler protection."
+    },
+    "lists": {
+      "title": "Rank and share your lists",
+      "description": "Open a list's ⋯ menu and tap Reorder to put titles in your own order. Share Card then shows your posters as a numbered grid, or tap Share as text."
+    },
+    "undo": {
+      "title": "Undo a slip",
+      "description": "Unwatched an episode by mistake, or took a title off a list? Tap Undo on the message that pops up and everything goes back as it was, watch dates included."
     }
   },
   "posterPicker": {

@@ -7,7 +7,7 @@ jest.mock('@/src/services/whatsNewService', () => ({
   markWhatsNewSeen: (...args: unknown[]) => mockMarkSeen(...args),
 }));
 jest.mock('@/src/constants/whatsNew', () => ({
-  CURRENT_WHATS_NEW: { id: 'nov', sections: [] },
+  CURRENT_WHATS_NEW: { id: 'nov', sections: [{ id: 'section' }] },
 }));
 
 import { resetWhatsNewLaunchDecision, useWhatsNew } from '@/src/hooks/useWhatsNew';
