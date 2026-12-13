@@ -116,7 +116,7 @@ export default function TVDetailScreen() {
     toastRef.current?.show(message, { action });
   }, []);
   // Spoiler protection for the Up Next card (the next episode to air is almost never watched).
-  const { isEpisodeHidden } = useEpisodeSpoilers(tvId);
+  const { enabled: isSpoilerProtectionOn, isEpisodeHidden } = useEpisodeSpoilers(tvId);
   const [isUpNextRevealed, setIsUpNextRevealed] = useState(false);
   const revealUpNext = useCallback(() => setIsUpNextRevealed(true), []);
   const { scrollY, scrollViewProps } = useAnimatedScrollHeader();
@@ -635,7 +635,7 @@ export default function TVDetailScreen() {
           />
 
           <Text style={styles.sectionTitle}>{t('media.overview')}</Text>
-          {preferences?.blurPlotSpoilers ? (
+          {isSpoilerProtectionOn ? (
             <BlurredText
               text={show.overview || t('media.noOverview')}
               style={styles.overview}

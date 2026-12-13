@@ -1,3 +1,4 @@
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import { EmptyState } from '@/src/components/library/EmptyState';
 import { LibrarySortModal } from '@/src/components/library/LibrarySortModal';
 import { SearchEmptyState } from '@/src/components/library/SearchEmptyState';
@@ -73,6 +74,7 @@ export default function WatchProgressScreen() {
   const currentTab = useCurrentTab();
   const insets = useSafeAreaInsets();
   const { preferences } = usePreferences();
+  const { enabled: isSpoilerProtectionOn } = useSpoilerProtection();
   const continueWatchingFrom = resolveContinueWatchingFrom(preferences?.continueWatchingFrom);
   const { data, isLoading, isFetching, error, refresh } = useCurrentlyWatching({
     continueWatchingFrom,
@@ -477,7 +479,7 @@ export default function WatchProgressScreen() {
       onLongPress={handleLongPress}
       selectionMode={isSelectionMode}
       isSelected={isItemSelected(item.tvShowId)}
-      hideEpisodeTitle={!!preferences?.blurPlotSpoilers}
+      hideEpisodeTitle={isSpoilerProtectionOn}
     />
   );
 

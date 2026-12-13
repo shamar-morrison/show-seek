@@ -1,4 +1,5 @@
 import { usePreferences } from '@/src/hooks/usePreferences';
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import { reminderService } from '@/src/services/ReminderService';
 import {
   getReminderEpisodeTitlesHidden,
@@ -13,8 +14,9 @@ import { useEffect } from 'react';
  * launch where the two already match.
  */
 export function useSpoilerSafeReminders(userId: string | null) {
-  const { preferences, hasLoaded } = usePreferences();
-  const hideEpisodeTitles = !!preferences?.blurPlotSpoilers;
+  const { hasLoaded } = usePreferences();
+  // Follows Spoiler protection as it applies now, so reminders show titles again if Premium ends.
+  const { enabled: hideEpisodeTitles } = useSpoilerProtection();
 
   useEffect(() => {
     // Until preferences load the value is only the default, which may not be the user's choice.

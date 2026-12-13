@@ -1,5 +1,6 @@
 import { useShowEpisodeTracking } from '@/src/hooks/useEpisodeTracking';
 import { usePreferences } from '@/src/hooks/usePreferences';
+import { usePremiumSettingsActive } from '@/src/hooks/usePremiumSettingsActive';
 import {
   buildEpisodeSpoilerKey,
   isEpisodeSpoiler,
@@ -9,12 +10,13 @@ import { useCallback, useState } from 'react';
 
 /**
  * Whether Spoiler protection is on. It's stored as `blurPlotSpoilers`, the setting's name from
- * when it only covered plots. Like other Premium settings, a saved value keeps working; Premium
- * only locks turning it on.
+ * when it only covered plots. A Premium setting: it applies only while the user has Premium
+ * (see usePremiumSettingsActive), and the saved choice comes back with Premium.
  */
 export const useSpoilerProtection = () => {
   const { preferences } = usePreferences();
-  return { enabled: !!preferences?.blurPlotSpoilers };
+  const isPremiumSettingsActive = usePremiumSettingsActive();
+  return { enabled: !!preferences?.blurPlotSpoilers && isPremiumSettingsActive };
 };
 
 /**

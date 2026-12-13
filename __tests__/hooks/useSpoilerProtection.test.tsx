@@ -1,3 +1,9 @@
+// Saved Premium settings apply (the user has Premium) unless a test says otherwise.
+let mockPremiumSettingsActive = true;
+jest.mock('@/src/hooks/usePremiumSettingsActive', () => ({
+  usePremiumSettingsActive: () => mockPremiumSettingsActive,
+}));
+
 import {
   useEpisodeSpoilers,
   useSpoilerProtection,
@@ -27,6 +33,18 @@ describe('useSpoilerProtection', () => {
     mockPreferences = { blurPlotSpoilers: true };
     mockTracking = { episodes: { '1_1': {} } };
     mockUseShowEpisodeTracking.mockClear();
+    mockPremiumSettingsActive = true;
+  });
+
+  it('stops applying when Premium ends, keeping the saved choice for later', () => {
+    mockPremiumSettingsActive = false;
+    expect(renderHook(() => useSpoilerProtection()).result.current.enabled).toBe(false);
+    const { result } = renderHook(() => useEpisodeSpoilers(10));
+    expect(result.current.isEpisodeHidden(1, 2)).toBe(false);
+    expect(mockPreferences?.blurPlotSpoilers).toBe(true);
+
+    mockPremiumSettingsActive = true;
+    expect(renderHook(() => useSpoilerProtection()).result.current.enabled).toBe(true);
   });
 
   it('follows the saved setting', () => {

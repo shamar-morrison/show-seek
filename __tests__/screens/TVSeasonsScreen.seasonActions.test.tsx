@@ -1,3 +1,9 @@
+// Saved Premium settings apply (the user has Premium) unless a test says otherwise.
+let mockPremiumSettingsActive = true;
+jest.mock('@/src/hooks/usePremiumSettingsActive', () => ({
+  usePremiumSettingsActive: () => mockPremiumSettingsActive,
+}));
+
 import { act, fireEvent, renderWithProviders, waitFor } from '@/__tests__/utils/test-utils';
 import TVSeasonsScreen from '@/src/screens/TVSeasonsScreen';
 import React from 'react';

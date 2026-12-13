@@ -1,3 +1,9 @@
+// Saved Premium settings apply (the user has Premium) unless a test says otherwise.
+let mockPremiumSettingsActive = true;
+jest.mock('@/src/hooks/usePremiumSettingsActive', () => ({
+  usePremiumSettingsActive: () => mockPremiumSettingsActive,
+}));
+
 import { useSpoilerSafeReminders } from '@/src/hooks/useSpoilerSafeReminders';
 import {
   getReminderEpisodeTitlesHidden,
@@ -32,6 +38,17 @@ describe('useSpoilerSafeReminders', () => {
     mockPreferences = { preferences: { blurPlotSpoilers: true }, hasLoaded: true };
     resetReminderEpisodeTitlesHiddenCache();
     await AsyncStorage.clear();
+    mockPremiumSettingsActive = true;
+  });
+
+  it('shows episode titles in reminders again once Premium ends', async () => {
+    await setReminderEpisodeTitlesHidden(true);
+    mockPremiumSettingsActive = false;
+
+    renderHook(() => useSpoilerSafeReminders('user-1'));
+
+    await waitFor(() => expect(mockReschedule).toHaveBeenCalledWith('user-1'));
+    await expect(getReminderEpisodeTitlesHidden()).resolves.toBe(false);
   });
 
   it('records the setting and reschedules when it differs from the scheduled notifications', async () => {

@@ -26,7 +26,7 @@ jest.mock('@/src/context/auth', () => ({
 }));
 
 jest.mock('@/src/context/PremiumContext', () => ({
-  usePremium: () => ({ isPremium: false }),
+  usePremium: () => ({ isPremium: false, isPaidPremium: false }),
 }));
 
 let mockProfileBackground: { path: string; kind: 'backdrop' | 'poster' } | null = null;

@@ -1,3 +1,4 @@
+import { useSpoilerProtection } from '@/src/hooks/useSpoilerProtection';
 import { getImageUrl, TMDB_IMAGE_SIZES, tmdbApi, type Video } from '@/src/api/tmdb';
 import AddToListModal, { AddToListModalRef } from '@/src/components/AddToListModal';
 import { CastSection } from '@/src/components/detail/CastSection';
@@ -260,6 +261,7 @@ export default function MovieDetailScreen() {
   const { isPremium } = usePremium();
   const { userRating, isLoading: isLoadingRating } = useMediaRating(movieId, 'movie');
   const { preferences } = usePreferences();
+  const { enabled: isSpoilerProtectionOn } = useSpoilerProtection();
   const { resolvePosterPath } = usePosterOverrides();
   const listIds = Object.keys(membership);
   const isInAnyList = listIds.length > 0;
@@ -930,7 +932,7 @@ export default function MovieDetailScreen() {
           />
 
           <Text style={[styles.sectionTitle]}>{t('media.overview')}</Text>
-          {preferences?.blurPlotSpoilers ? (
+          {isSpoilerProtectionOn ? (
             <BlurredText
               text={movie.overview || t('media.noOverview')}
               style={styles.overview}

@@ -1,3 +1,9 @@
+// Saved Premium settings apply (the user has Premium) unless a test says otherwise.
+let mockPremiumSettingsActive = true;
+jest.mock('@/src/hooks/usePremiumSettingsActive', () => ({
+  usePremiumSettingsActive: () => mockPremiumSettingsActive,
+}));
+
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';

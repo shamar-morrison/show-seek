@@ -62,7 +62,7 @@ export function HomeDrawer({ visible, onClose }: HomeDrawerProps) {
   const { user, isGuest, signOut } = useAuth();
   const { profileBackground } = useProfileBackground();
   const background = isGuest ? null : profileBackground;
-  const { isPremium } = usePremium();
+  const { isPaidPremium } = usePremium();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -202,7 +202,7 @@ export function HomeDrawer({ visible, onClose }: HomeDrawerProps) {
               displayName={user?.displayName}
               email={user?.email}
               size={60}
-              showPremiumBadge={isPremium}
+              showPremiumBadge={isPaidPremium}
             />
             <View style={styles.userInfo}>
               <Text style={styles.displayName} numberOfLines={1}>

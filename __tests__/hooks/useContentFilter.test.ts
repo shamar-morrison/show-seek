@@ -1,3 +1,9 @@
+// Saved Premium settings apply (the user has Premium) unless a test says otherwise.
+let mockPremiumSettingsActive = true;
+jest.mock('@/src/hooks/usePremiumSettingsActive', () => ({
+  usePremiumSettingsActive: () => mockPremiumSettingsActive,
+}));
+
 import {
   useContentFilter,
   useContentFilterWithDiagnostics,
@@ -60,6 +66,7 @@ describe('useContentFilter', () => {
     mockUsePreferences.mockReturnValue({ preferences: {} });
     mockUseLists.mockReturnValue({ data: [mockWatchedList] });
     mockNotInterestedKeys = new Set();
+    mockPremiumSettingsActive = true;
   });
 
   describe('when user is not authenticated', () => {
@@ -152,6 +159,25 @@ describe('useContentFilter', () => {
       mockUsePreferences.mockReturnValue({
         preferences: { hideUnreleasedContent: false, hideWatchedContent: true },
       });
+    });
+
+    it('stops hiding watched titles when Premium ends', () => {
+      mockPremiumSettingsActive = false;
+
+      const { result } = renderHook(() => useContentFilter(mockMovies));
+
+      expect(result.current).toEqual(mockMovies);
+      expect(mockUseLists).toHaveBeenCalledWith({ enabled: false });
+    });
+
+    it('still honours alwaysHideWatched after Premium ends', () => {
+      mockPremiumSettingsActive = false;
+
+      const { result } = renderHook(() =>
+        useContentFilter(mockMovies, { alwaysHideWatched: true })
+      );
+
+      expect(result.current.map((m) => m.id)).toEqual([2, 3]);
     });
 
     it('enables list subscription when hideWatchedContent is true', () => {

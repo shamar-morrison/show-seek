@@ -6,6 +6,7 @@ import { filterNonScriptedTV } from '../utils/nonScriptedFilter';
 import { useLists } from './useLists';
 import { useNotInterested } from './useNotInterested';
 import { usePreferences } from './usePreferences';
+import { usePremiumSettingsActive } from './usePremiumSettingsActive';
 
 interface MediaItem {
   id: number;
@@ -179,7 +180,10 @@ export const useContentFilterWithDiagnostics = <T extends MediaItem>(
   const { preferences } = usePreferences();
   const isAuthenticated = !!user;
   const alwaysHideWatched = !!options?.alwaysHideWatched;
-  const hideWatchedContent = !!preferences?.hideWatchedContent || alwaysHideWatched;
+  // A Premium setting: applies only while the user has Premium (see usePremiumSettingsActive).
+  const isPremiumSettingsActive = usePremiumSettingsActive();
+  const hideWatchedContent =
+    (!!preferences?.hideWatchedContent && isPremiumSettingsActive) || alwaysHideWatched;
   const hideUnreleasedContent = !!preferences?.hideUnreleasedContent;
   const hideTalkShowsAndAwards = !!preferences?.hideTalkShowsAndAwards;
   const shouldSubscribeToLists = isAuthenticated && hideWatchedContent;
