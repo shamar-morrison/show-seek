@@ -177,7 +177,7 @@ describe('PremiumScreen', () => {
 
     const { getByText } = render(<PremiumScreen />);
 
-    expect(getByText('Your free trial ends in 4 days. Subscribe to keep Premium.')).toBeTruthy();
+    expect(getByText('Your free trial ends in 4 days.\nSubscribe to keep Premium.')).toBeTruthy();
   });
 
   it('calls out the last day of the reverse trial', () => {
@@ -187,7 +187,7 @@ describe('PremiumScreen', () => {
     const { getByText } = render(<PremiumScreen />);
 
     expect(
-      getByText('Today is the last day of your free trial. Subscribe to keep Premium.')
+      getByText('Today is the last day of your free trial.\nSubscribe to keep Premium.')
     ).toBeTruthy();
   });
 
@@ -196,7 +196,7 @@ describe('PremiumScreen', () => {
 
     const { getByText } = render(<PremiumScreen />);
 
-    expect(getByText('Your free trial has ended. Subscribe to unlock Premium again.')).toBeTruthy();
+    expect(getByText('Your free trial has ended.\nSubscribe to unlock Premium again.')).toBeTruthy();
   });
 
   it('keeps the usual subtitle for users who never had the trial', () => {

@@ -51,8 +51,9 @@ without a trial), so switching off later never sends a mid-trial user to the har
 - `isPremium` (PremiumContext) is paid **or** an active trial and unlocks features.
   `isPaidPremium` is a paid subscription only, used for billing: the Premium screen, purchases,
   win-back, the Polar checks, and the "Premium Member" label, avatar ring and drawer badge.
-- Profile and Account show "N days left in your free trial" with Upgrade. The Premium screen's
-  subtitle says how long is left, or that the trial ended.
+- The Account page shows "N days left in trial" with Upgrade (the Settings tab shows no prompt
+  during the trial). The Premium screen's subtitle says how long is left, or that the trial
+  ended, with the call to subscribe on its own line.
 - When it ends: a one-time "Your free trial has ended" screen (held for a later launch if What's
   New shows), and the usual upgrade prompt.
 - Over-limit data from the trial stays visible and usable. The free limits only block adding

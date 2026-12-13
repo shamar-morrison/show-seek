@@ -79,7 +79,6 @@ export default function ProfileScreen() {
   const {
     isPremium,
     isPaidPremium,
-    reverseTrial,
     isPremiumLoading,
     isSigningOut,
     isClearingCache,
@@ -449,9 +448,10 @@ export default function ProfileScreen() {
         <AccountPrompt
           style={styles.accountPrompt}
           isGuest={isGuest}
-          isPremium={isPaidPremium}
+          // The trial countdown lives on the Account page; here a trial user sees no prompt,
+          // like a paying one, and the upgrade prompt returns when the trial ends.
+          isPremium={isPremium}
           isPremiumLoading={isPremiumLoading}
-          trialDaysLeft={reverseTrial.daysLeft}
           isSigningOut={isSigningOut}
           onSignIn={handleSignOut}
           onUpgrade={handleUpgradePress}

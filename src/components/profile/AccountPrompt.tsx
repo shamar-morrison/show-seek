@@ -5,6 +5,7 @@ import {
   COLORS,
   FONT_FAMILY,
   FONT_SIZE,
+  hexToRGBA,
   SPACING,
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
@@ -68,14 +69,22 @@ export function AccountPrompt({
   if (!isGuest && trialDaysLeft > 0) {
     return (
       <TouchableOpacity
-        style={[styles.row, style]}
+        style={[
+          styles.row,
+          styles.trialRow,
+          {
+            backgroundColor: hexToRGBA(accentColor, 0.12),
+            borderColor: hexToRGBA(accentColor, 0.35),
+          },
+          style,
+        ]}
         onPress={onUpgrade}
         activeOpacity={ACTIVE_OPACITY}
         accessibilityRole="button"
         testID="account-prompt-trial"
       >
         <AppIcon icon={CrownIcon} size={20} color={accentColor} fill={accentColor} />
-        <Text style={styles.label} numberOfLines={2}>
+        <Text style={styles.label} numberOfLines={1}>
           {trialDaysLeft === 1
             ? t('reverseTrial.lastDay')
             : t('reverseTrial.daysLeft', { count: trialDaysLeft })}
@@ -132,6 +141,9 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: FONT_SIZE.s,
     fontFamily: FONT_FAMILY.semiBold,
+  },
+  trialRow: {
+    borderWidth: 1,
   },
   action: {
     fontSize: FONT_SIZE.s,

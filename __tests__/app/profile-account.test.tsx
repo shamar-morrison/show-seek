@@ -158,7 +158,7 @@ describe('AccountScreen', () => {
     mockLogic.reverseTrial = { daysLeft: 5 };
     const { getByTestId, getByText, queryByTestId } = render(<AccountScreen />);
 
-    expect(getByText('5 days left in your free trial')).toBeTruthy();
+    expect(getByText('5 days left in trial')).toBeTruthy();
     expect(queryByTestId('account-prompt-upgrade')).toBeNull();
 
     fireEvent.press(getByTestId('account-prompt-trial'));
@@ -170,7 +170,7 @@ describe('AccountScreen', () => {
     mockLogic.reverseTrial = { daysLeft: 1 };
     const { getByText } = render(<AccountScreen />);
 
-    expect(getByText('Last day of your free trial')).toBeTruthy();
+    expect(getByText('Last day of trial')).toBeTruthy();
   });
 
   it('asks a user whose trial ended to upgrade like any free user', () => {
