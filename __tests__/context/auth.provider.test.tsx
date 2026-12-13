@@ -38,6 +38,13 @@ jest.mock('@/src/firebase/config', () => ({
   },
 }));
 
+const mockShouldSkipPersonalOnboarding = jest.fn();
+const mockMarkPersonalOnboardingSkipped = jest.fn();
+jest.mock('@/src/services/reverseTrialOnboarding', () => ({
+  shouldSkipPersonalOnboarding: (...args: unknown[]) => mockShouldSkipPersonalOnboarding(...args),
+  markPersonalOnboardingSkipped: (...args: unknown[]) => mockMarkPersonalOnboardingSkipped(...args),
+}));
+
 // Import after mocks are set up
 import { AuthProvider, useAuth } from '@/src/context/auth';
 
@@ -53,6 +60,9 @@ describe('AuthProvider', () => {
       data: () => ({ hasCompletedPersonalOnboarding: false }),
     });
     (setDoc as jest.Mock).mockResolvedValue(undefined);
+    // Reverse trial switched off unless a test turns it on.
+    mockShouldSkipPersonalOnboarding.mockResolvedValue(false);
+    mockMarkPersonalOnboardingSkipped.mockResolvedValue(undefined);
   });
 
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -708,6 +718,92 @@ describe('AuthProvider', () => {
 
       expect(setDoc).toHaveBeenCalled();
       expect(result.current.hasCompletedPersonalOnboarding).toBe(true);
+    });
+  });
+  describe('reverse trial switched on', () => {
+    const signIn = async () => {
+      const mockUser = { uid: 'new-user', email: 'new@example.com' };
+      mockCurrentUser = mockUser;
+      const hook = renderHook(() => useAuth(), { wrapper });
+      await act(async () => {
+        capturedAuthCallback?.(mockUser);
+      });
+      return hook;
+    };
+
+    beforeEach(() => {
+      mockShouldSkipPersonalOnboarding.mockResolvedValue(true);
+    });
+
+    it('skips onboarding for an account marked not onboarded and records it', async () => {
+      const { result } = await signIn();
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+        expect(result.current.hasCompletedPersonalOnboarding).toBe(true);
+      });
+      expect(mockMarkPersonalOnboardingSkipped).toHaveBeenCalledWith('new-user');
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'hasCompletedPersonalOnboarding:new-user',
+        'true'
+      );
+    });
+
+    it('skips onboarding when the user document is not written yet', async () => {
+      (getDoc as jest.Mock).mockResolvedValue({ data: () => undefined });
+
+      const { result } = await signIn();
+
+      await waitFor(() => {
+        expect(result.current.hasCompletedPersonalOnboarding).toBe(true);
+      });
+      // createUserDocument writes the new document already marked as onboarded.
+      expect(mockMarkPersonalOnboardingSkipped).not.toHaveBeenCalled();
+    });
+
+    it('skips onboarding even when the device cached "not completed"', async () => {
+      (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key: string) =>
+        key === 'hasCompletedPersonalOnboarding:new-user' ? 'false' : null
+      );
+      (getDoc as jest.Mock).mockImplementation(() => new Promise(() => {}));
+
+      const { result } = await signIn();
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+        expect(result.current.hasCompletedPersonalOnboarding).toBe(true);
+      });
+    });
+
+    it('does not ask the switch for accounts already onboarded', async () => {
+      (getDoc as jest.Mock).mockResolvedValue({
+        data: () => ({ hasCompletedPersonalOnboarding: true }),
+      });
+
+      const { result } = await signIn();
+
+      await waitFor(() => {
+        expect(result.current.hasCompletedPersonalOnboarding).toBe(true);
+      });
+      expect(mockShouldSkipPersonalOnboarding).not.toHaveBeenCalled();
+      expect(mockMarkPersonalOnboardingSkipped).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reverse trial switched off', () => {
+    it('sends a not-onboarded account to onboarding as before', async () => {
+      const mockUser = { uid: 'new-user', email: 'new@example.com' };
+      mockCurrentUser = mockUser;
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await act(async () => {
+        capturedAuthCallback?.(mockUser);
+      });
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+      expect(result.current.hasCompletedPersonalOnboarding).toBe(false);
+      expect(mockMarkPersonalOnboardingSkipped).not.toHaveBeenCalled();
     });
   });
 });

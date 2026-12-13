@@ -83,7 +83,7 @@ export type SupportedRegionCode = (typeof SUPPORTED_REGIONS)[number]['code'];
 const DEFAULT_REGION: SupportedRegionCode = 'US';
 const SUPPORTED_REGION_CODES = new Set<string>(SUPPORTED_REGIONS.map((region) => region.code));
 
-function isSupportedRegionCode(region: string): region is SupportedRegionCode {
+export function isSupportedRegionCode(region: string): region is SupportedRegionCode {
   return SUPPORTED_REGION_CODES.has(region);
 }
 

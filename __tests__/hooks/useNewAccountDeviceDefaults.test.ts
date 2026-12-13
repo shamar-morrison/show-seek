@@ -1,0 +1,127 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+const mockSetLanguage = jest.fn();
+const mockSetRegion = jest.fn();
+let mockIsLanguageReady = true;
+let mockIsRegionReady = true;
+let mockLocales: { languageTag: string; languageCode: string; regionCode: string | null }[] = [];
+
+jest.mock('@/src/context/LanguageProvider', () => ({
+  useLanguage: () => ({ isLanguageReady: mockIsLanguageReady, setLanguage: mockSetLanguage }),
+}));
+jest.mock('@/src/context/RegionProvider', () => ({
+  isSupportedRegionCode: (region: string) => ['GB', 'US', 'BR'].includes(region),
+  useRegion: () => ({ isRegionReady: mockIsRegionReady, setRegion: mockSetRegion }),
+}));
+jest.mock('expo-localization', () => ({ getLocales: () => mockLocales }), { virtual: true });
+
+import { useNewAccountDeviceDefaults } from '@/src/hooks/useNewAccountDeviceDefaults';
+import { markNewAccountNeedsDeviceDefaults } from '@/src/utils/newAccountDeviceDefaults';
+
+describe('useNewAccountDeviceDefaults', () => {
+  let flags: Record<string, string>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockIsLanguageReady = true;
+    mockIsRegionReady = true;
+    mockLocales = [{ languageTag: 'pt-BR', languageCode: 'pt', regionCode: 'BR' }];
+    flags = {};
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key: string) => flags[key] ?? null);
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(async (key: string, value: string) => {
+      flags[key] = value;
+    });
+    (AsyncStorage.removeItem as jest.Mock).mockImplementation(async (key: string) => {
+      delete flags[key];
+    });
+    mockSetLanguage.mockResolvedValue(undefined);
+    mockSetRegion.mockResolvedValue(undefined);
+  });
+
+  it('applies the phone region and language to a flagged new account, once', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+
+    const { rerender } = renderHook(
+      ({ uid }: { uid: string | null }) => useNewAccountDeviceDefaults(uid),
+      { initialProps: { uid: 'uid-1' } }
+    );
+
+    await waitFor(() => {
+      expect(mockSetRegion).toHaveBeenCalledWith('BR');
+      expect(mockSetLanguage).toHaveBeenCalledWith('pt-BR');
+    });
+    await waitFor(() => {
+      expect(flags['newAccountDeviceDefaults_uid-1']).toBeUndefined();
+    });
+
+    rerender({ uid: 'uid-1' });
+    expect(mockSetRegion).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves accounts that were not flagged alone', async () => {
+    renderHook(() => useNewAccountDeviceDefaults('uid-old'));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSetRegion).not.toHaveBeenCalled();
+    expect(mockSetLanguage).not.toHaveBeenCalled();
+  });
+
+  it('picks up an account flagged after the hook first looked', async () => {
+    renderHook(() => useNewAccountDeviceDefaults('uid-late'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSetRegion).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await markNewAccountNeedsDeviceDefaults('uid-late');
+    });
+
+    await waitFor(() => {
+      expect(mockSetRegion).toHaveBeenCalledWith('BR');
+    });
+  });
+
+  it('waits until region and language are ready', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    mockIsRegionReady = false;
+
+    const { rerender } = renderHook(() => useNewAccountDeviceDefaults('uid-1'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSetRegion).not.toHaveBeenCalled();
+
+    mockIsRegionReady = true;
+    rerender({});
+
+    await waitFor(() => {
+      expect(mockSetRegion).toHaveBeenCalledWith('BR');
+    });
+  });
+
+  it('skips settings the app does not support and still clears the flag', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    mockLocales = [{ languageTag: 'xx-AQ', languageCode: 'xx', regionCode: 'AQ' }];
+
+    renderHook(() => useNewAccountDeviceDefaults('uid-1'));
+
+    await waitFor(() => {
+      expect(flags['newAccountDeviceDefaults_uid-1']).toBeUndefined();
+    });
+    expect(mockSetRegion).not.toHaveBeenCalled();
+    expect(mockSetLanguage).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for guests and signed-out users', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    renderHook(() => useNewAccountDeviceDefaults(null));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSetRegion).not.toHaveBeenCalled();
+  });
+});

@@ -4,6 +4,8 @@
 
 import { db } from '@/src/firebase/config';
 import { getCachedUserDocument, mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
+import { shouldSkipPersonalOnboarding } from '@/src/services/reverseTrialOnboarding';
+import { markNewAccountNeedsDeviceDefaults } from '@/src/utils/newAccountDeviceDefaults';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { updateProfile, User } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -84,17 +86,22 @@ export async function createUserDocument(user: User): Promise<void> {
         mergeUserDocumentCache(user.uid, updates as Record<string, unknown>);
       }
     } else {
-      // Create new document
+      // Create new document. While the reverse trial is switched on, new accounts skip the
+      // personalized onboarding and start from the phone's region and language instead.
+      const skipsOnboarding = await shouldSkipPersonalOnboarding();
       const userData: UserDocument = {
         uid: user.uid,
         displayName: normalizedDisplayName,
         email: normalizedEmail,
         photoURL: normalizedPhotoURL,
         createdAt: serverTimestamp(),
-        hasCompletedPersonalOnboarding: false,
+        hasCompletedPersonalOnboarding: skipsOnboarding,
       };
 
       await setDoc(userRef, userData);
+      if (skipsOnboarding) {
+        await markNewAccountNeedsDeviceDefaults(user.uid);
+      }
       mergeUserDocumentCache(user.uid, {
         uid: user.uid,
         displayName: normalizedDisplayName,
@@ -103,7 +110,7 @@ export async function createUserDocument(user: User): Promise<void> {
         // The written value is a serverTimestamp() placeholder; cache the local time as an
         // estimate so the reverse trial can be worked out before the next read.
         createdAt: new Date(),
-        hasCompletedPersonalOnboarding: false,
+        hasCompletedPersonalOnboarding: skipsOnboarding,
       });
     }
   } catch (error) {

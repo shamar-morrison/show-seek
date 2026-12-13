@@ -3,6 +3,16 @@ import * as userDocumentCache from '@/src/services/UserDocumentCache';
 import { updateProfile } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 
+const mockShouldSkipPersonalOnboarding = jest.fn();
+const mockMarkNewAccountNeedsDeviceDefaults = jest.fn();
+jest.mock('@/src/services/reverseTrialOnboarding', () => ({
+  shouldSkipPersonalOnboarding: (...args: unknown[]) => mockShouldSkipPersonalOnboarding(...args),
+}));
+jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
+  markNewAccountNeedsDeviceDefaults: (...args: unknown[]) =>
+    mockMarkNewAccountNeedsDeviceDefaults(...args),
+}));
+
 const mockDoc = doc as jest.Mock;
 const mockGetDoc = getDoc as jest.Mock;
 const mockSetDoc = setDoc as jest.Mock;
@@ -15,6 +25,63 @@ describe('createUserDocument', () => {
     mockDoc.mockReturnValue('user-ref');
     mockServerTimestamp.mockReturnValue('__serverTimestamp__');
     mockUpdateProfile.mockResolvedValue(undefined);
+    mockShouldSkipPersonalOnboarding.mockResolvedValue(false);
+    mockMarkNewAccountNeedsDeviceDefaults.mockResolvedValue(undefined);
+  });
+
+  it('creates new accounts already onboarded while the reverse trial is on', async () => {
+    mockShouldSkipPersonalOnboarding.mockResolvedValue(true);
+    mockGetDoc.mockResolvedValue({ exists: () => false });
+
+    await createUserDocument({
+      uid: 'uid-trial',
+      displayName: 'Trial User',
+      email: 'trial@example.com',
+      photoURL: null,
+    } as any);
+
+    expect(mockSetDoc).toHaveBeenCalledWith(
+      'user-ref',
+      expect.objectContaining({
+        createdAt: '__serverTimestamp__',
+        hasCompletedPersonalOnboarding: true,
+      })
+    );
+    expect(mockMarkNewAccountNeedsDeviceDefaults).toHaveBeenCalledWith('uid-trial');
+  });
+
+  it('leaves new accounts to onboarding while the reverse trial is off', async () => {
+    mockGetDoc.mockResolvedValue({ exists: () => false });
+
+    await createUserDocument({
+      uid: 'uid-off',
+      displayName: 'Paywall User',
+      email: 'paywall@example.com',
+      photoURL: null,
+    } as any);
+
+    expect(mockSetDoc).toHaveBeenCalledWith(
+      'user-ref',
+      expect.objectContaining({ hasCompletedPersonalOnboarding: false })
+    );
+    expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
+  });
+
+  it('never changes onboarding for an existing account', async () => {
+    mockShouldSkipPersonalOnboarding.mockResolvedValue(true);
+    jest
+      .spyOn(userDocumentCache, 'getCachedUserDocument')
+      .mockResolvedValueOnce({ displayName: 'Old', photoURL: null } as any);
+
+    await createUserDocument({
+      uid: 'uid-existing',
+      displayName: 'Old',
+      email: 'old@example.com',
+      photoURL: null,
+    } as any);
+
+    expect(mockShouldSkipPersonalOnboarding).not.toHaveBeenCalled();
+    expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
   });
 
   it('creates a new user document with fallback displayName from email prefix', async () => {

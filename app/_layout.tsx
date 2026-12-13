@@ -48,6 +48,7 @@ import {
 } from '@/src/utils/readAuditCollector';
 import { initializeReminderSync } from '@/src/utils/reminderSync';
 import { useSpoilerSafeReminders } from '@/src/hooks/useSpoilerSafeReminders';
+import { useNewAccountDeviceDefaults } from '@/src/hooks/useNewAccountDeviceDefaults';
 import { ONBOARDING_STEPS } from '@/src/types/onboarding';
 import {
   initializeSession as initializeReviewSession,
@@ -669,6 +670,7 @@ function RootLayoutNav() {
   useQuickActions();
   useWidgetAutoSync(user?.uid ?? null, !!rootPreferences?.hideTalkShowsAndAwards);
   useSpoilerSafeReminders(user && !user.isAnonymous ? user.uid : null);
+  useNewAccountDeviceDefaults(user && !user.isAnonymous ? user.uid : null);
 
   // Handle notification taps
   useEffect(() => {

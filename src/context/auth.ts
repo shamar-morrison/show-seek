@@ -3,6 +3,10 @@ import { signOutGoogle } from '@/src/firebase/auth';
 import { READ_OPTIMIZATION_FLAGS } from '@/src/config/readOptimization';
 import { markCurrentWhatsNewSeen } from '@/src/services/whatsNewService';
 import {
+  markPersonalOnboardingSkipped,
+  shouldSkipPersonalOnboarding,
+} from '@/src/services/reverseTrialOnboarding';
+import {
   getPersonalOnboardingCacheKey,
   persistPersonalOnboardingCache,
 } from '@/src/utils/personalOnboardingCache';
@@ -162,8 +166,13 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         const cachedValue = await AsyncStorage.getItem(personalOnboardingCacheKey);
         if (cachedValue !== null && isCurrentSession()) {
           hasCachedPersonalOnboarding = true;
-          setHasCompletedPersonalOnboarding(cachedValue === 'true');
-          setLoading(false);
+          // A cached "not completed" still skips onboarding while the reverse trial is on.
+          const cachedCompleted =
+            cachedValue === 'true' || (await shouldSkipPersonalOnboarding());
+          if (isCurrentSession()) {
+            setHasCompletedPersonalOnboarding(cachedCompleted);
+            setLoading(false);
+          }
         }
       } catch (error) {
         console.error('Error reading personal onboarding cache', error);
@@ -198,7 +207,21 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
           return;
         }
         const userData = userDoc.data() as Record<string, unknown> | undefined;
-        const hasCompletedPersonalOnboarding = userData?.hasCompletedPersonalOnboarding === true;
+        let hasCompletedPersonalOnboarding = userData?.hasCompletedPersonalOnboarding === true;
+
+        // Reverse trial switched on: nobody is sent to onboarding, including a brand-new
+        // account whose user document isn't written yet and an older account that never
+        // finished it. Record it so switching off later doesn't send them back.
+        if (!hasCompletedPersonalOnboarding && (await shouldSkipPersonalOnboarding())) {
+          hasCompletedPersonalOnboarding = true;
+          if (userData !== undefined) {
+            void markPersonalOnboardingSkipped(uid);
+          }
+        }
+        if (!isCurrentSession()) {
+          return;
+        }
+
         setHasCompletedPersonalOnboarding(hasCompletedPersonalOnboarding);
         persistPersonalOnboardingState(uid, hasCompletedPersonalOnboarding);
       } catch (e) {
