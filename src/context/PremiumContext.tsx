@@ -301,6 +301,9 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
     }
 
     setAccountCreatedAtMs(createdAtMs);
+    // The clock only moves on foreground and trial timers; bring it up to date so an account
+    // made after a long session isn't measured against an old time (and seen as "future").
+    setNowMs(Date.now());
     void AsyncStorage.setItem(reverseTrialCreatedAtKey(userId), String(createdAtMs)).catch(
       () => {
         // The device copy is best effort.
@@ -481,6 +484,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         const storedMs = storedValue === null ? null : toEpochMillis(Number(storedValue));
         if (storedMs !== null && shouldApplyForCurrentUser()) {
           setAccountCreatedAtMs((current) => current ?? storedMs);
+          setNowMs(Date.now());
         }
       })
       .catch(() => {

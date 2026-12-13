@@ -124,14 +124,46 @@ describe('reverse trial access (server)', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('falls back to the last switch seen when a later read fails', async () => {
+  it('falls back to the last switch seen, closed when it was read, when a later read fails', async () => {
+    const readAt = LAUNCH + DAY;
     const working = createDb({ enabledFrom: timestamp(LAUNCH) });
-    await loadReverseTrialConfig(working.db, LAUNCH);
+    await loadReverseTrialConfig(working.db, readAt);
 
     const failing = createDb(new Error('unavailable'));
-    await expect(loadReverseTrialConfig(failing.db, LAUNCH + 2 * 60 * 1000)).resolves.toEqual({
+    await expect(loadReverseTrialConfig(failing.db, readAt + 2 * 60 * 1000)).resolves.toEqual({
       enabledFrom: LAUNCH,
-      disabledFrom: null,
+      disabledFrom: readAt,
+    });
+  });
+
+  it('keeps running trials but starts no new ones while reads fail', async () => {
+    const readAt = LAUNCH + DAY;
+    const working = createDb({ enabledFrom: timestamp(LAUNCH) });
+    await loadReverseTrialConfig(working.db, readAt);
+
+    // The switch may have been turned off since; reads now fail.
+    const failing = createDb(new Error('unavailable'));
+    const later = readAt + 2 * 60 * 1000;
+    await expect(
+      userHasPremiumAccess(failing.db, { createdAt: timestamp(LAUNCH + 1000) }, { nowMs: later })
+    ).resolves.toBe(true);
+    await expect(
+      userHasPremiumAccess(failing.db, { createdAt: timestamp(readAt + 1000) }, { nowMs: later })
+    ).resolves.toBe(false);
+  });
+
+  it('keeps an earlier switch-off time when falling back', async () => {
+    const readAt = LAUNCH + 5 * DAY;
+    const working = createDb({
+      enabledFrom: timestamp(LAUNCH),
+      disabledFrom: timestamp(LAUNCH + DAY),
+    });
+    await loadReverseTrialConfig(working.db, readAt);
+
+    const failing = createDb(new Error('unavailable'));
+    await expect(loadReverseTrialConfig(failing.db, readAt + 2 * 60 * 1000)).resolves.toEqual({
+      enabledFrom: LAUNCH,
+      disabledFrom: LAUNCH + DAY,
     });
   });
 });

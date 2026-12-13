@@ -20,8 +20,12 @@ export const REVERSE_TRIAL_IMPORT_GRACE_MS = 60 * 60 * 1000;
 let cachedConfig: { config: ReverseTrialConfig; fetchedAt: number } | null = null;
 
 /**
- * The reverse trial switch (`config/reverseTrial`). When it can't be read, the last value
- * this instance saw, else switched off: a failed read never hands out free Premium.
+ * The reverse trial switch (`config/reverseTrial`).
+ *
+ * When it can't be read: the last value this instance saw, closed at the time it was read
+ * (it may have been switched off since). Trials of accounts created before then keep
+ * working; no account created after it gets one until a read succeeds. With nothing seen,
+ * switched off. Either way a failed read never hands out a new trial.
  */
 export async function loadReverseTrialConfig(
   db: FirebaseFirestore.Firestore,
@@ -39,7 +43,15 @@ export async function loadReverseTrialConfig(
     return config;
   } catch (error) {
     console.warn('[reverseTrial] Could not read config/reverseTrial; using the last value.', error);
-    return cachedConfig?.config ?? REVERSE_TRIAL_DEFAULT_CONFIG;
+    if (!cachedConfig) {
+      return REVERSE_TRIAL_DEFAULT_CONFIG;
+    }
+    const { config, fetchedAt } = cachedConfig;
+    return {
+      enabledFrom: config.enabledFrom,
+      disabledFrom:
+        config.disabledFrom === null ? fetchedAt : Math.min(config.disabledFrom, fetchedAt),
+    };
   }
 }
 

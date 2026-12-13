@@ -1512,6 +1512,37 @@ describe('PremiumContext', () => {
       }
     });
 
+    it('starts the trial for an account made after the app stayed open for days', async () => {
+      const launchedAt = Date.now();
+      switchOnSince(launchedAt - DAY);
+      let emit: ((snapshot: unknown) => void) | null = null;
+      mockAuditedOnSnapshot.mockImplementation((_ref, onNext) => {
+        emit = onNext;
+        return jest.fn();
+      });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+      await waitFor(() => {
+        expect(emit).not.toBeNull();
+      });
+
+      // Two days in the foreground, then sign-up writes createdAt = the real time.
+      const signedUpAt = launchedAt + 2 * DAY;
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(signedUpAt);
+      try {
+        act(() => {
+          emit?.(createUserSnapshot({ premium: {}, createdAt: new Date(signedUpAt) }));
+        });
+
+        await waitFor(() => {
+          expect(result.current.isPremium).toBe(true);
+        });
+        expect(result.current.reverseTrial.daysLeft).toBe(7);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
     it('keeps a running trial after the switch is turned off', async () => {
       const now = Date.now();
       switchOnSince(now - 5 * DAY, now - DAY);

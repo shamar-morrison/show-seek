@@ -19,6 +19,10 @@ export function useNewAccountDeviceDefaults(userId: string | null): void {
   const { isRegionReady, setRegion } = useRegion();
   const [flaggedUserId, setFlaggedUserId] = useState<string | null>(null);
   const appliedForRef = useRef<string | null>(null);
+  // The signed-in account right now: setRegion/setLanguage write to whoever is signed in
+  // when they run, so work started for one account must stop if another signs in meanwhile.
+  const currentUserIdRef = useRef(userId);
+  currentUserIdRef.current = userId;
 
   useEffect(() => onNewAccountFlagged(setFlaggedUserId), []);
 
@@ -38,19 +42,27 @@ export function useNewAccountDeviceDefaults(userId: string | null): void {
       const locale = readDeviceLocale();
       const region = resolveDeviceRegion(locale, isSupportedRegionCode);
       const language = resolveDeviceContentLanguage(locale);
+      const isStillSignedIn = () => currentUserIdRef.current === userId;
+      const stopForOtherAccount = () => {
+        // Leave the flag so this account gets its defaults when it signs in again.
+        appliedForRef.current = null;
+      };
 
       try {
         if (region) {
+          if (!isStillSignedIn()) return stopForOtherAccount();
           await setRegion(region);
         }
         if (language) {
+          if (!isStillSignedIn()) return stopForOtherAccount();
           await setLanguage(language);
         }
       } catch (error) {
         console.warn('[useNewAccountDeviceDefaults] Could not apply device defaults:', error);
-      } finally {
-        await clearDeviceDefaultsFlag(userId);
       }
+
+      if (!isStillSignedIn()) return stopForOtherAccount();
+      await clearDeviceDefaultsFlag(userId);
     })();
 
     return () => {

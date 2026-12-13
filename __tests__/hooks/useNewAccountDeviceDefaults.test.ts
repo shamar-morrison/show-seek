@@ -59,6 +59,34 @@ describe('useNewAccountDeviceDefaults', () => {
     expect(mockSetRegion).toHaveBeenCalledTimes(1);
   });
 
+  it('stops, keeping the flag, when another account signs in midway', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    let finishRegion: () => void = () => {};
+    mockSetRegion.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRegion = resolve;
+        })
+    );
+
+    const { rerender } = renderHook(
+      ({ uid }: { uid: string | null }) => useNewAccountDeviceDefaults(uid),
+      { initialProps: { uid: 'uid-1' } }
+    );
+    await waitFor(() => {
+      expect(mockSetRegion).toHaveBeenCalledWith('BR');
+    });
+
+    rerender({ uid: 'uid-2' });
+    await act(async () => {
+      finishRegion();
+      await Promise.resolve();
+    });
+
+    expect(mockSetLanguage).not.toHaveBeenCalled();
+    expect(flags['newAccountDeviceDefaults_uid-1']).toBe('true');
+  });
+
   it('leaves accounts that were not flagged alone', async () => {
     renderHook(() => useNewAccountDeviceDefaults('uid-old'));
 
