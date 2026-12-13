@@ -46,6 +46,7 @@ const createBillingDetails = (): any => ({
 
 const mockPremiumState = {
   isPremium: false,
+  isPaidPremium: false,
   isLoading: false,
   purchasePremium: mockPurchasePremium,
   restorePurchases: mockRestorePurchases,
@@ -120,6 +121,7 @@ describe('PremiumScreen', () => {
     mockAuthState.user = { displayName: 'Taylor', email: 'taylor@example.com', isAnonymous: false };
     mockAuthState.loading = false;
     mockPremiumState.isPremium = false;
+    mockPremiumState.isPaidPremium = false;
     mockPremiumState.isLoading = false;
     mockPremiumState.billingDetails = createBillingDetails();
     mockPremiumState.monthlyTrial = {
@@ -147,10 +149,23 @@ describe('PremiumScreen', () => {
 
   it('does not track a paywall view for premium users', () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
 
     render(<PremiumScreen />);
 
     expect(mockTrackPremiumPaywallView).not.toHaveBeenCalled();
+  });
+
+  it('shows the plans to a reverse-trial user, who is not paying yet', async () => {
+    mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = false;
+
+    render(<PremiumScreen />);
+
+    await waitFor(() => {
+      expect(mockTrackPremiumPaywallView).toHaveBeenCalled();
+    });
+    expect(mockRouterBack).not.toHaveBeenCalled();
   });
 
   it('blocks guest users from viewing the premium paywall', async () => {

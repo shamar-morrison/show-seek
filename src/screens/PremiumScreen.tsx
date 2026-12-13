@@ -25,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PremiumScreen() {
   const {
-    isPremium,
+    isPaidPremium,
     isLoading,
     monthlyTrial,
     billingDetails,
@@ -40,7 +40,7 @@ export default function PremiumScreen() {
   const requireAccount = useAccountRequired();
   const [isRestoring, setIsRestoring] = React.useState(false);
   const [selectedPlan, setSelectedPlan] = React.useState<PremiumPlan>('monthly');
-  const wasPremiumRef = React.useRef(isPremium);
+  const wasPremiumRef = React.useRef(isPaidPremium);
   const isGuestBlocked = !user || user.isAnonymous;
 
   React.useEffect(() => {
@@ -54,10 +54,10 @@ export default function PremiumScreen() {
   }, [isAuthLoading, isGuestBlocked, requireAccount, router]);
 
   React.useEffect(() => {
-    if (!isAuthLoading && !isGuestBlocked && !isLoading && !isPremium) {
+    if (!isAuthLoading && !isGuestBlocked && !isLoading && !isPaidPremium) {
       void trackPremiumPaywallView();
     }
-  }, [isAuthLoading, isGuestBlocked, isLoading, isPremium]);
+  }, [isAuthLoading, isGuestBlocked, isLoading, isPaidPremium]);
 
   const monthlyPrice = prices.monthly || t('premium.monthlyPriceFallback');
   const yearlyPrice = prices.yearly || t('premium.yearlyPriceFallback');
@@ -80,13 +80,13 @@ export default function PremiumScreen() {
       : t('premium.subscribeButton');
 
   React.useEffect(() => {
-    if (!wasPremiumRef.current && isPremium) {
+    if (!wasPremiumRef.current && isPaidPremium) {
       Alert.alert(t('premium.successTitle'), t('premium.successMessage'), [
         { text: t('common.ok'), onPress: () => router.back() },
       ]);
     }
-    wasPremiumRef.current = isPremium;
-  }, [isPremium, router, t]);
+    wasPremiumRef.current = isPaidPremium;
+  }, [isPaidPremium, router, t]);
 
   const handlePurchase = async () => {
     try {
@@ -141,7 +141,7 @@ export default function PremiumScreen() {
     return null;
   }
 
-  if (isPremium) {
+  if (isPaidPremium) {
     return (
       <SafeAreaView style={screenStyles.container}>
         <View style={styles.content}>

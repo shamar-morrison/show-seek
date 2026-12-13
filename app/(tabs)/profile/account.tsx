@@ -25,6 +25,7 @@ export default function AccountScreen() {
   const { profileBackground } = useProfileBackground();
   const {
     isPremium,
+    isPaidPremium,
     isPremiumLoading,
     isSigningOut,
     isDeletingAccount,
@@ -40,7 +41,7 @@ export default function AccountScreen() {
         <UserInfoSection
           user={user}
           isGuest={isGuest}
-          isPremium={isPremium}
+          isPremium={isPaidPremium}
           background={isGuest ? null : profileBackground}
         />
 

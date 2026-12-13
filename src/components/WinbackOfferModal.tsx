@@ -66,7 +66,7 @@ export function WinbackOfferModal({
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
   const requireAccount = useAccountRequired();
-  const { isPremium, premiumProvider } = usePremium();
+  const { isPaidPremium, premiumProvider } = usePremium();
 
   const [subscriptionOption, setSubscriptionOption] = useState<SubscriptionOption | null>(null);
   const [isLoadingOption, setIsLoadingOption] = useState(false);
@@ -222,7 +222,7 @@ export function WinbackOfferModal({
     // would be ignored by the RevenueCat webhook while Polar isPremium is true
     // (double-billing with no change in the app). Behave like a user-cancelled
     // purchase — stay on the modal without an error.
-    if (isPolarPurchaseBlocked({ isPremium, provider: premiumProvider })) {
+    if (isPolarPurchaseBlocked({ isPremium: isPaidPremium, provider: premiumProvider })) {
       return;
     }
 
@@ -259,7 +259,7 @@ export function WinbackOfferModal({
   }, [
     currencyCode,
     isExpired,
-    isPremium,
+    isPaidPremium,
     isPurchasing,
     onDecline,
     onSuccess,

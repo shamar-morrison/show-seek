@@ -5,6 +5,7 @@ import React from 'react';
 const mockAuth = { user: null as unknown, isGuest: false };
 const mockLogic = {
   isPremium: false,
+  isPaidPremium: false,
   isPremiumLoading: false,
   isSigningOut: false,
   isDeletingAccount: false,
@@ -55,6 +56,7 @@ describe('AccountScreen', () => {
     mockAuth.user = { displayName: 'Kevin', email: 'kevin@example.com', photoURL: null };
     mockAuth.isGuest = false;
     mockLogic.isPremium = false;
+    mockLogic.isPaidPremium = false;
     mockLogic.isDeletingAccount = false;
     mockLogic.isSigningOut = false;
     mockProfileBackground = null;
@@ -142,10 +144,19 @@ describe('AccountScreen', () => {
 
   it('shows premium status instead of an upgrade to premium users', () => {
     mockLogic.isPremium = true;
+    mockLogic.isPaidPremium = true;
     const { getByText, queryByTestId } = render(<AccountScreen />);
 
     expect(getByText('Premium Member')).toBeTruthy();
     expect(queryByTestId('account-prompt-upgrade')).toBeNull();
+  });
+
+  it('does not call a reverse-trial user a Premium Member', () => {
+    mockLogic.isPremium = true;
+    mockLogic.isPaidPremium = false;
+    const { queryByText } = render(<AccountScreen />);
+
+    expect(queryByText('Premium Member')).toBeNull();
   });
 
   it('gives guests a sign-in prompt, sign out, and delete, but no export', () => {

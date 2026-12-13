@@ -27,6 +27,8 @@ export function useProfileLogic() {
   const { user, resetSession, signOut } = useAuth();
   const {
     isPremium,
+    isPaidPremium,
+    reverseTrial,
     isLoading: isPremiumLoading,
     premiumProvider,
     premiumSubscriptionState,
@@ -197,7 +199,7 @@ export function useProfileLogic() {
     if (
       premiumSource === 'live' &&
       isPolarDeleteBlocked({
-        isPremium,
+        isPremium: isPaidPremium,
         provider: premiumProvider,
         subscriptionState: premiumSubscriptionState,
       })
@@ -237,7 +239,7 @@ export function useProfileLogic() {
   }, [
     executeDeleteAccount,
     isDeletingAccount,
-    isPremium,
+    isPaidPremium,
     premiumProvider,
     premiumSource,
     premiumSubscriptionState,
@@ -307,6 +309,8 @@ export function useProfileLogic() {
     // User
     user,
     isPremium,
+    isPaidPremium,
+    reverseTrial,
     isPremiumLoading,
 
     // Modal states

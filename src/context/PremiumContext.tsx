@@ -1,3 +1,12 @@
+import {
+  getReverseTrialState,
+  isReverseTrialSwitchedOn as isSwitchedOnAt,
+  REVERSE_TRIAL_DAY_MS,
+  REVERSE_TRIAL_NOT_ELIGIBLE,
+  toEpochMillis,
+  type ReverseTrialConfig,
+  type ReverseTrialState,
+} from '@/functions/src/shared/reverseTrial';
 import { READ_OPTIMIZATION_FLAGS } from '@/src/config/readOptimization';
 import {
   createPremiumAuthRequiredError,
@@ -10,6 +19,10 @@ import { auth, db } from '@/src/firebase/config';
 import { createUserDocument } from '@/src/firebase/user';
 import { auditedOnSnapshot } from '@/src/services/firestoreReadAudit';
 import { configureRevenueCat } from '@/src/services/revenueCat';
+import {
+  fetchReverseTrialConfig,
+  readLastReverseTrialConfig,
+} from '@/src/services/reverseTrialConfig';
 import { recordNegativeEvent as recordReviewNegativeEvent } from '@/src/services/reviewPromptService';
 import { getCachedUserDocument } from '@/src/services/UserDocumentCache';
 import { isPolarPurchaseBlocked } from '@/src/utils/accountDeletion';
@@ -67,7 +80,16 @@ type PackagesByPlan = Record<PremiumPlan, PurchasesPackage | null>;
 
 interface PremiumState {
   billingDetails: Record<PremiumPlan, PremiumPlanBillingDetails>;
+  /** Premium features are unlocked: a paid subscription or an active reverse trial. */
   isPremium: boolean;
+  /** A paid subscription. Use for anything about billing (paywalls, purchases, restore). */
+  isPaidPremium: boolean;
+  /** The 7-day reverse trial for this account (see functions/src/shared/reverseTrial.ts). */
+  reverseTrial: ReverseTrialState;
+  /** The reverse trial is switched on now, so new sign-ups skip the onboarding paywall. */
+  isReverseTrialSwitchedOn: boolean;
+  /** The switch has been read (or recalled) for this launch. */
+  isReverseTrialConfigReady: boolean;
   isLoading: boolean;
   premiumProvider: 'polar' | 'revenuecat' | null;
   premiumSubscriptionState: string | null;
@@ -122,6 +144,12 @@ const normalizeStoreProductId = (productId?: string | null): string =>
 
 const resolveAuthenticatedUserKey = (user: User | null): string | null =>
   user != null && !user.isAnonymous ? user.uid : null;
+
+/** Device copy of the account's creation time, so the trial is known on an offline cold start. */
+const reverseTrialCreatedAtStorageKey = (userId: string) => `reverseTrialCreatedAt_${userId}`;
+
+/** setTimeout's ceiling (~24.8 days); longer waits are re-armed when they fire. */
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const findPackageByProductId = (
   packages: PurchasesPackage[],
@@ -200,6 +228,12 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
     initialAuthenticatedUserKey != null
   );
 
+  // Reverse trial: the account's creation time (user document `createdAt`), the switch
+  // document, and a clock that moves forward when the trial's day count changes.
+  const [accountCreatedAtMs, setAccountCreatedAtMs] = useState<number | null>(null);
+  const [reverseTrialConfig, setReverseTrialConfig] = useState<ReverseTrialConfig | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
   const [prices, setPrices] = useState<PremiumPrices>({
     ...EMPTY_PRICES,
   });
@@ -235,6 +269,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
     setIsFirestoreLoading(isAuthenticatedUser);
     setCachedPremiumStatus(null);
     setIsCachedPremiumLoading(isAuthenticatedUser);
+    setAccountCreatedAtMs(null);
     setPrices(EMPTY_PRICES);
     setPackagesByPlan(EMPTY_PACKAGES_BY_PLAN);
     setBillingDetails(createBillingDetailsByPlan(EMPTY_PACKAGES_BY_PLAN));
@@ -256,6 +291,21 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         console.warn('Failed to write premium cache:', err);
       }
     }
+  }, []);
+
+  /** Record the account's creation time from the user document and keep a device copy. */
+  const applyAccountCreatedAt = useCallback((userId: string, createdAt: unknown) => {
+    const createdAtMs = toEpochMillis(createdAt);
+    if (createdAtMs === null) {
+      return;
+    }
+
+    setAccountCreatedAtMs(createdAtMs);
+    void AsyncStorage.setItem(reverseTrialCreatedAtStorageKey(userId), String(createdAtMs)).catch(
+      () => {
+        // The device copy is best effort.
+      }
+    );
   }, []);
 
   const applyOfferingsState = useCallback(
@@ -425,6 +475,18 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         }
       });
 
+    // The account's creation time from the last run, until the user document arrives.
+    void AsyncStorage.getItem(reverseTrialCreatedAtStorageKey(currentUserId))
+      .then((storedValue) => {
+        const storedMs = storedValue === null ? null : toEpochMillis(Number(storedValue));
+        if (storedMs !== null && shouldApplyForCurrentUser()) {
+          setAccountCreatedAtMs((current) => current ?? storedMs);
+        }
+      })
+      .catch(() => {
+        // Without it the trial waits for the user document.
+      });
+
     void createUserDocument(user);
     void syncRevenueCatForUser(user, shouldApplyForCurrentUser);
 
@@ -534,11 +596,16 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
             return;
           }
 
-          const data = snapshot.data() as Record<string, unknown> | undefined;
+          // 'estimate' turns a just-written serverTimestamp() createdAt into the local
+          // time instead of null, so the trial starts right after sign-up.
+          const data = snapshot.data({ serverTimestamps: 'estimate' }) as
+            | Record<string, unknown>
+            | undefined;
           const premiumData = data?.premium as Record<string, unknown> | undefined;
           const premiumStatus = premiumData?.isPremium === true;
           const hasTrialHistory = resolveFirestoreTrialHistory(premiumData);
 
+          applyAccountCreatedAt(userId, data?.createdAt);
           setIsPremiumFromFirestore(premiumStatus);
           setHasUsedTrialFromFirestore(hasTrialHistory);
           setPremiumProvider(resolvePremiumProvider(premiumData));
@@ -624,6 +691,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         const premiumStatus = premiumData?.isPremium === true;
         const hasTrialHistory = resolveFirestoreTrialHistory(premiumData);
 
+        applyAccountCreatedAt(userId, userData.createdAt);
         setIsPremiumFromFirestore(premiumStatus);
         setHasUsedTrialFromFirestore(hasTrialHistory);
         setPremiumProvider(resolvePremiumProvider(premiumData));
@@ -661,15 +729,80 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
       isCancelled = true;
       appStateSubscription?.remove?.();
     };
-  }, [isExpectedAuthenticatedUser, user?.isAnonymous, user?.uid]);
+  }, [applyAccountCreatedAt, isExpectedAuthenticatedUser, user?.isAnonymous, user?.uid]);
+
+  // The switch: the last value seen right away, then Firestore's (once per launch).
+  useEffect(() => {
+    let isActive = true;
+
+    void readLastReverseTrialConfig().then((lastConfig) => {
+      if (isActive && lastConfig) {
+        setReverseTrialConfig((current) => current ?? lastConfig);
+      }
+    });
+    void fetchReverseTrialConfig().then((config) => {
+      if (isActive) {
+        setReverseTrialConfig(config);
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  // Move the clock forward when coming back to the app (the trial may have ended meanwhile).
+  useEffect(() => {
+    const subscription = AppState?.addEventListener?.('change', (nextState) => {
+      if (nextState === 'active') {
+        setNowMs(Date.now());
+      }
+    });
+    return () => {
+      subscription?.remove?.();
+    };
+  }, []);
 
   const authenticatedUserKey = resolveAuthenticatedUserKey(user);
   const isPremiumStateAligned = premiumStateUserKey === authenticatedUserKey;
   const livePremium = isPremiumFromRevenueCat || isPremiumFromFirestore;
   const baseLoading = isRevenueCatLoading || isFirestoreLoading || isCachedPremiumLoading;
-  const isLoading = !isPremiumStateAligned || baseLoading;
-  const isPremium =
+  const isReverseTrialConfigReady = reverseTrialConfig !== null;
+  // Signed-in users wait for the switch too, so a trial account never flashes as free.
+  const isLoading =
+    !isPremiumStateAligned ||
+    baseLoading ||
+    (authenticatedUserKey !== null && !isReverseTrialConfigReady);
+  const isPaidPremium =
     isPremiumStateAligned && (livePremium || (cachedPremiumStatus === true && !baseLoading));
+
+  const reverseTrial = useMemo<ReverseTrialState>(() => {
+    if (!authenticatedUserKey || !isPremiumStateAligned || !reverseTrialConfig) {
+      return REVERSE_TRIAL_NOT_ELIGIBLE;
+    }
+    return getReverseTrialState({
+      createdAt: accountCreatedAtMs,
+      config: reverseTrialConfig,
+      nowMs,
+    });
+  }, [accountCreatedAtMs, authenticatedUserKey, isPremiumStateAligned, nowMs, reverseTrialConfig]);
+
+  const isPremium = isPaidPremium || reverseTrial.isActive;
+  const isReverseTrialSwitchedOn =
+    reverseTrialConfig !== null && isSwitchedOnAt(reverseTrialConfig, nowMs);
+
+  // Re-render when the day count drops and when the trial ends, even with the app open.
+  useEffect(() => {
+    if (!reverseTrial.isActive) {
+      return;
+    }
+    const msUntilNextDay =
+      reverseTrial.msLeft - (reverseTrial.daysLeft - 1) * REVERSE_TRIAL_DAY_MS;
+    const delay = Math.min(Math.max(msUntilNextDay, 0) + 50, MAX_TIMEOUT_MS);
+    const timer = setTimeout(() => setNowMs(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [reverseTrial.daysLeft, reverseTrial.isActive, reverseTrial.msLeft]);
+
   const hasUsedTrial = hasUsedTrialFromRevenueCat || hasUsedTrialFromFirestore;
 
   const purchasePremium = useCallback(
@@ -679,7 +812,8 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
       // (double-billing with no change in the app). Return false like a
       // user-cancelled purchase — callers treat it as a silent no-op. Applies to
       // live and cached data alike, with no CANCELLED exemption.
-      if (isPolarPurchaseBlocked({ isPremium, provider: premiumProvider })) {
+      // Paid status only: a reverse-trial user must always be able to buy.
+      if (isPolarPurchaseBlocked({ isPremium: isPaidPremium, provider: premiumProvider })) {
         return false;
       }
 
@@ -728,7 +862,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         throw err;
       }
     },
-    [applyCustomerInfo, isPremium, packagesByPlan, premiumProvider, refreshOfferings, user]
+    [applyCustomerInfo, isPaidPremium, packagesByPlan, premiumProvider, refreshOfferings, user]
   );
 
   const restorePurchases = useCallback(async (): Promise<boolean> => {
@@ -790,6 +924,10 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
   return {
     billingDetails,
     isPremium,
+    isPaidPremium,
+    reverseTrial,
+    isReverseTrialSwitchedOn,
+    isReverseTrialConfigReady,
     isLoading,
     premiumProvider,
     premiumSubscriptionState,

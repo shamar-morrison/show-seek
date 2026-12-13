@@ -68,7 +68,7 @@ export interface UsePaywallExitGuardResult {
  * - First exit attempt → show modal, block exit, mark as seen.
  * - Second back press (while modal visible) → allow exit (exitApp).
  * - "No thanks" / Decline button → dismiss modal, exit app.
- * - On success purchase → dismiss modal, delegate to paywall's isPremium flow.
+ * - On success purchase → dismiss modal, delegate to paywall's isPaidPremium flow (a paid purchase).
  */
 export function usePaywallExitGuard({
   screenName = 'onboarding-paywall',
@@ -84,7 +84,7 @@ export function usePaywallExitGuard({
     user = null;
   }
 
-  const { isPremium } = usePremium();
+  const { isPaidPremium } = usePremium();
   const [isWinbackModalVisible, setIsWinbackModalVisible] = useState(false);
   const [hasSeenWinback, setHasSeenWinback] = useState<boolean | null>(null);
 
@@ -101,7 +101,7 @@ export function usePaywallExitGuard({
 
   const isEligible =
     Platform.OS === 'android' &&
-    !isPremium &&
+    !isPaidPremium &&
     hasSeenWinback === false &&
     !hasShownRef.current;
 
@@ -119,7 +119,7 @@ export function usePaywallExitGuard({
   useEffect(() => {
     let isCancelled = false;
 
-    if (Platform.OS !== 'android' || isPremium) {
+    if (Platform.OS !== 'android' || isPaidPremium) {
       setHasSeenWinback(true);
       readPromiseRef.current = Promise.resolve(true);
       return;
@@ -147,7 +147,7 @@ export function usePaywallExitGuard({
       isCancelled = true;
       readPromiseRef.current = null;
     };
-  }, [isPremium, user?.uid]);
+  }, [isPaidPremium, user?.uid]);
 
   const executeDecisionForSeenStatus = useCallback(
     (seenStatus: boolean) => {
@@ -159,7 +159,7 @@ export function usePaywallExitGuard({
 
       const eligible =
         Platform.OS === 'android' &&
-        !isPremium &&
+        !isPaidPremium &&
         !seenStatus &&
         !hasShownRef.current;
 
@@ -182,7 +182,7 @@ export function usePaywallExitGuard({
         screen: screenNameRef.current,
       });
     },
-    [exitAction, isPremium, isWinbackModalVisible, user?.uid]
+    [exitAction, isPaidPremium, isWinbackModalVisible, user?.uid]
   );
 
   const triggerWinbackOffer = useCallback((): boolean => {
@@ -202,7 +202,7 @@ export function usePaywallExitGuard({
     }
 
     // Ineligible regardless of seen status (non-Android, premium, or already shown)
-    if (Platform.OS !== 'android' || isPremium || hasShownRef.current) {
+    if (Platform.OS !== 'android' || isPaidPremium || hasShownRef.current) {
       exitAction();
       return true;
     }
@@ -244,7 +244,7 @@ export function usePaywallExitGuard({
     executeDecisionForSeenStatus,
     exitAction,
     hasSeenWinback,
-    isPremium,
+    isPaidPremium,
     isWinbackModalVisible,
     user?.uid,
   ]);

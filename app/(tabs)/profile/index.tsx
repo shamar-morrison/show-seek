@@ -78,6 +78,7 @@ export default function ProfileScreen() {
   const isAccountRequired = useAccountRequired();
   const {
     isPremium,
+    isPaidPremium,
     isPremiumLoading,
     isSigningOut,
     isClearingCache,
@@ -436,7 +437,7 @@ export default function ProfileScreen() {
                   email={user?.email}
                   size={32}
                   isGuest={isGuest}
-                  showPremiumRing={isPremium}
+                  showPremiumRing={isPaidPremium}
                 />
               </HeaderIconButton>
             </View>

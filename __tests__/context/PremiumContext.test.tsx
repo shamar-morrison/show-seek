@@ -59,6 +59,18 @@ jest.mock('@/src/services/revenueCat', () => ({
   configureRevenueCat: (...args: unknown[]) => mockConfigureRevenueCat(...args),
 }));
 
+let mockReverseTrialConfig: { enabledFrom: number | null; disabledFrom: number | null } = {
+  enabledFrom: null,
+  disabledFrom: null,
+};
+const mockFetchReverseTrialConfig = jest.fn();
+const mockReadLastReverseTrialConfig = jest.fn();
+
+jest.mock('@/src/services/reverseTrialConfig', () => ({
+  fetchReverseTrialConfig: (...args: unknown[]) => mockFetchReverseTrialConfig(...args),
+  readLastReverseTrialConfig: (...args: unknown[]) => mockReadLastReverseTrialConfig(...args),
+}));
+
 jest.mock('@/src/services/UserDocumentCache', () => ({
   getCachedUserDocument: (...args: unknown[]) => mockGetCachedUserDocument(...args),
 }));
@@ -209,6 +221,9 @@ describe('PremiumContext', () => {
     authStateChangeCallback = null;
     appStateChangeHandler = null;
 
+    mockReverseTrialConfig = { enabledFrom: null, disabledFrom: null };
+    mockFetchReverseTrialConfig.mockImplementation(() => Promise.resolve(mockReverseTrialConfig));
+    mockReadLastReverseTrialConfig.mockResolvedValue(null);
     mockConfigureRevenueCat.mockResolvedValue(true);
     mockCreateUserDocument.mockResolvedValue(undefined);
     mockGetCachedUserDocument.mockResolvedValue({
@@ -1369,5 +1384,278 @@ describe('PremiumContext', () => {
       expect.objectContaining({ identifier: '$rc_monthly' })
     );
     expect(purchaseResult).toBe(true);
+  });
+
+  describe('reverse trial', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+
+    const createUserSnapshot = (data: Record<string, unknown>) => ({
+      data: jest.fn(() => data),
+      exists: () => true,
+    });
+
+    const useFreeRevenueCat = () => {
+      mockGetCustomerInfo.mockResolvedValue(makeCustomerInfo(false));
+      mockLogIn.mockResolvedValue({ customerInfo: makeCustomerInfo(false), created: false });
+    };
+
+    const switchOnSince = (enabledFrom: number, disabledFrom: number | null = null) => {
+      mockReverseTrialConfig = { enabledFrom, disabledFrom };
+    };
+
+    const emitUserDocument = (data: Record<string, unknown>) => {
+      const snapshot = createUserSnapshot(data);
+      mockAuditedOnSnapshot.mockImplementation((_ref, onNext) => {
+        onNext(snapshot);
+        return jest.fn();
+      });
+      return snapshot;
+    };
+
+    beforeEach(() => {
+      useFreeRevenueCat();
+    });
+
+    it('unlocks Premium for a new account while the switch is on', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({ premium: { isPremium: false }, createdAt: new Date(now - 1000) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.isPremium).toBe(true);
+      });
+      expect(result.current.isPaidPremium).toBe(false);
+      expect(result.current.isReverseTrialSwitchedOn).toBe(true);
+      expect(result.current.reverseTrial).toEqual(
+        expect.objectContaining({ isEligible: true, isActive: true, daysLeft: 7 })
+      );
+      expect(result.current.checkPremiumFeature('anything')).toBe(true);
+    });
+
+    it('reads a just-written createdAt as an estimate instead of null', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      const snapshot = emitUserDocument({ premium: {}, createdAt: new Date(now) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+      });
+      expect(snapshot.data).toHaveBeenCalledWith({ serverTimestamps: 'estimate' });
+    });
+
+    it('keeps accounts created before the switch on the free tier', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({ premium: { isPremium: false }, createdAt: new Date(now - 2 * DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.isPremium).toBe(false);
+      expect(result.current.reverseTrial.isEligible).toBe(false);
+    });
+
+    it('locks Premium again once the 7 days are over', async () => {
+      const now = Date.now();
+      switchOnSince(now - 30 * DAY);
+      emitUserDocument({ premium: { isPremium: false }, createdAt: new Date(now - 8 * DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.isPremium).toBe(false);
+      expect(result.current.reverseTrial).toEqual(
+        expect.objectContaining({ isEligible: true, isActive: false, hasEnded: true })
+      );
+    });
+
+    it('ends the trial while the app is open', async () => {
+      const now = Date.now();
+      switchOnSince(now - 30 * DAY);
+      // 300 ms of trial left.
+      emitUserDocument({ premium: {}, createdAt: new Date(now - 7 * DAY + 300) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+      });
+
+      // The test clock is frozen; move it past the end before the trial's timer fires.
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now + 1000);
+      try {
+        await waitFor(
+          () => {
+            expect(result.current.isPremium).toBe(false);
+          },
+          { timeout: 2000 }
+        );
+        expect(result.current.reverseTrial.hasEnded).toBe(true);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('keeps a running trial after the switch is turned off', async () => {
+      const now = Date.now();
+      switchOnSince(now - 5 * DAY, now - DAY);
+      emitUserDocument({ premium: {}, createdAt: new Date(now - 3 * DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+      });
+      expect(result.current.isReverseTrialSwitchedOn).toBe(false);
+      expect(result.current.reverseTrial.daysLeft).toBe(4);
+    });
+
+    it('treats a paying trial user as paid', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      mockGetCustomerInfo.mockResolvedValue(makeCustomerInfo(true));
+      mockLogIn.mockResolvedValue({ customerInfo: makeCustomerInfo(true), created: false });
+      emitUserDocument({ premium: { isPremium: true }, createdAt: new Date(now) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.isPaidPremium).toBe(true);
+      });
+      expect(result.current.isPremium).toBe(true);
+      expect(result.current.reverseTrial.isActive).toBe(true);
+    });
+
+    it('lets a trial user buy even when the document names Polar', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({
+        premium: { isPremium: false, provider: 'polar' },
+        createdAt: new Date(now),
+      });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+        expect(result.current.prices.monthly).toBe('$3.00');
+      });
+
+      await act(async () => {
+        await result.current.purchasePremium('monthly');
+      });
+      expect(mockPurchasePackage).toHaveBeenCalled();
+    });
+
+    it('remembers the trial start for an offline cold start', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+        Promise.resolve(key === 'reverseTrialCreatedAt_test-user-id' ? String(now - DAY / 2) : null)
+      );
+      mockAuditedOnSnapshot.mockImplementation((_ref, _onNext, onError) => {
+        onError(new Error('offline'));
+        return jest.fn();
+      });
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+      });
+      expect(result.current.isPaidPremium).toBe(false);
+    });
+
+    it('saves the trial start on the device', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({ premium: {}, createdAt: new Date(now) });
+
+      renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+          'reverseTrialCreatedAt_test-user-id',
+          String(now)
+        );
+      });
+    });
+
+    it('stays loading until the switch is known', async () => {
+      const configDeferred = createDeferred<typeof mockReverseTrialConfig>();
+      mockFetchReverseTrialConfig.mockImplementation(() => configDeferred.promise);
+      emitUserDocument({ premium: {}, createdAt: new Date() });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(mockLogIn).toHaveBeenCalled();
+      });
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.isReverseTrialConfigReady).toBe(false);
+
+      await act(async () => {
+        configDeferred.resolve({ enabledFrom: Date.now() - DAY, disabledFrom: null });
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.isPremium).toBe(true);
+      });
+    });
+
+    it('never gives guests the trial', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      mockCurrentUser = { uid: 'guest-id', isAnonymous: true };
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.isPremium).toBe(false);
+      expect(result.current.reverseTrial.isEligible).toBe(false);
+    });
+
+    it('forgets the previous account when switching accounts', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      let onNextCallback: ((snapshot: unknown) => void) | null = null;
+      mockAuditedOnSnapshot.mockImplementation((_ref, onNext) => {
+        onNextCallback = onNext;
+        onNext(createUserSnapshot({ premium: {}, createdAt: new Date(now) }));
+        return jest.fn();
+      });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+      });
+
+      mockAuditedOnSnapshot.mockImplementation((_ref, onNext) => {
+        onNextCallback = onNext;
+        onNext(createUserSnapshot({ premium: {}, createdAt: new Date(now - 30 * DAY) }));
+        return jest.fn();
+      });
+      emitAuthStateChange({ uid: 'older-user', email: 'old@example.com', isAnonymous: false });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.isPremium).toBe(false);
+      });
+      expect(onNextCallback).not.toBeNull();
+    });
   });
 });

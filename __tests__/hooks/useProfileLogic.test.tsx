@@ -15,12 +15,14 @@ const mockDeleteAccount = jest.fn();
 const mockClearLocalAccountData = jest.fn();
 const mockPremiumState: {
   isPremium: boolean;
+  isPaidPremium: boolean;
   isLoading: boolean;
   premiumProvider: 'polar' | 'revenuecat' | null;
   premiumSubscriptionState: string | null;
   premiumSource: 'live' | 'cached';
 } = {
   isPremium: true,
+  isPaidPremium: true,
   isLoading: false,
   premiumProvider: null,
   premiumSubscriptionState: null,
@@ -106,6 +108,7 @@ describe('useProfileLogic', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.isLoading = false;
     mockPremiumState.premiumProvider = null;
     mockPremiumState.premiumSubscriptionState = null;
@@ -120,6 +123,7 @@ describe('useProfileLogic', () => {
 
   it('opens the export screen for free users without routing to premium', () => {
     mockPremiumState.isPremium = false;
+    mockPremiumState.isPaidPremium = false;
     mockPremiumState.isLoading = true;
 
     const { result } = renderHook(() => useProfileLogic());
@@ -222,6 +226,7 @@ describe('useProfileLogic', () => {
 
   it('blocks deletion with the Polar message for a live active Polar subscription', () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'polar';
     mockPremiumState.premiumSubscriptionState = 'ACTIVE';
     mockPremiumState.premiumSource = 'live';
@@ -242,6 +247,7 @@ describe('useProfileLogic', () => {
 
   it('skips the pre-check for cached snapshots and lets the callable decide', async () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'polar';
     mockPremiumState.premiumSubscriptionState = 'ACTIVE';
     mockPremiumState.premiumSource = 'cached';
@@ -258,6 +264,7 @@ describe('useProfileLogic', () => {
 
   it('allows deletion for a cancelled Polar subscription in the grace period', async () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'polar';
     mockPremiumState.premiumSubscriptionState = 'CANCELLED';
     mockPremiumState.premiumSource = 'live';
@@ -274,6 +281,7 @@ describe('useProfileLogic', () => {
 
   it('allows deletion for RevenueCat subscribers', async () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'revenuecat';
     mockPremiumState.premiumSubscriptionState = 'ACTIVE';
     mockPremiumState.premiumSource = 'live';
@@ -290,6 +298,7 @@ describe('useProfileLogic', () => {
 
   it('shows the Polar message when the server rejects with POLAR_SUBSCRIPTION_ACTIVE', async () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'polar';
     mockPremiumState.premiumSubscriptionState = 'ACTIVE';
     mockPremiumState.premiumSource = 'cached';

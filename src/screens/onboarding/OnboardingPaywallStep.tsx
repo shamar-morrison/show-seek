@@ -33,7 +33,7 @@ export default function OnboardingPaywallStep({
   const requireAccount = useAccountRequired();
   const {
     billingDetails,
-    isPremium,
+    isPaidPremium,
     isLoading,
     monthlyTrial,
     purchasePremium,
@@ -42,7 +42,7 @@ export default function OnboardingPaywallStep({
   } = usePremium();
   const [selectedPlan, setSelectedPlan] = React.useState<PremiumPlan>('monthly');
   const [isRestoring, setIsRestoring] = React.useState(false);
-  const wasPremiumRef = React.useRef(isPremium);
+  const wasPremiumRef = React.useRef(isPaidPremium);
 
   const {
     isWinbackModalVisible,
@@ -81,13 +81,13 @@ export default function OnboardingPaywallStep({
       : t('premium.subscribeButton');
 
   React.useEffect(() => {
-    if (!wasPremiumRef.current && isPremium) {
+    if (!wasPremiumRef.current && isPaidPremium) {
       Alert.alert(t('premium.successTitle'), t('premium.successMessage'), [
         { text: t('common.ok'), onPress: onClose },
       ]);
     }
-    wasPremiumRef.current = isPremium;
-  }, [isPremium, onClose, t]);
+    wasPremiumRef.current = isPaidPremium;
+  }, [isPaidPremium, onClose, t]);
 
   const handlePurchase = async () => {
     // Fire before the purchase flow resolves so attempts are captured
@@ -96,7 +96,7 @@ export default function OnboardingPaywallStep({
     try {
       const purchased = await purchasePremium(selectedPlan);
       // Fire as soon as the purchase resolves with an active entitlement, before
-      // any isPremium-driven alert/navigation, so it never depends on later steps.
+      // any isPaidPremium-driven alert/navigation, so it never depends on later steps.
       // A `false` result is tracked with a neutral label, not as a cancel: it covers
       // RevenueCat cancels, Polar-blocked users, and purchases with no active entitlement.
       if (purchased) {

@@ -100,7 +100,9 @@ export async function createUserDocument(user: User): Promise<void> {
         displayName: normalizedDisplayName,
         email: normalizedEmail,
         photoURL: normalizedPhotoURL,
-        createdAt: userData.createdAt ?? new Date(),
+        // The written value is a serverTimestamp() placeholder; cache the local time as an
+        // estimate so the reverse trial can be worked out before the next read.
+        createdAt: new Date(),
         hasCompletedPersonalOnboarding: false,
       });
     }

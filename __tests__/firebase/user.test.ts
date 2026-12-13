@@ -77,10 +77,11 @@ describe('createUserDocument', () => {
       photoURL: null,
     } as any);
 
+    // The written value is the serverTimestamp() placeholder; the cache holds a local estimate.
     expect(mergeSpy).toHaveBeenCalledWith(
       'uid-created-at',
       expect.objectContaining({
-        createdAt: '__serverTimestamp__',
+        createdAt: expect.any(Date),
         hasCompletedPersonalOnboarding: false,
       })
     );

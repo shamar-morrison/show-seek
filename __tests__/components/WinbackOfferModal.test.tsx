@@ -29,9 +29,11 @@ jest.mock('@/src/hooks/useAccountRequired', () => ({
 
 const mockPremiumState: {
   isPremium: boolean;
+  isPaidPremium: boolean;
   premiumProvider: 'polar' | 'revenuecat' | null;
 } = {
   isPremium: false,
+  isPaidPremium: false,
   premiumProvider: null,
 };
 
@@ -65,6 +67,7 @@ describe('WinbackOfferModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPremiumState.isPremium = false;
+    mockPremiumState.isPaidPremium = false;
     mockPremiumState.premiumProvider = null;
     mockGetWinbackSubscriptionOption.mockResolvedValue(mockOption);
     mockPurchaseWinbackOffer.mockResolvedValue(true);
@@ -289,6 +292,7 @@ describe('WinbackOfferModal', () => {
 
   it('silently skips the Play purchase for an active Polar subscriber', async () => {
     mockPremiumState.isPremium = true;
+    mockPremiumState.isPaidPremium = true;
     mockPremiumState.premiumProvider = 'polar';
     const alertSpy = jest.spyOn(Alert, 'alert');
     const onSuccess = jest.fn();
