@@ -22,6 +22,7 @@ import {
 } from './constants';
 import { dispatchEnrichmentRun, prepareEnrichmentRun } from './enrichment';
 import { getAllowedSyncBypassUids, hasDevSyncBypassHeader, isFunctionsEmulator } from './handlers';
+import { userHasPremiumAccess } from '../reverseTrialAccess';
 import { isZipImportActive, isZipImportStatusStale } from './status';
 import type {
   ManualSyncCooldownBypassSource,
@@ -89,9 +90,8 @@ export const assertPremiumUser = async (
   userId: string
 ): Promise<void> => {
   const userDoc = await db.collection('users').doc(userId).get();
-  const userData = userDoc.data() as { premium?: { isPremium?: boolean } } | undefined;
 
-  if (!userData?.premium?.isPremium) {
+  if (!(await userHasPremiumAccess(db, userDoc.data()))) {
     throw new HttpsError('permission-denied', 'Trakt zip import requires Premium.');
   }
 };
@@ -145,7 +145,9 @@ export const startTraktZipImportHandler = async (
     const userDoc = await transaction.get(userDocRef);
     const userData = (userDoc.data() ?? {}) as TraktUserDoc & { premium?: { isPremium?: boolean } };
 
-    if (!userData?.premium?.isPremium) {
+    // Paid or reverse trial. Checked only here at the start: the background run that
+    // follows doesn't check again, so an import started in the trial always finishes.
+    if (!(await userHasPremiumAccess(db, userData))) {
       throw new HttpsError('permission-denied', 'Trakt zip import requires Premium.');
     }
 

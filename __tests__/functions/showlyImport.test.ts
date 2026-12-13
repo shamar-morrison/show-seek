@@ -22,6 +22,7 @@ import {
   FILE_IMPORT_MAX_CALLS_PER_MINUTE,
   FILE_IMPORT_MAX_CHUNKS_PER_SESSION,
 } from '@/functions/src/shared/fileImport';
+import { __resetReverseTrialAccessCacheForTests } from '@/functions/src/reverseTrialAccess';
 import { SHOWLY_IMPORT_SOURCE, importShowlyChunk } from '@/functions/src/showlyImport';
 
 type Store = Map<string, Record<string, unknown>>;
@@ -250,6 +251,52 @@ describe('importShowlyChunk — source configuration', () => {
     await expect(callImport(authed(chunk({})))).rejects.toMatchObject({
       code: 'permission-denied',
       message: 'Showly import requires Premium.',
+    });
+  });
+
+  describe('reverse trial', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+
+    beforeEach(() => {
+      __resetReverseTrialAccessCacheForTests();
+      seedDoc('config/reverseTrial', { enabledFrom: Date.now() - 30 * DAY });
+    });
+
+    it('imports for a user in their trial', async () => {
+      seedDoc('users/user-1', { premium: { isPremium: false }, createdAt: Date.now() - 2 * DAY });
+      routeTmdb([[/\/movie\/1368337\?/, movieDetails(1368337, 'The Odyssey')]]);
+
+      await callImport(authed(chunk({ movies: [movieEntity({ tmdbId: 1368337 })] })));
+
+      expect(getDirectDocPaths('users/user-1/watched_movies/1368337/watches')).toHaveLength(1);
+    });
+
+    it('lets an import finish in the hour after the trial ends', async () => {
+      seedDoc('users/user-1', {
+        premium: { isPremium: false },
+        createdAt: Date.now() - 7 * DAY - 30 * 60 * 1000,
+      });
+      routeTmdb([[/\/movie\/1368337\?/, movieDetails(1368337, 'The Odyssey')]]);
+
+      await callImport(authed(chunk({ movies: [movieEntity({ tmdbId: 1368337 })] })));
+
+      expect(getDirectDocPaths('users/user-1/watched_movies/1368337/watches')).toHaveLength(1);
+    });
+
+    it('refuses once the trial and its grace hour are over', async () => {
+      seedDoc('users/user-1', { premium: { isPremium: false }, createdAt: Date.now() - 8 * DAY });
+
+      await expect(callImport(authed(chunk({})))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    });
+
+    it('refuses an account created before the switch', async () => {
+      seedDoc('users/user-1', { premium: { isPremium: false }, createdAt: Date.now() - 31 * DAY });
+
+      await expect(callImport(authed(chunk({})))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
     });
   });
 

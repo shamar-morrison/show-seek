@@ -19,6 +19,7 @@ import {
   hasExistingListItem,
   hasListItemByRef,
 } from './shared/listItemKeys';
+import { REVERSE_TRIAL_IMPORT_GRACE_MS, userHasPremiumAccess } from './reverseTrialAccess';
 import { createSinglePageLayout } from './shared/listPages';
 import { buildEpisodeEntryTitle } from './trakt/seasons';
 
@@ -158,6 +159,7 @@ export interface ImportWriteContext {
 }
 
 interface UserDocData {
+  createdAt?: unknown;
   premium?: {
     isPremium?: boolean;
   };
@@ -186,7 +188,11 @@ export async function assertPremiumUser(
   const userDoc = await db.collection('users').doc(userId).get();
   const userData = userDoc.data() as UserDocData | undefined;
 
-  if (!userData?.premium?.isPremium) {
+  // Paid or reverse trial; a trial that just ended still lets a running import finish.
+  const hasAccess = await userHasPremiumAccess(db, userData, {
+    graceMs: REVERSE_TRIAL_IMPORT_GRACE_MS,
+  });
+  if (!hasAccess) {
     throw new HttpsError('permission-denied', message);
   }
 }

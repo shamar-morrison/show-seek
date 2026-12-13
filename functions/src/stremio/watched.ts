@@ -20,6 +20,7 @@ import {
   isInRewatchSessionScope,
   sanitizeRewatchSession,
 } from '../shared/rewatchSession';
+import { userHasPremiumAccess } from '../reverseTrialAccess';
 import { STREMIO_MAX_FREE_LIST_ITEMS } from './constants';
 import type { MappedTitle } from './tmdb';
 import { hasActiveAddonToken } from './tokens';
@@ -92,7 +93,8 @@ export async function writeStremioWatch(
     if (!user.exists || !hasActiveAddonToken(user.data(), tokenHash))
       return { outcome: 'bad_token' };
     const userData = user.data()!;
-    const isPremium = userData.premium?.isPremium === true;
+    // Paid or reverse trial: the free-tier cap applies to neither.
+    const isPremium = await userHasPremiumAccess(db, userData);
     const lists = userRef.collection('lists');
 
     if (title.kind === 'movie') {

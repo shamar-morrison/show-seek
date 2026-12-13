@@ -25,6 +25,7 @@ import {
 import { writeStremioWatch } from '@/functions/src/stremio/watched';
 import type { PlayerEvent } from '@/functions/src/stremio/parsing';
 import { TestFirestore, TestTimestamp } from './helpers/stremioFirestore';
+import { __resetReverseTrialAccessCacheForTests } from '../../functions/src/reverseTrialAccess';
 
 const HASH = 'a'.repeat(64);
 const NOW = Date.UTC(2026, 9, 20, 12);
@@ -259,6 +260,34 @@ describe('mobile-shaped watched transactions', () => {
     expect(Object.keys(list.items)).toHaveLength(51);
     expect(list.createdAt).toBe(1);
     expect(list.metadata).toEqual({ keep: true });
+  });
+
+  describe('reverse trial', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const fullList = () =>
+      Object.fromEntries(
+        Array.from({ length: 50 }, (_, i) => [`movie-${i + 100}`, { id: i + 100, media_type: 'movie' }])
+      );
+
+    beforeEach(() => {
+      __resetReverseTrialAccessCacheForTests();
+      db.seed('config/reverseTrial', { enabledFrom: NOW - 30 * DAY });
+    });
+
+    it('lets a user in their trial past the free list limit', async () => {
+      seedUser({ premium: { isPremium: false }, createdAt: NOW - 2 * DAY });
+      db.seed(`${USER}/lists/already-watched`, { items: fullList() });
+      await writeStremioWatch('member', HASH, movie, NOW);
+      expect(Object.keys(db.data(`${USER}/lists/already-watched`)!.items)).toHaveLength(51);
+    });
+
+    it('applies the free list limit once the trial is over', async () => {
+      seedUser({ premium: { isPremium: false }, createdAt: NOW - 8 * DAY });
+      db.seed(`${USER}/lists/already-watched`, { items: fullList() });
+      const result = await writeStremioWatch('member', HASH, movie, NOW);
+      expect(result).toEqual({ outcome: 'written', listOutcome: 'skipped_limit' });
+      expect(db.data(`${USER}/lists/already-watched`)?.items).toEqual(fullList());
+    });
   });
 
   it('writes full episode shape with numeric timestamps and preserves hidden/other episodes', async () => {

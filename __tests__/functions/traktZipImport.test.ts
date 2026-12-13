@@ -330,6 +330,7 @@ import {
   runTraktZipImportHandler,
   startTraktZipImportHandler,
 } from '@/functions/src/trakt/zipImport';
+import { __resetReverseTrialAccessCacheForTests } from '@/functions/src/reverseTrialAccess';
 import {
   parseTraktZipBuffer,
   TraktZipCorruptArchiveError,
@@ -385,6 +386,45 @@ describe('Trakt Zip Import Cloud Functions (Stage 3)', () => {
         code: 'permission-denied',
         message: 'Trakt zip import requires Premium.',
       });
+    });
+
+    it('starts the import for a user in their reverse trial', async () => {
+      __resetReverseTrialAccessCacheForTests();
+      const DAY = 24 * 60 * 60 * 1000;
+      store.set('config/reverseTrial', { enabledFrom: Date.now() - 30 * DAY });
+      store.set(`users/${userId}`, {
+        email: 'trial@example.com',
+        premium: { isPremium: false },
+        createdAt: Date.now() - 2 * DAY,
+      });
+      storageFiles.set(storagePath, { content: Buffer.from('zip-content'), exists: true });
+
+      await expect(
+        startTraktZipImportHandler({
+          auth: { uid: userId },
+          data: { importId },
+        } as any)
+      ).resolves.toEqual({ importId });
+      expect(mockEnqueue).toHaveBeenCalled();
+    });
+
+    it('rejects a user whose reverse trial is over', async () => {
+      __resetReverseTrialAccessCacheForTests();
+      const DAY = 24 * 60 * 60 * 1000;
+      store.set('config/reverseTrial', { enabledFrom: Date.now() - 30 * DAY });
+      store.set(`users/${userId}`, {
+        email: 'trial@example.com',
+        premium: { isPremium: false },
+        createdAt: Date.now() - 8 * DAY,
+      });
+      storageFiles.set(storagePath, { content: Buffer.from('zip-content'), exists: true });
+
+      await expect(
+        startTraktZipImportHandler({
+          auth: { uid: userId },
+          data: { importId },
+        } as any)
+      ).rejects.toMatchObject({ code: 'permission-denied' });
     });
 
     it('rejects missing or malformed importId', async () => {
