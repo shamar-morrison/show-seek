@@ -87,6 +87,69 @@ describe('useNewAccountDeviceDefaults', () => {
     expect(flags['newAccountDeviceDefaults_uid-1']).toBe('true');
   });
 
+  it('stops a run that a later run replaced, even for the same account (A → B → A)', async () => {
+    flags['newAccountDeviceDefaults_uid-a'] = 'true';
+    flags['newAccountDeviceDefaults_uid-b'] = 'true';
+    let finishFirstRegion: () => void = () => {};
+    mockSetRegion.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishFirstRegion = resolve;
+        })
+    );
+
+    const { rerender } = renderHook(
+      ({ uid }: { uid: string | null }) => useNewAccountDeviceDefaults(uid),
+      { initialProps: { uid: 'uid-a' } }
+    );
+    await waitFor(() => expect(mockSetRegion).toHaveBeenCalledTimes(1));
+
+    rerender({ uid: 'uid-b' });
+    await waitFor(() => expect(flags['newAccountDeviceDefaults_uid-b']).toBeUndefined());
+
+    rerender({ uid: 'uid-a' });
+    await waitFor(() => expect(flags['newAccountDeviceDefaults_uid-a']).toBeUndefined());
+    expect(mockSetLanguage).toHaveBeenCalledTimes(2);
+
+    // The first A run resumes after the newer A run finished: it must not write again.
+    await act(async () => {
+      finishFirstRegion();
+      await Promise.resolve();
+    });
+    expect(mockSetLanguage).toHaveBeenCalledTimes(2);
+  });
+
+  it('still applies the language when saving the region fails, and keeps the flag', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    mockSetRegion.mockRejectedValueOnce(new Error('storage full'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    renderHook(() => useNewAccountDeviceDefaults('uid-1'));
+
+    await waitFor(() => expect(mockSetLanguage).toHaveBeenCalledWith('pt-BR'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(flags['newAccountDeviceDefaults_uid-1']).toBe('true');
+    warn.mockRestore();
+  });
+
+  it('keeps the flag when saving the language fails, so the next launch retries', async () => {
+    flags['newAccountDeviceDefaults_uid-1'] = 'true';
+    mockSetLanguage.mockRejectedValueOnce(new Error('storage full'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    renderHook(() => useNewAccountDeviceDefaults('uid-1'));
+
+    await waitFor(() => expect(mockSetLanguage).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSetRegion).toHaveBeenCalledWith('BR');
+    expect(flags['newAccountDeviceDefaults_uid-1']).toBe('true');
+    warn.mockRestore();
+  });
+
   it('leaves accounts that were not flagged alone', async () => {
     renderHook(() => useNewAccountDeviceDefaults('uid-old'));
 

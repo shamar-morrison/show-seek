@@ -23,6 +23,9 @@ export function useNewAccountDeviceDefaults(userId: string | null): void {
   // when they run, so work started for one account must stop if another signs in meanwhile.
   const currentUserIdRef = useRef(userId);
   currentUserIdRef.current = userId;
+  // Each run gets a number; a run that a later one has replaced (even for the same account,
+  // e.g. A → B → A) stops before writing anything more.
+  const latestRunRef = useRef(0);
 
   useEffect(() => onNewAccountFlagged(setFlaggedUserId), []);
 
@@ -38,31 +41,48 @@ export function useNewAccountDeviceDefaults(userId: string | null): void {
         return;
       }
       appliedForRef.current = userId;
+      const run = ++latestRunRef.current;
 
       const locale = readDeviceLocale();
       const region = resolveDeviceRegion(locale, isSupportedRegionCode);
       const language = resolveDeviceContentLanguage(locale);
-      const isStillSignedIn = () => currentUserIdRef.current === userId;
-      const stopForOtherAccount = () => {
-        // Leave the flag so this account gets its defaults when it signs in again.
-        appliedForRef.current = null;
+      const isCurrentRun = () =>
+        latestRunRef.current === run && currentUserIdRef.current === userId;
+      const stop = () => {
+        // Leave the flag so this account gets its defaults when it signs in again. Only free
+        // the account for a retry if no later run has taken over.
+        if (latestRunRef.current === run && appliedForRef.current === userId) {
+          appliedForRef.current = null;
+        }
       };
 
-      try {
-        if (region) {
-          if (!isStillSignedIn()) return stopForOtherAccount();
-          await setRegion(region);
+      // Each default on its own, so one failing doesn't skip the other. The setters update
+      // the screen before saving, so a rejection means the choice wasn't kept.
+      const apply = async (write: () => Promise<void>, what: string): Promise<boolean> => {
+        try {
+          await write();
+          return true;
+        } catch (error) {
+          console.warn(`[useNewAccountDeviceDefaults] Could not save the device ${what}:`, error);
+          return false;
         }
-        if (language) {
-          if (!isStillSignedIn()) return stopForOtherAccount();
-          await setLanguage(language);
-        }
-      } catch (error) {
-        console.warn('[useNewAccountDeviceDefaults] Could not apply device defaults:', error);
+      };
+
+      let allSaved = true;
+      if (region) {
+        if (!isCurrentRun()) return stop();
+        allSaved = (await apply(() => setRegion(region), 'region')) && allSaved;
+      }
+      if (language) {
+        if (!isCurrentRun()) return stop();
+        allSaved = (await apply(() => setLanguage(language), 'language')) && allSaved;
       }
 
-      if (!isStillSignedIn()) return stopForOtherAccount();
-      await clearDeviceDefaultsFlag(userId);
+      if (!isCurrentRun()) return stop();
+      // Keep the flag when a default didn't save, so the next launch tries again.
+      if (allSaved) {
+        await clearDeviceDefaultsFlag(userId);
+      }
     })();
 
     return () => {
