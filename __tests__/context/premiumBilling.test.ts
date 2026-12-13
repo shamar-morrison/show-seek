@@ -489,3 +489,42 @@ describe('premiumBilling helpers', () => {
     ]);
   });
 });
+
+describe('resolveNoTrialSubscriptionOption', () => {
+  const { resolveNoTrialSubscriptionOption } = require('@/src/context/premiumBilling');
+  const trialOption = { id: 'monthly:one-week-trial', isBasePlan: false, freePhase: { p: 1 }, introPhase: null };
+  const basePlan = { id: 'monthly', isBasePlan: true, freePhase: null, introPhase: null };
+  const introOnly = { id: 'monthly:intro', isBasePlan: false, freePhase: null, introPhase: { p: 1 } };
+
+  it('picks the base plan when the default option is a free trial', () => {
+    expect(
+      resolveNoTrialSubscriptionOption({
+        defaultOption: trialOption,
+        subscriptionOptions: [trialOption, introOnly, basePlan],
+      })
+    ).toBe(basePlan);
+  });
+
+  it('falls back to any option without a free or intro phase', () => {
+    const plain = { id: 'monthly:plain', isBasePlan: false, freePhase: null, introPhase: null };
+    expect(
+      resolveNoTrialSubscriptionOption({
+        defaultOption: trialOption,
+        subscriptionOptions: [trialOption, introOnly, plain],
+      })
+    ).toBe(plain);
+  });
+
+  it('gives nothing when there is no store trial to avoid', () => {
+    expect(
+      resolveNoTrialSubscriptionOption({ defaultOption: basePlan, subscriptionOptions: [basePlan] })
+    ).toBeNull();
+    expect(resolveNoTrialSubscriptionOption(null)).toBeNull();
+  });
+
+  it('gives nothing when every option has a trial', () => {
+    expect(
+      resolveNoTrialSubscriptionOption({ defaultOption: trialOption, subscriptionOptions: [trialOption] })
+    ).toBeNull();
+  });
+});

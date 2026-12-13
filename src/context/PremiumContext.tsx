@@ -10,6 +10,7 @@ import {
 import { READ_OPTIMIZATION_FLAGS } from '@/src/config/readOptimization';
 import {
   createPremiumAuthRequiredError,
+  resolveNoTrialSubscriptionOption,
   resolvePremiumPlanBillingDetails,
   SUBSCRIPTION_PRODUCT_IDS,
   type PremiumPlanBillingDetails,
@@ -803,6 +804,10 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
   }, [reverseTrial.daysLeft, reverseTrial.isActive, reverseTrial.msLeft]);
 
   const hasUsedTrial = hasUsedTrialFromRevenueCat || hasUsedTrialFromFirestore;
+  // The Google Play monthly free trial is off while the reverse trial is switched on, and
+  // for any account that already had the reverse trial (so nobody gets two). Switching the
+  // reverse trial off brings it back for everyone else.
+  const isStoreTrialAllowed = !isReverseTrialSwitchedOn && !reverseTrial.isEligible;
 
   const purchasePremium = useCallback(
     async (plan: PremiumPlan): Promise<boolean> => {
@@ -844,7 +849,17 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
           throw new Error('No subscription package available for selected plan.');
         }
 
-        const { customerInfo } = await Purchases.purchasePackage(selectedPackage);
+        // Without the store trial, buy the plain base plan: purchasePackage would let
+        // Google Play apply the free-trial offer on its own.
+        const noTrialOption = isStoreTrialAllowed
+          ? null
+          : resolveNoTrialSubscriptionOption(selectedPackage.product);
+        if (!isStoreTrialAllowed && selectedPackage.product.defaultOption?.freePhase && !noTrialOption) {
+          console.warn('[PremiumContext] No base plan without a free trial; buying the default option.');
+        }
+        const { customerInfo } = noTrialOption
+          ? await Purchases.purchaseSubscriptionOption(noTrialOption)
+          : await Purchases.purchasePackage(selectedPackage);
         await applyCustomerInfo(customerInfo, user.uid);
 
         const purchased = customerInfo.entitlements.active[PREMIUM_ENTITLEMENT_ID] != null;
@@ -870,6 +885,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
     [
       applyCustomerInfo,
       isPaidPremium,
+      isStoreTrialAllowed,
       packagesByPlan,
       premiumProvider,
       refreshOfferings,
@@ -912,6 +928,14 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
   const monthlyTrial = useMemo<MonthlyTrialAvailability>(() => {
     const hasMonthlyIntroOffer = billingDetails.monthly.hasTrialAvailable;
 
+    if (!isStoreTrialAllowed) {
+      return {
+        isEligible: false,
+        offerToken: null,
+        reasonKey: null,
+      };
+    }
+
     if (hasUsedTrial) {
       return {
         isEligible: false,
@@ -933,7 +957,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
       offerToken: null,
       reasonKey: null,
     };
-  }, [billingDetails.monthly.hasTrialAvailable, hasUsedTrial]);
+  }, [billingDetails.monthly.hasTrialAvailable, hasUsedTrial, isStoreTrialAllowed]);
 
   return {
     billingDetails,

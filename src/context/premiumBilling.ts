@@ -587,3 +587,29 @@ export const isPremiumAuthRequiredError = (
 
 export const shouldTreatRestoreAsSuccess = (result: PremiumRestoreAttemptResult): boolean =>
   result.validationSucceeded && result.isPremium;
+
+interface StoreSubscriptionOptionLike {
+  isBasePlan?: boolean | null;
+  freePhase?: unknown;
+  introPhase?: unknown;
+}
+
+/**
+ * The plain base plan of a Google Play subscription (no free trial or intro price), for
+ * buying without the store's free trial while the reverse trial replaces it. Null when the
+ * product doesn't offer one, or has no store trial to avoid in the first place.
+ */
+export const resolveNoTrialSubscriptionOption = <T extends StoreSubscriptionOptionLike>(product: {
+  defaultOption?: T | null;
+  subscriptionOptions?: T[] | null;
+} | null | undefined): T | null => {
+  if (!product?.defaultOption?.freePhase) {
+    return null;
+  }
+  const options = product.subscriptionOptions ?? [];
+  return (
+    options.find((option) => option.isBasePlan === true && !option.freePhase) ??
+    options.find((option) => !option.freePhase && !option.introPhase) ??
+    null
+  );
+};

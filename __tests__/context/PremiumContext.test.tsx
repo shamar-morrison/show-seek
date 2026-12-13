@@ -12,6 +12,7 @@ const mockLogIn = jest.fn();
 const mockLogOut = jest.fn();
 const mockPurchasePackage = jest.fn();
 const mockRestorePurchases = jest.fn();
+const mockPurchaseSubscriptionOption = jest.fn();
 const mockAddCustomerInfoUpdateListener = jest.fn();
 const mockRemoveCustomerInfoUpdateListener = jest.fn();
 const mockAuditedOnSnapshot = jest.fn();
@@ -97,6 +98,7 @@ jest.mock('react-native-purchases', () => {
     logIn: (...args: unknown[]) => mockLogIn(...args),
     logOut: (...args: unknown[]) => mockLogOut(...args),
     purchasePackage: (...args: unknown[]) => mockPurchasePackage(...args),
+    purchaseSubscriptionOption: (...args: unknown[]) => mockPurchaseSubscriptionOption(...args),
     removeCustomerInfoUpdateListener: (...args: unknown[]) =>
       mockRemoveCustomerInfoUpdateListener(...args),
     restorePurchases: (...args: unknown[]) => mockRestorePurchases(...args),
@@ -1613,6 +1615,124 @@ describe('PremiumContext', () => {
       });
       expect(mockPurchasePackage).toHaveBeenCalled();
       expect(mockTrackReverseTrial).not.toHaveBeenCalled();
+    });
+
+    describe('Google Play free trial', () => {
+      const trialOption = {
+        id: 'monthly_showseek_sub:monthly:one-week-trial',
+        isBasePlan: false,
+        freePhase: { billingPeriod: { iso8601: 'P1W' } },
+        introPhase: null,
+        fullPricePhase: { price: { formatted: '$3.00' }, billingPeriod: { iso8601: 'P1M' } },
+      };
+      const basePlan = {
+        id: 'monthly_showseek_sub:monthly',
+        isBasePlan: true,
+        freePhase: null,
+        introPhase: null,
+        fullPricePhase: { price: { formatted: '$3.00' }, billingPeriod: { iso8601: 'P1M' } },
+      };
+      const offeringsWithStoreTrial = {
+        all: {
+          Premium: {
+            availablePackages: [
+              {
+                identifier: '$rc_monthly',
+                product: {
+                  identifier: 'monthly_showseek_sub',
+                  priceString: '$3.00',
+                  defaultOption: trialOption,
+                  subscriptionOptions: [trialOption, basePlan],
+                },
+              },
+              baseOfferings.all.Premium.availablePackages[1],
+            ],
+          },
+        },
+        current: null,
+      };
+
+      beforeEach(() => {
+        mockGetOfferings.mockResolvedValue(offeringsWithStoreTrial);
+        mockPurchaseSubscriptionOption.mockResolvedValue({ customerInfo: makeCustomerInfo(true) });
+        mockPurchasePackage.mockResolvedValue({
+          customerInfo: makeCustomerInfo(true),
+          productIdentifier: 'monthly_showseek_sub',
+        });
+      });
+
+      const renderReady = async () => {
+        const hook = renderHook(() => usePremium(), { wrapper });
+        await waitFor(() => {
+          expect(hook.result.current.isLoading).toBe(false);
+          expect(hook.result.current.billingDetails.monthly.hasTrialAvailable).toBe(true);
+        });
+        return hook;
+      };
+
+      it('is off while the reverse trial is on, and buying skips the store trial', async () => {
+        const now = Date.now();
+        switchOnSince(now - DAY);
+        emitUserDocument({ premium: {}, createdAt: new Date(now) });
+
+        const { result } = await renderReady();
+
+        expect(result.current.monthlyTrial.isEligible).toBe(false);
+        await act(async () => {
+          await result.current.purchasePremium('monthly');
+        });
+        expect(mockPurchaseSubscriptionOption).toHaveBeenCalledWith(basePlan);
+        expect(mockPurchasePackage).not.toHaveBeenCalled();
+      });
+
+      it('stays off for an older free account while the reverse trial is on', async () => {
+        const now = Date.now();
+        switchOnSince(now - DAY);
+        emitUserDocument({ premium: {}, createdAt: new Date(now - 60 * DAY) });
+
+        const { result } = await renderReady();
+
+        expect(result.current.monthlyTrial.isEligible).toBe(false);
+      });
+
+      it('comes back once the reverse trial is switched off', async () => {
+        const now = Date.now();
+        switchOnSince(now - 30 * DAY, now - 20 * DAY);
+        emitUserDocument({ premium: {}, createdAt: new Date(now - 60 * DAY) });
+
+        const { result } = await renderReady();
+
+        expect(result.current.isReverseTrialSwitchedOn).toBe(false);
+        expect(result.current.monthlyTrial.isEligible).toBe(true);
+        await act(async () => {
+          await result.current.purchasePremium('monthly');
+        });
+        expect(mockPurchasePackage).toHaveBeenCalled();
+        expect(mockPurchaseSubscriptionOption).not.toHaveBeenCalled();
+      });
+
+      it('is never offered on top of a reverse trial the account already had', async () => {
+        const now = Date.now();
+        switchOnSince(now - 30 * DAY, now - 20 * DAY);
+        emitUserDocument({ premium: {}, createdAt: new Date(now - 25 * DAY) });
+
+        const { result } = await renderReady();
+
+        expect(result.current.reverseTrial.hasEnded).toBe(true);
+        expect(result.current.monthlyTrial.isEligible).toBe(false);
+        await act(async () => {
+          await result.current.purchasePremium('monthly');
+        });
+        expect(mockPurchaseSubscriptionOption).toHaveBeenCalledWith(basePlan);
+      });
+
+      it('is on as before when the reverse trial was never switched on', async () => {
+        emitUserDocument({ premium: {}, createdAt: new Date() });
+
+        const { result } = await renderReady();
+
+        expect(result.current.monthlyTrial.isEligible).toBe(true);
+      });
     });
 
     it('remembers the trial start for an offline cold start', async () => {
