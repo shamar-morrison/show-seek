@@ -4,6 +4,7 @@ import { useAuth } from '@/src/context/auth';
 import { usePreferences } from '@/src/hooks/usePreferences';
 import { Redirect, Tabs } from 'expo-router';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { ReverseTrialEndedOnLaunch } from '@/src/components/ReverseTrialEndedOnLaunch';
 import { WhatsNewOnLaunch } from '@/src/components/WhatsNewOnLaunch';
 import {
   BinocularsIcon,
@@ -128,6 +129,7 @@ export default function TabLayout() {
       </Tabs>
       {/* Over whichever tab opens first, not only Home. */}
       <WhatsNewOnLaunch />
+      <ReverseTrialEndedOnLaunch />
     </>
   );
 }

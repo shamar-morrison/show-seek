@@ -44,9 +44,11 @@ const createBillingDetails = (): any => ({
   },
 });
 
+const NO_TRIAL = { isEligible: false, isActive: false, hasEnded: false, daysLeft: 0 };
 const mockPremiumState = {
   isPremium: false,
   isPaidPremium: false,
+  reverseTrial: NO_TRIAL as { isEligible: boolean; isActive: boolean; hasEnded: boolean; daysLeft: number },
   isLoading: false,
   purchasePremium: mockPurchasePremium,
   restorePurchases: mockRestorePurchases,
@@ -122,6 +124,7 @@ describe('PremiumScreen', () => {
     mockAuthState.loading = false;
     mockPremiumState.isPremium = false;
     mockPremiumState.isPaidPremium = false;
+    mockPremiumState.reverseTrial = NO_TRIAL;
     mockPremiumState.isLoading = false;
     mockPremiumState.billingDetails = createBillingDetails();
     mockPremiumState.monthlyTrial = {
@@ -166,6 +169,40 @@ describe('PremiumScreen', () => {
       expect(mockTrackPremiumPaywallView).toHaveBeenCalled();
     });
     expect(mockRouterBack).not.toHaveBeenCalled();
+  });
+
+  it('tells a reverse-trial user how long is left', () => {
+    mockPremiumState.isPremium = true;
+    mockPremiumState.reverseTrial = { isEligible: true, isActive: true, hasEnded: false, daysLeft: 4 };
+
+    const { getByText } = render(<PremiumScreen />);
+
+    expect(getByText('Your free trial ends in 4 days. Subscribe to keep Premium.')).toBeTruthy();
+  });
+
+  it('calls out the last day of the reverse trial', () => {
+    mockPremiumState.isPremium = true;
+    mockPremiumState.reverseTrial = { isEligible: true, isActive: true, hasEnded: false, daysLeft: 1 };
+
+    const { getByText } = render(<PremiumScreen />);
+
+    expect(
+      getByText('Today is the last day of your free trial. Subscribe to keep Premium.')
+    ).toBeTruthy();
+  });
+
+  it('tells a user whose reverse trial ended that subscribing unlocks Premium again', () => {
+    mockPremiumState.reverseTrial = { isEligible: true, isActive: false, hasEnded: true, daysLeft: 0 };
+
+    const { getByText } = render(<PremiumScreen />);
+
+    expect(getByText('Your free trial has ended. Subscribe to unlock Premium again.')).toBeTruthy();
+  });
+
+  it('keeps the usual subtitle for users who never had the trial', () => {
+    const { getByText } = render(<PremiumScreen />);
+
+    expect(getByText('Unlock a smoother way to use ShowSeek.')).toBeTruthy();
   });
 
   it('blocks guest users from viewing the premium paywall', async () => {

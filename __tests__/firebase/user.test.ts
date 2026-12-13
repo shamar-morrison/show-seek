@@ -8,6 +8,10 @@ const mockMarkNewAccountNeedsDeviceDefaults = jest.fn();
 jest.mock('@/src/services/reverseTrialOnboarding', () => ({
   shouldSkipPersonalOnboarding: (...args: unknown[]) => mockShouldSkipPersonalOnboarding(...args),
 }));
+const mockTrackReverseTrial = jest.fn();
+jest.mock('@/src/services/analytics', () => ({
+  trackReverseTrial: (...args: unknown[]) => mockTrackReverseTrial(...args),
+}));
 jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
   markNewAccountNeedsDeviceDefaults: (...args: unknown[]) =>
     mockMarkNewAccountNeedsDeviceDefaults(...args),
@@ -48,6 +52,7 @@ describe('createUserDocument', () => {
       })
     );
     expect(mockMarkNewAccountNeedsDeviceDefaults).toHaveBeenCalledWith('uid-trial');
+    expect(mockTrackReverseTrial).toHaveBeenCalledWith({ action: 'started' });
   });
 
   it('leaves new accounts to onboarding while the reverse trial is off', async () => {
@@ -65,6 +70,7 @@ describe('createUserDocument', () => {
       expect.objectContaining({ hasCompletedPersonalOnboarding: false })
     );
     expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
+    expect(mockTrackReverseTrial).not.toHaveBeenCalled();
   });
 
   it('never changes onboarding for an existing account', async () => {

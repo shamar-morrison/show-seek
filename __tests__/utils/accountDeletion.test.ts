@@ -54,6 +54,9 @@ describe('clearLocalAccountData', () => {
         TRAKT_STORAGE_KEYS.DISMISSED_ZIP_IMPORT_ID,
         'isPremium_user-1',
         'hasCompletedPersonalOnboarding:user-1',
+        'reverseTrialCreatedAt_user-1',
+        'reverseTrialEndedSeen_user-1',
+        'newAccountDeviceDefaults_user-1',
         'widget_data_watchlist_user-1_watchlist',
         'widget_data_upcoming_movies',
       ])

@@ -2706,5 +2706,19 @@
     "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
     "failed": "Takvim uygulaman açılamadı",
     "seasonPremiereTitle": "{{show}} · {{season}} prömiyeri"
+  },
+  "reverseTrial": {
+    "daysLeft_one": "Ücretsiz denemenin bitmesine 1 gün kaldı",
+    "daysLeft_other": "Ücretsiz denemenin bitmesine {{count}} gün kaldı",
+    "lastDay": "Ücretsiz denemenin son günü",
+    "upgrade": "Yükselt",
+    "bannerDaysLeft_one": "Ücretsiz denemen 1 gün içinde bitiyor. Premium’u korumak için abone ol.",
+    "bannerDaysLeft_other": "Ücretsiz denemen {{count}} gün içinde bitiyor. Premium’u korumak için abone ol.",
+    "bannerLastDay": "Bugün ücretsiz denemenin son günü. Premium’u korumak için abone ol.",
+    "bannerEnded": "Ücretsiz denemen sona erdi. Premium’u yeniden açmak için abone ol.",
+    "endedTitle": "Ücretsiz denemen sona erdi",
+    "endedMessage": "ShowSeek’i ücretsiz kullanmaya devam edebilirsin ve eklediğin her şey yerinde kalır. Premium’u yeniden açmak için istediğin zaman yükseltebilirsin.",
+    "endedUpgrade": "Premium’a yükselt",
+    "endedNotNow": "Şimdi değil"
   }
 }

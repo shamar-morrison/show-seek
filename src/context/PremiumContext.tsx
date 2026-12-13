@@ -18,6 +18,7 @@ import {
 import { auth, db } from '@/src/firebase/config';
 import { createUserDocument } from '@/src/firebase/user';
 import { auditedOnSnapshot } from '@/src/services/firestoreReadAudit';
+import { trackReverseTrial } from '@/src/services/analytics';
 import { configureRevenueCat } from '@/src/services/revenueCat';
 import {
   fetchReverseTrialConfig,
@@ -26,6 +27,7 @@ import {
 import { recordNegativeEvent as recordReviewNegativeEvent } from '@/src/services/reviewPromptService';
 import { getCachedUserDocument } from '@/src/services/UserDocumentCache';
 import { isPolarPurchaseBlocked } from '@/src/utils/accountDeletion';
+import { reverseTrialCreatedAtKey } from '@/src/utils/reverseTrialStorageKeys';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -144,9 +146,6 @@ const normalizeStoreProductId = (productId?: string | null): string =>
 
 const resolveAuthenticatedUserKey = (user: User | null): string | null =>
   user != null && !user.isAnonymous ? user.uid : null;
-
-/** Device copy of the account's creation time, so the trial is known on an offline cold start. */
-const reverseTrialCreatedAtStorageKey = (userId: string) => `reverseTrialCreatedAt_${userId}`;
 
 /** setTimeout's ceiling (~24.8 days); longer waits are re-armed when they fire. */
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -301,7 +300,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
     }
 
     setAccountCreatedAtMs(createdAtMs);
-    void AsyncStorage.setItem(reverseTrialCreatedAtStorageKey(userId), String(createdAtMs)).catch(
+    void AsyncStorage.setItem(reverseTrialCreatedAtKey(userId), String(createdAtMs)).catch(
       () => {
         // The device copy is best effort.
       }
@@ -476,7 +475,7 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
       });
 
     // The account's creation time from the last run, until the user document arrives.
-    void AsyncStorage.getItem(reverseTrialCreatedAtStorageKey(currentUserId))
+    void AsyncStorage.getItem(reverseTrialCreatedAtKey(currentUserId))
       .then((storedValue) => {
         const storedMs = storedValue === null ? null : toEpochMillis(Number(storedValue));
         if (storedMs !== null && shouldApplyForCurrentUser()) {
@@ -848,7 +847,13 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         const { customerInfo } = await Purchases.purchasePackage(selectedPackage);
         await applyCustomerInfo(customerInfo, user.uid);
 
-        return customerInfo.entitlements.active[PREMIUM_ENTITLEMENT_ID] != null;
+        const purchased = customerInfo.entitlements.active[PREMIUM_ENTITLEMENT_ID] != null;
+        if (purchased && reverseTrial.isEligible) {
+          void trackReverseTrial({
+            action: reverseTrial.isActive ? 'purchased_during_trial' : 'purchased_after_trial',
+          });
+        }
+        return purchased;
       } catch (err: unknown) {
         const purchaseError = err as { code?: string; userCancelled?: boolean };
         if (
@@ -862,7 +867,16 @@ export const [PremiumProvider, usePremium] = createContextHook<PremiumState>(() 
         throw err;
       }
     },
-    [applyCustomerInfo, isPaidPremium, packagesByPlan, premiumProvider, refreshOfferings, user]
+    [
+      applyCustomerInfo,
+      isPaidPremium,
+      packagesByPlan,
+      premiumProvider,
+      refreshOfferings,
+      reverseTrial.isActive,
+      reverseTrial.isEligible,
+      user,
+    ]
   );
 
   const restorePurchases = useCallback(async (): Promise<boolean> => {

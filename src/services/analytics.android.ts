@@ -26,6 +26,7 @@ import {
   type TrackAuthInteractionParams,
   type TrackOnboardingStepViewParams,
   type TrackPaywallInteractionParams,
+  type TrackReverseTrialParams,
 } from './analytics.shared';
 
 export type {
@@ -63,6 +64,8 @@ export type {
   TrackAuthInteractionParams,
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
+  ReverseTrialAction,
+  TrackReverseTrialParams,
 } from './analytics.shared';
 
 export { getAnalyticsScreenName, getAuthErrorCode, normalizeListKind } from './analytics.shared';
@@ -494,5 +497,9 @@ export const trackPaywallInteraction = async ({
   await trackNamedEvent('paywall_interaction', 'paywall_interaction', {
     paywall_action: action,
   });
+};
+
+export const trackReverseTrial = async ({ action }: TrackReverseTrialParams): Promise<void> => {
+  await trackNamedEvent('reverse_trial', 'reverse_trial', { trial_action: action });
 };
 

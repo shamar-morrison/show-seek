@@ -66,6 +66,11 @@ let mockReverseTrialConfig: { enabledFrom: number | null; disabledFrom: number |
 const mockFetchReverseTrialConfig = jest.fn();
 const mockReadLastReverseTrialConfig = jest.fn();
 
+const mockTrackReverseTrial = jest.fn();
+jest.mock('@/src/services/analytics', () => ({
+  trackReverseTrial: (...args: unknown[]) => mockTrackReverseTrial(...args),
+}));
+
 jest.mock('@/src/services/reverseTrialConfig', () => ({
   fetchReverseTrialConfig: (...args: unknown[]) => mockFetchReverseTrialConfig(...args),
   readLastReverseTrialConfig: (...args: unknown[]) => mockReadLastReverseTrialConfig(...args),
@@ -1555,6 +1560,59 @@ describe('PremiumContext', () => {
         await result.current.purchasePremium('monthly');
       });
       expect(mockPurchasePackage).toHaveBeenCalled();
+    });
+
+    it('records a purchase made during the trial', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({ premium: {}, createdAt: new Date(now - DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isPremium).toBe(true);
+        expect(result.current.prices.monthly).toBe('$3.00');
+      });
+
+      await act(async () => {
+        await result.current.purchasePremium('monthly');
+      });
+      expect(mockTrackReverseTrial).toHaveBeenCalledWith({ action: 'purchased_during_trial' });
+    });
+
+    it('records a purchase made after the trial ended', async () => {
+      const now = Date.now();
+      switchOnSince(now - 30 * DAY);
+      emitUserDocument({ premium: {}, createdAt: new Date(now - 10 * DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.prices.monthly).toBe('$3.00');
+      });
+      expect(result.current.reverseTrial.hasEnded).toBe(true);
+
+      await act(async () => {
+        await result.current.purchasePremium('monthly');
+      });
+      expect(mockTrackReverseTrial).toHaveBeenCalledWith({ action: 'purchased_after_trial' });
+    });
+
+    it('records nothing for accounts that never had the trial', async () => {
+      const now = Date.now();
+      switchOnSince(now - DAY);
+      emitUserDocument({ premium: {}, createdAt: new Date(now - 30 * DAY) });
+
+      const { result } = renderHook(() => usePremium(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.prices.monthly).toBe('$3.00');
+      });
+
+      await act(async () => {
+        await result.current.purchasePremium('monthly');
+      });
+      expect(mockPurchasePackage).toHaveBeenCalled();
+      expect(mockTrackReverseTrial).not.toHaveBeenCalled();
     });
 
     it('remembers the trial start for an offline cold start', async () => {

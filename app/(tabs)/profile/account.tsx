@@ -24,8 +24,8 @@ export default function AccountScreen() {
   const router = useRouter();
   const { profileBackground } = useProfileBackground();
   const {
-    isPremium,
     isPaidPremium,
+    reverseTrial,
     isPremiumLoading,
     isSigningOut,
     isDeletingAccount,
@@ -47,8 +47,9 @@ export default function AccountScreen() {
 
         <AccountPrompt
           isGuest={isGuest}
-          isPremium={isPremium}
+          isPremium={isPaidPremium}
           isPremiumLoading={isPremiumLoading}
+          trialDaysLeft={reverseTrial.daysLeft}
           isSigningOut={isSigningOut}
           onSignIn={handleSignOut}
           onUpgrade={handleUpgradePress}

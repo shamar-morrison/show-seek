@@ -3,6 +3,7 @@ import {
   isSupportedLanguageCode,
   type SupportedLanguageCode,
 } from '@/src/constants/supportedLanguages';
+import { newAccountDeviceDefaultsKey } from '@/src/utils/reverseTrialStorageKeys';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
@@ -12,7 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * once the region and language providers are ready, then clears the flag.
  */
 
-const flagKey = (userId: string) => `newAccountDeviceDefaults_${userId}`;
+const flagKey = newAccountDeviceDefaultsKey;
 const listeners = new Set<(userId: string) => void>();
 
 export async function markNewAccountNeedsDeviceDefaults(userId: string): Promise<void> {

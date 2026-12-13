@@ -2706,5 +2706,19 @@
     "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
     "failed": "Couldn't open your calendar app",
     "seasonPremiereTitle": "{{show}} · {{season}} premiere"
+  },
+  "reverseTrial": {
+    "daysLeft_one": "1 day left in your free trial",
+    "daysLeft_other": "{{count}} days left in your free trial",
+    "lastDay": "Last day of your free trial",
+    "upgrade": "Upgrade",
+    "bannerDaysLeft_one": "Your free trial ends in 1 day. Subscribe to keep Premium.",
+    "bannerDaysLeft_other": "Your free trial ends in {{count}} days. Subscribe to keep Premium.",
+    "bannerLastDay": "Today is the last day of your free trial. Subscribe to keep Premium.",
+    "bannerEnded": "Your free trial has ended. Subscribe to unlock Premium again.",
+    "endedTitle": "Your free trial has ended",
+    "endedMessage": "You can keep using ShowSeek for free, and everything you added stays. Upgrade anytime to unlock Premium again.",
+    "endedUpgrade": "Upgrade to Premium",
+    "endedNotNow": "Not now"
   }
 }

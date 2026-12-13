@@ -2706,5 +2706,19 @@
     "episodeTitleWithName": "{{show}} {{seasonEpisode}} · {{name}}",
     "failed": "Não foi possível abrir a app de calendário",
     "seasonPremiereTitle": "{{show}} · Estreia da {{season}}"
+  },
+  "reverseTrial": {
+    "daysLeft_one": "Falta 1 dia do seu teste grátis",
+    "daysLeft_other": "Faltam {{count}} dias do seu teste grátis",
+    "lastDay": "Último dia do seu teste grátis",
+    "upgrade": "Subscrever",
+    "bannerDaysLeft_one": "O seu teste grátis termina dentro de 1 dia. Subscreva para manter o Premium.",
+    "bannerDaysLeft_other": "O seu teste grátis termina dentro de {{count}} dias. Subscreva para manter o Premium.",
+    "bannerLastDay": "Hoje é o último dia do seu teste grátis. Subscreva para manter o Premium.",
+    "bannerEnded": "O seu teste grátis terminou. Subscreva para voltar a desbloquear o Premium.",
+    "endedTitle": "O seu teste grátis terminou",
+    "endedMessage": "Pode continuar a usar o ShowSeek gratuitamente e tudo o que adicionou fica guardado. Atualize quando quiser para voltar a desbloquear o Premium.",
+    "endedUpgrade": "Atualizar para Premium",
+    "endedNotNow": "Agora não"
   }
 }

@@ -246,6 +246,29 @@ describe('analytics.android wrappers', () => {
     });
   });
 
+  it('tracks reverse trial milestones with the trial_action param', async () => {
+    const analytics = loadModule();
+    const actions = [
+      'started',
+      'ended_prompt_shown',
+      'ended_prompt_upgrade',
+      'ended_prompt_dismiss',
+      'purchased_during_trial',
+      'purchased_after_trial',
+    ] as const;
+
+    for (const action of actions) {
+      await analytics.trackReverseTrial({ action });
+    }
+
+    expect(mockLogEvent).toHaveBeenCalledTimes(actions.length);
+    actions.forEach((action, index) => {
+      expect(mockLogEvent).toHaveBeenNthCalledWith(index + 1, 'reverse_trial', {
+        trial_action: action,
+      });
+    });
+  });
+
   // auth_error_code is attached only to error actions and is always a short
   // code string: free text falls back to 'unknown' so no user data leaks.
   it('sends auth_error_code only for auth error actions', async () => {

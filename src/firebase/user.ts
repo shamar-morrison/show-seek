@@ -4,6 +4,7 @@
 
 import { db } from '@/src/firebase/config';
 import { getCachedUserDocument, mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
+import { trackReverseTrial } from '@/src/services/analytics';
 import { shouldSkipPersonalOnboarding } from '@/src/services/reverseTrialOnboarding';
 import { markNewAccountNeedsDeviceDefaults } from '@/src/utils/newAccountDeviceDefaults';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
@@ -100,6 +101,8 @@ export async function createUserDocument(user: User): Promise<void> {
 
       await setDoc(userRef, userData);
       if (skipsOnboarding) {
+        // Created while the reverse trial is on: this account's 7 days start now.
+        void trackReverseTrial({ action: 'started' });
         await markNewAccountNeedsDeviceDefaults(user.uid);
       }
       mergeUserDocumentCache(user.uid, {

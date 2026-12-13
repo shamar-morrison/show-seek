@@ -27,6 +27,8 @@ export interface AccountPromptProps {
   isPremium: boolean;
   /** Whether premium status is still resolving */
   isPremiumLoading: boolean;
+  /** Days left in an active reverse trial (0 or absent when there is none) */
+  trialDaysLeft?: number;
   /** Whether the guest's session is being ended */
   isSigningOut: boolean;
   /** Handler for the guest prompt; leaves the guest session for the auth screens */
@@ -39,7 +41,8 @@ export interface AccountPromptProps {
 
 /**
  * The next step for this account: guests are asked to sign in, free users to
- * upgrade, and premium users see nothing.
+ * upgrade, reverse-trial users see the days left with a way to upgrade, and
+ * premium users see nothing.
  *
  * Hidden while premium status resolves: isPremium reads false until then, so
  * premium users would otherwise see an upgrade prompt flash on launch.
@@ -48,6 +51,7 @@ export function AccountPrompt({
   isGuest,
   isPremium,
   isPremiumLoading,
+  trialDaysLeft = 0,
   isSigningOut,
   onSignIn,
   onUpgrade,
@@ -58,6 +62,30 @@ export function AccountPrompt({
 
   if (!isGuest && (isPremium || isPremiumLoading)) {
     return null;
+  }
+
+  // Reverse trial: how long is left, with the way to keep Premium.
+  if (!isGuest && trialDaysLeft > 0) {
+    return (
+      <TouchableOpacity
+        style={[styles.row, style]}
+        onPress={onUpgrade}
+        activeOpacity={ACTIVE_OPACITY}
+        accessibilityRole="button"
+        testID="account-prompt-trial"
+      >
+        <AppIcon icon={CrownIcon} size={20} color={accentColor} fill={accentColor} />
+        <Text style={styles.label} numberOfLines={2}>
+          {trialDaysLeft === 1
+            ? t('reverseTrial.lastDay')
+            : t('reverseTrial.daysLeft', { count: trialDaysLeft })}
+        </Text>
+        <Text style={[styles.action, { color: accentColor }]} numberOfLines={1}>
+          {t('reverseTrial.upgrade')}
+        </Text>
+        <AppIcon icon={ArrowRight01Icon} size={20} color={COLORS.textSecondary} />
+      </TouchableOpacity>
+    );
   }
 
   const isBusy = isGuest && isSigningOut;
@@ -104,5 +132,9 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: FONT_SIZE.s,
     fontFamily: FONT_FAMILY.semiBold,
+  },
+  action: {
+    fontSize: FONT_SIZE.s,
+    fontFamily: FONT_FAMILY.bold,
   },
 });

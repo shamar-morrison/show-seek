@@ -174,6 +174,19 @@ export interface TrackPaywallInteractionParams {
   action: PaywallInteractionAction;
 }
 
+/** Reverse trial milestones (see functions/src/shared/reverseTrial.ts). */
+export type ReverseTrialAction =
+  | 'started'
+  | 'ended_prompt_shown'
+  | 'ended_prompt_upgrade'
+  | 'ended_prompt_dismiss'
+  | 'purchased_during_trial'
+  | 'purchased_after_trial';
+
+export interface TrackReverseTrialParams {
+  action: ReverseTrialAction;
+}
+
 export const normalizeListKind = (listId: string): AnalyticsListKind => {
   return DEFAULT_LIST_KINDS.includes(listId as (typeof DEFAULT_LIST_KINDS)[number])
     ? (listId as (typeof DEFAULT_LIST_KINDS)[number])

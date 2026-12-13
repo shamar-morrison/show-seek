@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export default function PremiumScreen() {
   const {
     isPaidPremium,
+    reverseTrial,
     isLoading,
     monthlyTrial,
     billingDetails,
@@ -172,6 +173,15 @@ export default function PremiumScreen() {
       : t('premium.bestValueBadge');
   const yearlyMonthlyEquivalent = billingDetails.yearly.pricePerMonthDisplay;
 
+  // Reverse trial: how long is left (or that it ended) in place of the generic subtitle.
+  const paywallSubtitle = reverseTrial.isActive
+    ? reverseTrial.daysLeft === 1
+      ? t('reverseTrial.bannerLastDay')
+      : t('reverseTrial.bannerDaysLeft', { count: reverseTrial.daysLeft })
+    : reverseTrial.hasEnded
+      ? t('reverseTrial.bannerEnded')
+      : t('premium.unlockSubtitle');
+
   const plans: PremiumPaywallPlanOption[] = [
     {
       testID: 'plan-monthly',
@@ -217,7 +227,7 @@ export default function PremiumScreen() {
         />
       }
       onClose={() => router.back()}
-      subtitle={t('premium.unlockSubtitle')}
+      subtitle={paywallSubtitle}
       title={readyTitle}
     >
       <PremiumFeaturesSection />

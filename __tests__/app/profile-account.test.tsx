@@ -6,6 +6,7 @@ const mockAuth = { user: null as unknown, isGuest: false };
 const mockLogic = {
   isPremium: false,
   isPaidPremium: false,
+  reverseTrial: { daysLeft: 0 },
   isPremiumLoading: false,
   isSigningOut: false,
   isDeletingAccount: false,
@@ -57,6 +58,7 @@ describe('AccountScreen', () => {
     mockAuth.isGuest = false;
     mockLogic.isPremium = false;
     mockLogic.isPaidPremium = false;
+    mockLogic.reverseTrial = { daysLeft: 0 };
     mockLogic.isDeletingAccount = false;
     mockLogic.isSigningOut = false;
     mockProfileBackground = null;
@@ -149,6 +151,34 @@ describe('AccountScreen', () => {
 
     expect(getByText('Premium Member')).toBeTruthy();
     expect(queryByTestId('account-prompt-upgrade')).toBeNull();
+  });
+
+  it('shows the days left in the reverse trial with a way to upgrade', () => {
+    mockLogic.isPremium = true;
+    mockLogic.reverseTrial = { daysLeft: 5 };
+    const { getByTestId, getByText, queryByTestId } = render(<AccountScreen />);
+
+    expect(getByText('5 days left in your free trial')).toBeTruthy();
+    expect(queryByTestId('account-prompt-upgrade')).toBeNull();
+
+    fireEvent.press(getByTestId('account-prompt-trial'));
+    expect(mockLogic.handleUpgradePress).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls out the last day of the reverse trial', () => {
+    mockLogic.isPremium = true;
+    mockLogic.reverseTrial = { daysLeft: 1 };
+    const { getByText } = render(<AccountScreen />);
+
+    expect(getByText('Last day of your free trial')).toBeTruthy();
+  });
+
+  it('asks a user whose trial ended to upgrade like any free user', () => {
+    mockLogic.reverseTrial = { daysLeft: 0 };
+    const { getByTestId, queryByTestId } = render(<AccountScreen />);
+
+    expect(getByTestId('account-prompt-upgrade')).toBeTruthy();
+    expect(queryByTestId('account-prompt-trial')).toBeNull();
   });
 
   it('does not call a reverse-trial user a Premium Member', () => {

@@ -79,6 +79,7 @@ export default function ProfileScreen() {
   const {
     isPremium,
     isPaidPremium,
+    reverseTrial,
     isPremiumLoading,
     isSigningOut,
     isClearingCache,
@@ -448,8 +449,9 @@ export default function ProfileScreen() {
         <AccountPrompt
           style={styles.accountPrompt}
           isGuest={isGuest}
-          isPremium={isPremium}
+          isPremium={isPaidPremium}
           isPremiumLoading={isPremiumLoading}
+          trialDaysLeft={reverseTrial.daysLeft}
           isSigningOut={isSigningOut}
           onSignIn={handleSignOut}
           onUpgrade={handleUpgradePress}
