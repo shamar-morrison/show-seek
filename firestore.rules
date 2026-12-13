@@ -45,7 +45,10 @@ service cloud.firestore {
         && request.resource.data.uid == userId
         && request.resource.data.displayName is string
         && request.resource.data.email is string
-        && request.resource.data.createdAt is timestamp
+        // createdAt must be the server's clock (serverTimestamp()): the reverse trial
+        // runs for 7 days from it (functions/src/shared/reverseTrial.ts), and the update
+        // rule below never lets it change.
+        && request.resource.data.createdAt == request.time
         && (!('hasCompletedPersonalOnboarding' in request.resource.data) || request.resource.data.hasCompletedPersonalOnboarding is bool)
         // photoURL is optional but if present must be null or string
         && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL is string);
