@@ -30,6 +30,10 @@ jest.mock('@/src/context/AccentColorProvider', () => ({
   }),
 }));
 
+jest.mock('@/src/context/RegionProvider', () => ({
+  useRegion: () => ({ region: 'US' }),
+}));
+
 jest.mock('@/src/components/ui/MediaImage', () => ({
   MediaImage: () => null,
 }));
@@ -102,9 +106,7 @@ describe('TVShowsStep', () => {
   });
 
   it('exposes the selected poster tile as an accessible button', () => {
-    const { getByLabelText } = render(
-      <TVShowsStep selectedShows={[show]} onSelect={jest.fn()} />
-    );
+    const { getByLabelText } = render(<TVShowsStep selectedShows={[show]} onSelect={jest.fn()} />);
 
     const button = getByLabelText(show.name);
 
@@ -114,8 +116,8 @@ describe('TVShowsStep', () => {
   });
 
   it('uses discover TV queries when TV genre ids are selected', () => {
-    mockUseQuery.mockImplementation((options: { queryFn: () => unknown }) => {
-      options.queryFn();
+    mockUseQuery.mockImplementation((options: { queryFn: () => unknown; enabled: boolean }) => {
+      if (options.enabled) options.queryFn();
 
       return {
         data: { results: [show] },
@@ -147,6 +149,7 @@ describe('TVShowsStep', () => {
       sortBy: 'popularity.desc',
       genre: '18|35',
     });
+    expect(mockDiscoverTV).toHaveBeenCalledTimes(2);
     expect(mockGetTrendingTV).not.toHaveBeenCalled();
   });
 });

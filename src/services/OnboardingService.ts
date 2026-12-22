@@ -4,16 +4,17 @@ import { preferencesService } from '@/src/services/PreferencesService';
 import { auth, db } from '@/src/firebase/config';
 import { mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
-import { updateProfile } from 'firebase/auth';
+import { raceWithTimeout } from '@/src/utils/timeout';
+import { updateProfile, type User } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
-import type { OnboardingSelections } from '@/src/types/onboarding';
+import { EMPTY_ONBOARDING_SELECTIONS, type OnboardingSelections } from '@/src/types/onboarding';
 
 /**
  * OnboardingService
  *
- * Orchestrates all data persistence for the personalized onboarding flow.
- * Keeps core setup writes strict, while saving optional personalization picks
- * on a best-effort basis so slow item writes do not trap users in onboarding.
+ * Saves the onboarding answers to the signed-in account. Every answer is tried on its own, and
+ * the ones that fail are handed back so they can be tried again later: a slow or failed write
+ * never keeps anyone out of the app or loses the rest.
  */
 type OnboardingFailure = {
   label: string;
@@ -22,8 +23,9 @@ type OnboardingFailure = {
 
 type OnboardingTask = {
   label: string;
-  required: boolean;
   run: () => Promise<unknown>;
+  /** Copy this task's answers into the ones left to save. */
+  keep: (leftover: OnboardingSelections) => void;
 };
 
 const RETRYABLE_FIRESTORE_CODES = new Set([
@@ -74,103 +76,130 @@ const runTask = async (task: OnboardingTask): Promise<OnboardingFailure | null> 
   }
 };
 
-const runOptionalTaskWithRetry = async (
-  task: OnboardingTask
-): Promise<OnboardingFailure | null> => {
-  const firstFailure = await runTask(task);
-  if (!firstFailure || !isRetryableOnboardingError(firstFailure.reason)) {
-    return firstFailure;
-  }
-
-  return runTask(task);
-};
-
-const collectFailures = async (
-  tasks: OnboardingTask[],
-  runner: (task: OnboardingTask) => Promise<OnboardingFailure | null>
-): Promise<OnboardingFailure[]> => {
-  const results = await Promise.all(tasks.map((task) => runner(task)));
-  return results.filter((failure): failure is OnboardingFailure => failure !== null);
-};
-
 class OnboardingService {
   /**
-   * Save all onboarding selections.
-   * Region and accent color are saved in their respective steps via context.
-   * Language is applied locally during onboarding and persisted here on completion.
+   * Save the answers to `userId`, which must be the signed-in account. Returns the answers that
+   * couldn't be saved, or null when everything was.
    */
-  async saveOnboarding(selections: OnboardingSelections): Promise<void> {
-    const tasks: OnboardingTask[] = [];
-    const homeScreenLists = selections.homeScreenLists ?? [];
-    const selectedGenreIds = selections.selectedGenreIds ?? [];
-    const selectedTVGenreIds = selections.selectedTVGenreIds ?? [];
-    const selectedTVShows = selections.selectedTVShows ?? [];
-    const selectedMovies = selections.selectedMovies ?? [];
-    const selectedActors = selections.selectedActors ?? [];
-
-    // 0. Display Name + Language — update Firebase Auth profile + Firestore user doc
-    if (auth.currentUser) {
+  async saveOnboarding(
+    userId: string,
+    selections: OnboardingSelections
+  ): Promise<OnboardingSelections | null> {
+    // The services below write to whoever is signed in, so check before each write.
+    const requireSameUser = () => {
       const currentUser = auth.currentUser;
-      const resolvedDisplayName = resolvePreferredDisplayName(
-        selections.displayName,
-        currentUser.displayName,
-        currentUser.email
-      );
+      if (currentUser?.uid !== userId) {
+        throw new Error('The signed-in account changed');
+      }
+      return currentUser;
+    };
+
+    const tasks = this.buildTasks(selections, requireSameUser);
+    const results = await Promise.all(
+      tasks.map(async (task) => {
+        const guarded = { ...task, run: async () => (requireSameUser(), task.run()) };
+        const firstFailure = await runTask(guarded);
+        const failure =
+          firstFailure && isRetryableOnboardingError(firstFailure.reason)
+            ? await runTask(guarded)
+            : firstFailure;
+        return failure ? { failure, task } : null;
+      })
+    );
+
+    const failed = results.filter((result) => result !== null);
+    if (failed.length === 0) {
+      return null;
+    }
+
+    console.warn(
+      '[OnboardingService] Some onboarding answers were not saved:',
+      failed.map(({ failure }) => failure)
+    );
+    const leftover: OnboardingSelections = {
+      ...EMPTY_ONBOARDING_SELECTIONS,
+      language: selections.language,
+    };
+    failed.forEach(({ task }) => task.keep(leftover));
+    return leftover;
+  }
+
+  private buildTasks(
+    selections: OnboardingSelections,
+    requireSameUser: () => User
+  ): OnboardingTask[] {
+    const tasks: OnboardingTask[] = [];
+
+    // 0. Name, language, region and accent color → Firebase Auth profile + user document
+    tasks.push({
+      label: 'user-profile',
+      run: async () => {
+        const currentUser = requireSameUser();
+        const displayName = resolvePreferredDisplayName(
+          selections.displayName,
+          currentUser.displayName,
+          currentUser.email
+        );
+        if (displayName && currentUser.displayName?.trim() !== displayName) {
+          await raceWithTimeout(updateProfile(currentUser, { displayName }));
+        }
+
+        const updates: Record<string, unknown> = {
+          ...(displayName ? { displayName } : {}),
+          ...(selections.language ? { language: selections.language } : {}),
+          ...(selections.region ? { region: selections.region } : {}),
+          ...(selections.accentColor ? { accentColor: selections.accentColor } : {}),
+        };
+        if (Object.keys(updates).length > 0) {
+          await raceWithTimeout(
+            setDoc(doc(db, 'users', currentUser.uid), updates, { merge: true })
+          );
+          mergeUserDocumentCache(currentUser.uid, updates);
+        }
+      },
+      keep: (leftover) => {
+        leftover.displayName = selections.displayName;
+        leftover.region = selections.region;
+        leftover.accentColor = selections.accentColor;
+      },
+    });
+
+    // 1. Preferences
+    if (selections.homeScreenLists.length > 0) {
       tasks.push({
-        label: 'user-profile',
-        required: true,
-        run: async () => {
-          const currentAuthDisplayName = currentUser.displayName?.trim() ?? '';
-          if (resolvedDisplayName && currentAuthDisplayName !== resolvedDisplayName) {
-            await updateProfile(currentUser, { displayName: resolvedDisplayName });
-          }
-
-          const userRef = doc(db, 'users', currentUser.uid);
-          const userDocUpdates: Record<string, unknown> = {};
-
-          if (resolvedDisplayName) {
-            userDocUpdates.displayName = resolvedDisplayName;
-          }
-
-          if (selections.language) {
-            userDocUpdates.language = selections.language;
-          }
-
-          if (Object.keys(userDocUpdates).length > 0) {
-            await setDoc(userRef, userDocUpdates, { merge: true });
-            mergeUserDocumentCache(currentUser.uid, userDocUpdates);
-          }
+        label: 'home-screen-lists',
+        run: () =>
+          preferencesService.updatePreference('homeScreenLists', selections.homeScreenLists),
+        keep: (leftover) => {
+          leftover.homeScreenLists = selections.homeScreenLists;
         },
       });
     }
 
-    // 1. Home Screen Lists
-    if (homeScreenLists.length > 0) {
-      tasks.push({
-        label: 'home-screen-lists',
-        required: true,
-        run: () => preferencesService.updatePreference('homeScreenLists', homeScreenLists),
-      });
-    }
-
-    if (selectedGenreIds.length > 0) {
+    if (selections.selectedGenreIds.length > 0) {
       tasks.push({
         label: 'favorite-movie-genres',
-        required: true,
-        run: () => preferencesService.updatePreference('favoriteMovieGenreIds', selectedGenreIds),
+        run: () =>
+          preferencesService.updatePreference('favoriteMovieGenreIds', selections.selectedGenreIds),
+        keep: (leftover) => {
+          leftover.selectedGenreIds = selections.selectedGenreIds;
+        },
       });
     }
 
-    if (selectedTVGenreIds.length > 0) {
+    if (selections.selectedTVGenreIds.length > 0) {
       tasks.push({
         label: 'favorite-tv-genres',
-        required: true,
-        run: () => preferencesService.updatePreference('favoriteTVGenreIds', selectedTVGenreIds),
+        run: () =>
+          preferencesService.updatePreference('favoriteTVGenreIds', selections.selectedTVGenreIds),
+        keep: (leftover) => {
+          leftover.selectedTVGenreIds = selections.selectedTVGenreIds;
+        },
       });
     }
 
     // 2. TV Shows → Currently Watching list
-    for (const show of selectedTVShows) {
+    for (const show of selections.selectedTVShows) {
       const mediaItem: Omit<ListMediaItem, 'addedAt'> = {
         id: show.id,
         title: show.name,
@@ -184,13 +213,15 @@ class OnboardingService {
       };
       tasks.push({
         label: `tv-show-${show.id}`,
-        required: false,
         run: () => listService.addToList('currently-watching', mediaItem, 'Watching'),
+        keep: (leftover) => {
+          leftover.selectedTVShows = [...leftover.selectedTVShows, show];
+        },
       });
     }
 
     // 3. Movies → Favorites + Already Watched
-    for (const movie of selectedMovies) {
+    for (const movie of selections.selectedMovies) {
       const mediaItem: Omit<ListMediaItem, 'addedAt'> = {
         id: movie.id,
         title: movie.title,
@@ -200,23 +231,28 @@ class OnboardingService {
         release_date: movie.release_date || '',
         genre_ids: movie.genre_ids,
       };
+      // Either list failing keeps the movie: adding it to the other one again is harmless.
+      const keep = (leftover: OnboardingSelections) => {
+        if (!leftover.selectedMovies.some(({ id }) => id === movie.id)) {
+          leftover.selectedMovies = [...leftover.selectedMovies, movie];
+        }
+      };
       tasks.push({
         label: `movie-favorites-${movie.id}`,
-        required: false,
         run: () => listService.addToList('favorites', mediaItem, 'Favorites'),
+        keep,
       });
       tasks.push({
         label: `movie-already-watched-${movie.id}`,
-        required: false,
         run: () => listService.addToList('already-watched', mediaItem, 'Already Watched'),
+        keep,
       });
     }
 
     // 4. Actors → Favorite Persons
-    for (const actor of selectedActors) {
+    for (const actor of selections.selectedActors) {
       tasks.push({
         label: `actor-${actor.id}`,
-        required: false,
         run: () =>
           favoritePersonsService.addFavoritePerson({
             id: actor.id,
@@ -224,29 +260,13 @@ class OnboardingService {
             profile_path: actor.profile_path,
             known_for_department: actor.known_for_department,
           }),
+        keep: (leftover) => {
+          leftover.selectedActors = [...leftover.selectedActors, actor];
+        },
       });
     }
 
-    const requiredTasks = tasks.filter((task) => task.required);
-    const optionalTasks = tasks.filter((task) => !task.required);
-    const [failures, optionalFailures] = await Promise.all([
-      collectFailures(requiredTasks, runTask),
-      collectFailures(optionalTasks, runOptionalTaskWithRetry),
-    ]);
-
-    if (optionalFailures.length > 0) {
-      console.warn('[OnboardingService] Optional onboarding operations failed:', optionalFailures);
-    }
-
-    if (failures.length > 0) {
-      console.error('[OnboardingService] Failed onboarding operations:', failures);
-      const failureLabels = failures.map(({ label }) => label).join(', ');
-      const error = new Error(
-        `[OnboardingService] Failed onboarding operations: ${failureLabels}`
-      ) as Error & { failures: OnboardingFailure[] };
-      error.failures = failures;
-      throw error;
-    }
+    return tasks;
   }
 }
 

@@ -102,6 +102,8 @@
     "welcomeBack": "Tekrar hoş geldin",
     "welcome": "Hoş geldin",
     "signInToContinue": "Devam etmek için giriş yap",
+    "finishSetupTitle": "Neredeyse tamam",
+    "finishSetupSubtitle": "Seçimlerini kaydetmek ve kişiselleştirilmiş ana ekranını görmek için giriş yap.",
     "legacyEmailSignIn": "Mevcut e-posta/şifre hesapları için eski giriş yöntemi",
     "signUpToGetStarted": "Başlamak için kaydol",
     "emailRequired": "E-posta gerekli",
@@ -1476,26 +1478,6 @@
     "okLetsGo": "Tamam, başlayalım",
     "notNowKeepLooking": "Şimdi değil, bakmaya devam edeceğim"
   },
-  "onboarding": {
-    "welcome": "ShowSeek'e hoş geldiniz",
-    "welcomeDescription": "Film ve diziler için en iyi yardımcınız",
-    "discoverTitle": "Keşfet",
-    "discoverDescription": "Sonraki favori filminizi veya dizinizi bulun",
-    "trackTitle": "Takip et",
-    "trackDescription": "İzlediklerinizi ve izlemek istediklerinizi takip edin",
-    "organizeTitle": "Düzenle",
-    "organizeDescription": "Listeler oluşturun ve eğlence dünyanızı düzenleyin",
-    "remindTitle": "Kaçırmayın",
-    "remindDescription": "Yeni yayınlar hazır olduğunda bildirim alın",
-    "calendarTitle": "Bir yayını asla kaçırmayın",
-    "calendarDescription": "Yaklaşan bölüm ve filmleri hatırlatıcılarla takip edin.",
-    "shuffleTitle": "Karar veremiyor musunuz? Karıştırın.",
-    "shuffleDescription": "İzleme listenizden anında bir şey seçin.",
-    "moodTitle": "Ruh halinize uyun",
-    "moodDescription": "Nasıl hissettiğinize göre öneriler alın.",
-    "previewUnavailable": "Önizleme kullanılamıyor",
-    "getStarted": "Başlayın"
-  },
   "exitIntent": {
     "variantA": {
       "headline": "You're almost there!",
@@ -1537,6 +1519,7 @@
     "welcomePrefix": "Hoş geldiniz ",
     "welcomeAppName": "ShowSeek",
     "welcomeSubtitle": "Deneyiminizi özelleştirelim",
+    "alreadyHaveAccount": "Zaten bir hesabım var",
     "regionTitle": "Nerelisiniz?",
     "regionSubtitle": "Bu, bölgenizdeki içerikleri göstermemize yardımcı olur.",
     "otherRegion": "Diğer",
@@ -1570,6 +1553,8 @@
     "notificationsTitle": "Hiçbir yayını kaçırmayın",
     "notificationsSubtitle": "Favori filmleriniz sinemalara geldiğinde ve yeni bölümler yayınlandığında bildirim alın.",
     "notificationsEnable": "Bildirimleri Aç",
+    "reminderTitle": "İzleme listen seni bekliyor 🎬",
+    "reminderBody": "Kurulumu bir dakikadan kısa sürede tamamla, sana özel öneriler al.",
     "personalizing": {
       "title": "Sizin için hazırlanıyor...",
       "curatingLists": "Listeleriniz düzenleniyor...",

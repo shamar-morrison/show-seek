@@ -1,11 +1,9 @@
-import { tmdbApi, getImageUrl, TMDB_IMAGE_SIZES, type TVShow } from '@/src/api/tmdb';
+import { getImageUrl, TMDB_IMAGE_SIZES, type TVShow } from '@/src/api/tmdb';
 import { AppErrorState } from '@/src/components/ui/AppErrorState';
 import { MediaImage } from '@/src/components/ui/MediaImage';
-import { EXCLUDED_TV_GENRE_IDS } from '@/src/constants/genres';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
-import { isTalkOrAwardsShow } from '@/src/utils/nonScriptedFilter';
-import { useQuery } from '@tanstack/react-query';
+import { useOnboardingShows } from '@/src/hooks/useOnboardingTitles';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,74 +17,18 @@ interface TVShowsStepProps {
   selectedShows: TVShow[];
   onSelect: (shows: TVShow[]) => void;
   genreIds?: number[];
+  providerIds?: number[];
 }
 
-export default function TVShowsStep({ selectedShows, onSelect, genreIds }: TVShowsStepProps) {
+export default function TVShowsStep({
+  selectedShows,
+  onSelect,
+  genreIds,
+  providerIds,
+}: TVShowsStepProps) {
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
-  const genreFilter = genreIds && genreIds.length > 0 ? genreIds.join('|') : undefined;
-
-  const {
-    data: page1Data,
-    isLoading: isPage1Loading,
-    error: page1Error,
-    refetch: refetchPage1,
-  } = useQuery({
-    queryKey: genreFilter
-      ? ['onboarding', 'discoverTV', 1, genreFilter]
-      : ['onboarding', 'trendingTV', 1],
-    queryFn: () =>
-      genreFilter
-        ? tmdbApi.discoverTV({ page: 1, sortBy: 'popularity.desc', genre: genreFilter })
-        : tmdbApi.getTrendingTV('week', 1),
-    staleTime: 1000 * 60 * 30,
-  });
-
-  const {
-    data: page2Data,
-    isLoading: isPage2Loading,
-    error: page2Error,
-    refetch: refetchPage2,
-  } = useQuery({
-    queryKey: genreFilter
-      ? ['onboarding', 'discoverTV', 2, genreFilter]
-      : ['onboarding', 'trendingTV', 2],
-    queryFn: () =>
-      genreFilter
-        ? tmdbApi.discoverTV({ page: 2, sortBy: 'popularity.desc', genre: genreFilter })
-        : tmdbApi.getTrendingTV('week', 2),
-    staleTime: 1000 * 60 * 30,
-  });
-
-  const isLoading = isPage1Loading || isPage2Loading;
-  const queryError = page1Error ?? page2Error;
-  const hasQueryError = Boolean(queryError);
-
-  const shows = useMemo(() => {
-    if (!page1Data && !page2Data) {
-      return undefined;
-    }
-
-    const p1 = page1Data?.results ?? [];
-    const p2 = page2Data?.results ?? [];
-    const merged = [...p1, ...p2];
-    // Deduplicate by id
-    const seen = new Set<number>();
-    const unique = merged.filter((s) => {
-      if (seen.has(s.id)) return false;
-      seen.add(s.id);
-      return true;
-    });
-    // Exclude non-scripted content. Onboarding has no preference yet, so this
-    // always applies. Keeps the pre-existing reality-genre exclusion and adds
-    // the shared talk/awards predicate (ID + exact-title + ceremony patterns)
-    // so both stay consistent with the browse filter.
-    return unique.filter(
-      (s) =>
-        !isTalkOrAwardsShow(s) &&
-        !s.genre_ids.some((gid) => EXCLUDED_TV_GENRE_IDS.includes(gid))
-    );
-  }, [page1Data, page2Data]);
+  const { shows, isLoading, error, refetch } = useOnboardingShows({ genreIds, providerIds });
 
   const selectedIds = useMemo(() => new Set(selectedShows.map((s) => s.id)), [selectedShows]);
 
@@ -144,23 +86,16 @@ export default function TVShowsStep({ selectedShows, onSelect, genreIds }: TVSho
         )}
       </Animated.View>
 
-      {hasQueryError ? (
+      {error ? (
         <AppErrorState
-          error={queryError}
+          error={error}
           title={t('common.error')}
           message={t('errors.loadingFailed')}
-          onRetry={() => {
-            if (page1Error) {
-              void refetchPage1();
-            }
-            if (page2Error) {
-              void refetchPage2();
-            }
-          }}
+          onRetry={refetch}
           retryLabel={t('common.retry')}
           accentColor={accentColor}
         />
-      ) : isLoading || shows === undefined ? (
+      ) : isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={accentColor} />
         </View>

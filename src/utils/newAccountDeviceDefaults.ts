@@ -7,7 +7,7 @@ import { newAccountDeviceDefaultsKey } from '@/src/utils/reverseTrialStorageKeys
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * A new account that skips the personalized onboarding (reverse trial switched on) never
+ * A new account made without the onboarding questions ("I already have an account") never
  * picks a region or content language, so it starts from the phone's settings instead.
  * createUserDocument flags the account; useNewAccountDeviceDefaults applies the defaults
  * once the region and language providers are ready, then clears the flag.

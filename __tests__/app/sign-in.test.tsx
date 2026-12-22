@@ -86,6 +86,12 @@ jest.mock('react-native', () => {
   };
 });
 
+let mockDraft: Record<string, unknown> | null = null;
+jest.mock('@/src/utils/onboardingDraft', () => ({
+  ...jest.requireActual('@/src/utils/onboardingDraft'),
+  readOnboardingDraft: async () => mockDraft,
+}));
+
 import SignIn from '@/app/(auth)/sign-in';
 
 type AlertButton = {
@@ -104,6 +110,7 @@ describe('SignIn', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockDraft = null;
   });
 
   afterEach(() => {
@@ -113,6 +120,27 @@ describe('SignIn', () => {
   const pressEmailContinue = (getByText: (text: string) => unknown) => {
     fireEvent.press(getByText('auth.continueWithEmailPassword'));
   };
+
+  it('asks to sign in to save the onboarding picks when some are waiting', async () => {
+    mockDraft = { status: 'completed', hasPicks: true };
+    const { findByText, queryByText } = render(<SignIn />);
+
+    expect(await findByText('auth.finishSetupTitle')).toBeTruthy();
+    expect(queryByText('auth.finishSetupSubtitle')).toBeTruthy();
+    expect(queryByText('auth.welcomeBack')).toBeNull();
+  });
+
+  it.each([
+    ['there are none', null],
+    ['every question was skipped', { status: 'completed', hasPicks: false }],
+    ['they belong to an account', { status: 'completed', hasPicks: true, claimedBy: 'user-1' }],
+  ])('keeps the usual heading when %s', async (_why, draft) => {
+    mockDraft = draft;
+    const { getByText } = render(<SignIn />);
+    await act(async () => {});
+    expect(getByText('auth.welcomeBack')).toBeTruthy();
+    expect(getByText('auth.signInToContinue')).toBeTruthy();
+  });
 
   it('tracks Google login after a successful sign-in', async () => {
     const user = { uid: 'user-1' };

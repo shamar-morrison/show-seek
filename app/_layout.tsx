@@ -48,13 +48,14 @@ import {
 } from '@/src/utils/readAuditCollector';
 import { initializeReminderSync } from '@/src/utils/reminderSync';
 import { useSpoilerSafeReminders } from '@/src/hooks/useSpoilerSafeReminders';
+import { useOnboardingAnswersRetry } from '@/src/hooks/useOnboardingAnswersRetry';
 import { useNewAccountDeviceDefaults } from '@/src/hooks/useNewAccountDeviceDefaults';
 import { ONBOARDING_STEPS } from '@/src/types/onboarding';
 import {
   initializeSession as initializeReviewSession,
   recordNegativeEvent,
 } from '@/src/services/reviewPromptService';
-import { cancelPendingReengagementNotification } from '@/src/utils/onboardingStepCache';
+import { cancelOnboardingReminder } from '@/src/utils/onboardingReminder';
 
 import { dehydrate, hydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -252,6 +253,7 @@ interface ResolvedRootLayoutNavProps {
   isLanguageReady: boolean;
   isRegionReady: boolean;
   loading: boolean;
+  needsOnboardingSetup: boolean;
   router: ReturnType<typeof useRouter>;
   segments: readonly string[];
   user: { uid?: string } | null;
@@ -265,10 +267,14 @@ function ResolvedRootLayoutNav({
   isLanguageReady,
   isRegionReady,
   loading,
+  needsOnboardingSetup,
   router,
   segments,
   user,
 }: ResolvedRootLayoutNavProps) {
+  // A new account's answers are being saved, or (reverse trial off) the paywall is due.
+  const needsAccountSetup =
+    !!user && (needsOnboardingSetup || hasCompletedPersonalOnboarding === false);
   const { preferences, isLoading: preferencesLoading } = usePreferences();
   const lastTrackedScreenRef = useRef<string | null>(null);
   const [debugTimeoutTriggered, setDebugTimeoutTriggered] = useState(false);
@@ -391,10 +397,10 @@ function ResolvedRootLayoutNav({
     const isOnboarding = segments[0] === 'onboarding';
     const isPersonalOnboarding = segments[0] === 'personalized-onboarding';
     const shouldRedirect =
-      (!hasCompletedOnboarding && !isOnboarding) ||
+      (!hasCompletedOnboarding && !user && !isOnboarding) ||
       (hasCompletedOnboarding && !user && !inAuthGroup) ||
       (!!user && (inAuthGroup || isOnboarding)) ||
-      (!!user && hasCompletedPersonalOnboarding === false && !isPersonalOnboarding);
+      (needsAccountSetup && !isPersonalOnboarding);
 
     if (shouldRedirect) {
       return;
@@ -415,6 +421,7 @@ function ResolvedRootLayoutNav({
     isLanguageReady,
     isRegionReady,
     isAccentReady,
+    needsAccountSetup,
     preferencesLoading,
   ]);
 
@@ -495,13 +502,13 @@ function ResolvedRootLayoutNav({
     const isOnboarding = segments[0] === 'onboarding';
     const isPersonalOnboarding = segments[0] === 'personalized-onboarding';
 
-    if (!hasCompletedOnboarding && !isOnboarding) {
-      // If not onboarded, go to onboarding
+    if (!hasCompletedOnboarding && !user && !isOnboarding) {
+      // First launch: the onboarding questions come before sign-in
       router.replace('/onboarding');
     } else if (hasCompletedOnboarding && !user && !inAuthGroup) {
       // If onboarded but not logged in, go to sign-in
       router.replace('/(auth)/sign-in');
-    } else if (user && hasCompletedPersonalOnboarding === false && !isPersonalOnboarding) {
+    } else if (needsAccountSetup && !isPersonalOnboarding) {
       // hasCompletedPersonalOnboarding is tri-state: null (unresolved), true, false.
       // === false is intentional: only redirect when Firestore has confirmed the user hasn't
       // completed onboarding. null (timeout/unresolved) must NOT trigger a redirect.
@@ -515,7 +522,7 @@ function ResolvedRootLayoutNav({
     user,
     loading,
     hasCompletedOnboarding,
-    hasCompletedPersonalOnboarding,
+    needsAccountSetup,
     segments,
     router,
     isLanguageReady,
@@ -615,7 +622,13 @@ function ResolvedRootLayoutNav({
 }
 
 function RootLayoutNav() {
-  const { loading, user, hasCompletedOnboarding, hasCompletedPersonalOnboarding } = useAuth();
+  const {
+    loading,
+    user,
+    hasCompletedOnboarding,
+    hasCompletedPersonalOnboarding,
+    needsOnboardingSetup,
+  } = useAuth();
   // Same cached preferences query the rest of the app uses (30m stale,
   // deduped by query key) — only read here to thread the talk-shows toggle
   // into background widget syncs. No extra network in steady state.
@@ -671,6 +684,7 @@ function RootLayoutNav() {
   useWidgetAutoSync(user?.uid ?? null, !!rootPreferences?.hideTalkShowsAndAwards);
   useSpoilerSafeReminders(user && !user.isAnonymous ? user.uid : null);
   useNewAccountDeviceDefaults(user && !user.isAnonymous ? user.uid : null);
+  useOnboardingAnswersRetry(loading || !user || user.isAnonymous ? null : user.uid);
 
   // Handle notification taps
   useEffect(() => {
@@ -688,10 +702,8 @@ function RootLayoutNav() {
       if (data.type === 'onboarding_reengagement') {
         const stepIndex = typeof data.stepIndex === 'number' ? data.stepIndex : 0;
         const stepId = ONBOARDING_STEPS[stepIndex]?.id ?? 'unknown';
+        // Opening the app is enough: the questions reopen where they were left.
         void trackOnboardingReengagementTapped({ stepIndex, stepId });
-        setTimeout(() => {
-          router.push(`/personalized-onboarding?step=${stepIndex}` as any);
-        }, 100);
       }
     });
 
@@ -792,9 +804,9 @@ function RootLayoutNav() {
     previousUidRef.current = currentUid;
   }, [currentUid, isAccountSwitch, isSignOut, persistedQuerySyncController, previousUid]);
 
-  // Cancel any pending onboarding re-engagement notification on cold start
+  // Cancel a pending "finish setup" reminder on cold start
   useEffect(() => {
-    void cancelPendingReengagementNotification();
+    void cancelOnboardingReminder();
   }, []);
 
   useEffect(() => {
@@ -819,7 +831,7 @@ function RootLayoutNav() {
       }
 
       if (isForegroundTransition) {
-        void cancelPendingReengagementNotification();
+        void cancelOnboardingReminder();
         logFirestoreReadAuditReport('app-foreground');
         logReadAuditSessionReport('app-foreground');
       }
@@ -843,6 +855,7 @@ function RootLayoutNav() {
       isLanguageReady={isLanguageReady}
       isRegionReady={isRegionReady}
       loading={loading}
+      needsOnboardingSetup={needsOnboardingSetup}
       router={router}
       segments={segments}
       user={user}

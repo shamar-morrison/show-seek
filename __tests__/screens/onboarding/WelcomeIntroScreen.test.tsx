@@ -48,7 +48,7 @@ describe('WelcomeIntroScreen', () => {
   it('renders the cinematic elements: popcorn emoji on top, uppercase eyebrow, and hero ShowSeek', () => {
     const onCompleteMock = jest.fn();
     const { getByText, getByLabelText } = render(
-      <WelcomeIntroScreen onComplete={onCompleteMock} />
+      <WelcomeIntroScreen onComplete={onCompleteMock} onExistingAccount={jest.fn()} />
     );
 
     // Popcorn emoji
@@ -91,11 +91,24 @@ describe('WelcomeIntroScreen', () => {
 
   it('triggers onComplete when the CTA button is pressed', () => {
     const onCompleteMock = jest.fn();
-    const { getByText } = render(<WelcomeIntroScreen onComplete={onCompleteMock} />);
+    const { getByText } = render(
+      <WelcomeIntroScreen onComplete={onCompleteMock} onExistingAccount={jest.fn()} />
+    );
 
     const button = getByText("Let's Go");
     fireEvent.press(button);
 
     expect(onCompleteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a way past the questions to someone who has an account', () => {
+    const onExistingAccount = jest.fn();
+    const { getByText } = render(
+      <WelcomeIntroScreen onComplete={jest.fn()} onExistingAccount={onExistingAccount} />
+    );
+
+    fireEvent.press(getByText('personalOnboarding.alreadyHaveAccount'));
+
+    expect(onExistingAccount).toHaveBeenCalledTimes(1);
   });
 });

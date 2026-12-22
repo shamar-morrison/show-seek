@@ -1,4 +1,4 @@
-import type { OnboardingSelections } from '@/src/types/onboarding';
+import { EMPTY_ONBOARDING_SELECTIONS, type OnboardingSelections } from '@/src/types/onboarding';
 
 const mockUpdateProfile = jest.fn();
 const mockSetDoc = jest.fn();
@@ -8,7 +8,8 @@ const mockAddToList = jest.fn();
 const mockAddFavoritePerson = jest.fn();
 const mockMergeUserDocumentCache = jest.fn();
 
-let mockCurrentUser: { uid: string; displayName: string | null; email: string | null } | null = null;
+let mockCurrentUser: { uid: string; displayName: string | null; email: string | null } | null =
+  null;
 
 jest.mock('@/src/firebase/config', () => ({
   auth: {
@@ -58,6 +59,8 @@ describe('OnboardingService', () => {
     homeScreenLists: [{ id: 'watchlist', type: 'tmdb' as const, label: 'Watchlist' }],
     language: 'es-ES',
     selectedGenreIds: [],
+    selectedTVGenreIds: [],
+    streamingProviderIds: [],
     selectedTVShows: [
       {
         id: 1,
@@ -106,7 +109,7 @@ describe('OnboardingService', () => {
   });
 
   it('resolves when every onboarding write succeeds', async () => {
-    await expect(onboardingService.saveOnboarding(selections)).resolves.toBeUndefined();
+    await expect(onboardingService.saveOnboarding('test-user-id', selections)).resolves.toBeNull();
 
     expect(mockUpdateProfile).toHaveBeenCalledTimes(1);
     expect(mockSetDoc).toHaveBeenCalledTimes(1);
@@ -115,35 +118,61 @@ describe('OnboardingService', () => {
     expect(mockAddFavoritePerson).toHaveBeenCalledTimes(1);
     expect(mockSetDoc).toHaveBeenCalledWith(
       { path: 'users/test-user-id' },
-      { displayName: 'Test User', language: 'es-ES' },
+      { displayName: 'Test User', language: 'es-ES', region: 'US', accentColor: '#E50914' },
       { merge: true }
     );
   });
 
-  it('rejects when a required onboarding write fails after logging the summary', async () => {
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    mockUpdatePreference.mockRejectedValueOnce(new Error('permission denied'));
+  it('hands back only the answers that failed, without losing the rest', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockUpdatePreference.mockRejectedValue(new Error('permission denied'));
+    mockAddToList.mockImplementation(async (listId: string) => {
+      if (listId === 'favorites') throw new Error('permission denied');
+    });
 
-    await expect(onboardingService.saveOnboarding(selections)).rejects.toThrow(
-      '[OnboardingService] Failed onboarding operations: home-screen-lists'
-    );
+    const leftover = await onboardingService.saveOnboarding('test-user-id', selections);
 
-    expect(mockUpdateProfile).toHaveBeenCalledTimes(1);
+    expect(leftover).toEqual({
+      ...EMPTY_ONBOARDING_SELECTIONS,
+      language: 'es-ES',
+      homeScreenLists: selections.homeScreenLists,
+      selectedMovies: selections.selectedMovies,
+    });
     expect(mockSetDoc).toHaveBeenCalledTimes(1);
-    expect(mockUpdatePreference).toHaveBeenCalledTimes(1);
-    expect(mockAddToList).toHaveBeenCalledTimes(3);
     expect(mockAddFavoritePerson).toHaveBeenCalledTimes(1);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      '[OnboardingService] Failed onboarding operations:',
-      expect.arrayContaining([
-        expect.objectContaining({
-          label: 'home-screen-lists',
-          reason: expect.any(Error),
-        }),
-      ])
-    );
+    warn.mockRestore();
+  });
 
-    consoleErrorSpy.mockRestore();
+  it('hands back name, region and accent color when the profile write fails', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockSetDoc.mockRejectedValue(new Error('permission denied'));
+
+    expect(await onboardingService.saveOnboarding('test-user-id', selections)).toEqual({
+      ...EMPTY_ONBOARDING_SELECTIONS,
+      language: 'es-ES',
+      displayName: 'Test User',
+      region: 'US',
+      accentColor: '#E50914',
+    });
+    warn.mockRestore();
+  });
+
+  it('writes nothing when a different account is signed in', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockCurrentUser = { uid: 'someone-else', displayName: null, email: null };
+
+    expect(await onboardingService.saveOnboarding('test-user-id', selections)).not.toBeNull();
+
+    for (const write of [
+      mockUpdateProfile,
+      mockSetDoc,
+      mockUpdatePreference,
+      mockAddToList,
+      mockAddFavoritePerson,
+    ]) {
+      expect(write).not.toHaveBeenCalled();
+    }
+    warn.mockRestore();
   });
 
   it('retries an optional timeout once and resolves when the retry succeeds', async () => {
@@ -152,7 +181,7 @@ describe('OnboardingService', () => {
       .mockRejectedValueOnce(new Error('Request timed out'))
       .mockResolvedValueOnce(undefined);
 
-    await expect(onboardingService.saveOnboarding(selections)).resolves.toBeUndefined();
+    await expect(onboardingService.saveOnboarding('test-user-id', selections)).resolves.toBeNull();
 
     expect(mockAddFavoritePerson).toHaveBeenCalledTimes(2);
     expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -164,11 +193,15 @@ describe('OnboardingService', () => {
     const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockAddFavoritePerson.mockRejectedValue(new Error('Request timed out'));
 
-    await expect(onboardingService.saveOnboarding(selections)).resolves.toBeUndefined();
+    await expect(onboardingService.saveOnboarding('test-user-id', selections)).resolves.toEqual({
+      ...EMPTY_ONBOARDING_SELECTIONS,
+      language: 'es-ES',
+      selectedActors: selections.selectedActors,
+    });
 
     expect(mockAddFavoritePerson).toHaveBeenCalledTimes(2);
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      '[OnboardingService] Optional onboarding operations failed:',
+      '[OnboardingService] Some onboarding answers were not saved:',
       expect.arrayContaining([
         expect.objectContaining({
           label: 'actor-3',
@@ -184,11 +217,15 @@ describe('OnboardingService', () => {
     const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockAddFavoritePerson.mockRejectedValue(new Error('permission denied'));
 
-    await expect(onboardingService.saveOnboarding(selections)).resolves.toBeUndefined();
+    await expect(onboardingService.saveOnboarding('test-user-id', selections)).resolves.toEqual({
+      ...EMPTY_ONBOARDING_SELECTIONS,
+      language: 'es-ES',
+      selectedActors: selections.selectedActors,
+    });
 
     expect(mockAddFavoritePerson).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      '[OnboardingService] Optional onboarding operations failed:',
+      '[OnboardingService] Some onboarding answers were not saved:',
       expect.arrayContaining([
         expect.objectContaining({
           label: 'actor-3',
@@ -202,11 +239,11 @@ describe('OnboardingService', () => {
 
   it('backfills a fallback display name from the auth email when the onboarding input is blank', async () => {
     await expect(
-      onboardingService.saveOnboarding({
+      onboardingService.saveOnboarding('test-user-id', {
         ...selections,
         displayName: '   ',
       })
-    ).resolves.toBeUndefined();
+    ).resolves.toBeNull();
 
     expect(mockUpdateProfile).toHaveBeenCalledWith(
       expect.objectContaining({ uid: 'test-user-id' }),
@@ -214,12 +251,19 @@ describe('OnboardingService', () => {
     );
     expect(mockSetDoc).toHaveBeenCalledWith(
       { path: 'users/test-user-id' },
-      { displayName: 'fallback.user', language: 'es-ES' },
+      {
+        displayName: 'fallback.user',
+        language: 'es-ES',
+        region: 'US',
+        accentColor: '#E50914',
+      },
       { merge: true }
     );
     expect(mockMergeUserDocumentCache).toHaveBeenCalledWith('test-user-id', {
       displayName: 'fallback.user',
       language: 'es-ES',
+      region: 'US',
+      accentColor: '#E50914',
     });
   });
 });

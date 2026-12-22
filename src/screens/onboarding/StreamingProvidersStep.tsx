@@ -3,26 +3,37 @@ import AppErrorState from '@/src/components/ui/AppErrorState';
 import { MediaImage } from '@/src/components/ui/MediaImage';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import { useRegion } from '@/src/context/RegionProvider';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { Tick02Icon } from '@hugeicons/core-free-icons';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 const TMDB_LOGO_BASE = 'https://image.tmdb.org/t/p/w342';
 
-export default function StreamingProvidersStep() {
+interface StreamingProvidersStepProps {
+  selectedProviderIds: number[];
+  onSelect: (providerIds: number[]) => void;
+}
+
+/** The picks decide which movies and shows the later steps offer (see useOnboardingTitles). */
+export default function StreamingProvidersStep({
+  selectedProviderIds,
+  onSelect,
+}: StreamingProvidersStepProps) {
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
+  const { region } = useRegion();
 
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const selectedIds = useMemo(() => new Set(selectedProviderIds), [selectedProviderIds]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['onboarding', 'watchProviders'],
+    queryKey: ['onboarding', 'watchProviders', region],
     queryFn: () => tmdbApi.getWatchProviders('movie'),
     staleTime: 1000 * 60 * 60 * 24 * 30, // 30 days - providers rarely change
   });
@@ -30,18 +41,18 @@ export default function StreamingProvidersStep() {
   // Take top ~30 providers sorted by display priority
   const providers = (data ?? []).slice(0, 30);
 
-  const handleToggle = useCallback((provider: WatchProvider) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(provider.provider_id)) {
-        next.delete(provider.provider_id);
-      } else {
-        next.add(provider.provider_id);
-      }
-      return next;
-    });
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+  const handleToggle = useCallback(
+    (provider: WatchProvider) => {
+      const id = provider.provider_id;
+      onSelect(
+        selectedProviderIds.includes(id)
+          ? selectedProviderIds.filter((selectedId) => selectedId !== id)
+          : [...selectedProviderIds, id]
+      );
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    },
+    [onSelect, selectedProviderIds]
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: WatchProvider }) => {
@@ -52,6 +63,9 @@ export default function StreamingProvidersStep() {
         <Pressable
           style={[styles.providerCard, isSelected && { borderColor: accentColor }]}
           onPress={() => handleToggle(item)}
+          accessibilityRole="button"
+          accessibilityLabel={item.provider_name}
+          accessibilityState={{ selected: isSelected }}
         >
           <MediaImage source={{ uri: logoUri }} style={styles.providerLogo} contentFit="cover" />
           {isSelected && (

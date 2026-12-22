@@ -1,9 +1,6 @@
-import OnboardingContainer from '@/src/screens/onboarding/OnboardingContainer';
-import { useLocalSearchParams } from 'expo-router';
+import AccountSetupScreen from '@/src/screens/onboarding/AccountSetupScreen';
 
+/** After sign-in: saves a new account's onboarding answers (the questions are app/onboarding.tsx). */
 export default function PersonalizedOnboardingScreen() {
-  const { step } = useLocalSearchParams<{ step?: string }>();
-  const initialStepIndex = step ? Number(step) : undefined;
-
-  return <OnboardingContainer initialStepIndex={initialStepIndex} />;
+  return <AccountSetupScreen />;
 }

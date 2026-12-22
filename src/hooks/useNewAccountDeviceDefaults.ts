@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Give a new account that skipped the personalized onboarding the phone's region and content
+ * Give a new account that skipped the onboarding questions the phone's region and content
  * language (see src/utils/newAccountDeviceDefaults.ts). Runs once per flagged account.
  */
 export function useNewAccountDeviceDefaults(userId: string | null): void {

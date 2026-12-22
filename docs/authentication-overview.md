@@ -62,8 +62,9 @@ If Firebase reports an anonymous user session, auth context now normalizes it to
 
 ## Routing Rules (Root Layout)
 
-- Onboarding incomplete: redirect to `/onboarding`.
+- First launch, not signed in: redirect to `/onboarding` (the questions, see [onboarding.md](onboarding.md)).
 - Onboarded + no authenticated user: redirect to `/(auth)/sign-in`.
+- New account with onboarding answers to save, or (reverse trial off) a paywall to pass: redirect to `/personalized-onboarding`.
 - Authenticated user in auth/onboarding routes: redirect to preferred launch screen.
 
 ## Key Files

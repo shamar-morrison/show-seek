@@ -162,6 +162,22 @@ export interface TrackOnboardingStepViewParams {
   stepId: string;
 }
 
+/**
+ * What became of the pre-sign-in onboarding:
+ *   existing_account → tapped "I already have an account" on the welcome screen.
+ *   account_created  → finished the questions, then created an account.
+ *   answers_saved / answers_save_failed → saving the answers to that account.
+ */
+export type OnboardingAccountAction =
+  | 'existing_account'
+  | 'account_created'
+  | 'answers_saved'
+  | 'answers_save_failed';
+
+export interface TrackOnboardingAccountParams {
+  action: OnboardingAccountAction;
+}
+
 export type PaywallInteractionAction =
   | 'purchase_attempt'
   | 'purchase_error'

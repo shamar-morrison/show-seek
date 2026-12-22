@@ -10,6 +10,12 @@ import {
   getPersonalOnboardingCacheKey,
   persistPersonalOnboardingCache,
 } from '@/src/utils/personalOnboardingCache';
+import {
+  claimOnboardingDraft,
+  discardUnclaimedOnboardingDraft,
+  isWaitingForAccount,
+  readOnboardingDraft,
+} from '@/src/utils/onboardingDraft';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -21,16 +27,26 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+/** The onboarding answers of a new account that haven't been saved to it yet. */
+async function ownsUnsavedOnboardingAnswers(userId: string): Promise<boolean> {
+  const draft = await readOnboardingDraft();
+  // After a first attempt they are saved in the background (useOnboardingAnswersRetry).
+  return draft?.claimedBy === userId && !draft.saveAttempts;
+}
+
 export const [AuthProvider, useAuth] = createContextHook(() => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(null);
   // Tri-state: null = unresolved (loading/timeout), true = completed, false = not completed.
   // Mirrors PremiumContext's cachedPremiumStatus pattern.
-  // The router must only redirect to personalized onboarding on explicit `false`, never on `null`.
+  // The router must only redirect to the account setup (paywall) on explicit `false`, never on
+  // `null`. The onboarding questions themselves come before sign-in (hasCompletedOnboarding).
   const [hasCompletedPersonalOnboarding, setHasCompletedPersonalOnboarding] = useState<
     boolean | null
   >(null);
+  // A new account whose onboarding answers still have to be saved, behind the setup screen.
+  const [needsOnboardingSetup, setNeedsOnboardingSetup] = useState(false);
   const signOutInFlight = useRef<Promise<void> | null>(null);
 
   // updateProfile changes the existing User object in place, so anything memoized on `user`
@@ -72,6 +88,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     clearPersistedUserId();
     setUser(null);
     setHasCompletedPersonalOnboarding(null);
+    setNeedsOnboardingSetup(false);
     setLoading(false);
   };
 
@@ -145,7 +162,10 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       persistUserId(currentUser.uid);
       setUser(currentUser);
 
+      setNeedsOnboardingSetup(false);
+
       if (currentUser.isAnonymous) {
+        // Guests can't save anything; the onboarding answers keep waiting for an account.
         setHasCompletedPersonalOnboarding(true);
         setLoading(false);
         return;
@@ -162,6 +182,12 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       const personalOnboardingCacheKey = getPersonalOnboardingCacheKey(uid);
       let hasCachedPersonalOnboarding = false;
 
+      // Finished onboarding answers go to a new account and not to an existing one. Until the
+      // user document tells which this is, keep loading instead of opening an empty Home.
+      const mustResolveAnswers =
+        isWaitingForAccount(await readOnboardingDraft()) ||
+        (await ownsUnsavedOnboardingAnswers(uid));
+
       try {
         const cachedValue = await AsyncStorage.getItem(personalOnboardingCacheKey);
         if (cachedValue !== null && isCurrentSession()) {
@@ -171,7 +197,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
             cachedValue === 'true' || (await shouldSkipPersonalOnboarding());
           if (isCurrentSession()) {
             setHasCompletedPersonalOnboarding(cachedCompleted);
-            setLoading(false);
+            if (!mustResolveAnswers) {
+              setLoading(false);
+            }
           }
         }
       } catch (error) {
@@ -207,6 +235,17 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
           return;
         }
         const userData = userDoc.data() as Record<string, unknown> | undefined;
+
+        if (mustResolveAnswers) {
+          // No document means a new account. createUserDocument claims the answers before it
+          // creates the document, so one that exists without a claim is an older account.
+          if (userData === undefined) {
+            await claimOnboardingDraft(uid);
+          } else {
+            await discardUnclaimedOnboardingDraft();
+          }
+        }
+
         let hasCompletedPersonalOnboarding = userData?.hasCompletedPersonalOnboarding === true;
 
         // Reverse trial switched on: nobody is sent to onboarding, including a brand-new
@@ -241,8 +280,12 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
           setHasCompletedPersonalOnboarding(null);
         }
       } finally {
-        if (isCurrentSession() && !hasCachedPersonalOnboarding) {
-          setLoading(false);
+        const needsSetup = mustResolveAnswers && (await ownsUnsavedOnboardingAnswers(uid));
+        if (isCurrentSession()) {
+          setNeedsOnboardingSetup(needsSetup);
+          if (!hasCachedPersonalOnboarding || mustResolveAnswers) {
+            setLoading(false);
+          }
         }
       }
     });
@@ -314,6 +357,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     setHasCompletedOnboarding(true);
   };
 
+  const finishOnboardingSetup = useCallback(() => setNeedsOnboardingSetup(false), []);
+
   const completePersonalOnboarding = async () => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
@@ -345,6 +390,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     loading,
     hasCompletedOnboarding,
     hasCompletedPersonalOnboarding,
+    needsOnboardingSetup,
+    finishOnboardingSetup,
     completeOnboarding,
     completePersonalOnboarding,
     resetSession,

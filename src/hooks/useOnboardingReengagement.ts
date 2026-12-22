@@ -1,177 +1,96 @@
+import i18n from '@/src/i18n';
 import { trackOnboardingReengagementScheduled } from '@/src/services/analytics';
 import { ONBOARDING_STEPS } from '@/src/types/onboarding';
-import type { OnboardingSelections } from '@/src/types/onboarding';
 import {
-  cancelPendingReengagementNotification,
-  ONBOARDING_REENGAGEMENT_NOTIFICATION_ID,
-  persistOnboardingProgress,
-} from '@/src/utils/onboardingStepCache';
-import { auth } from '@/src/firebase/config';
+  cancelOnboardingReminder,
+  ONBOARDING_REMINDER_NOTIFICATION_ID,
+} from '@/src/utils/onboardingReminder';
 import * as Notifications from 'expo-notifications';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
 
-/** Production delay: 15 minutes */
-const REENGAGEMENT_DELAY_MS = 15 * 60 * 1000;
+/** 15 minutes, or 15 seconds in development for quick testing (mirrors ReminderService). */
+const getReminderDelayMs = (): number => (__DEV__ ? 15 * 1000 : 15 * 60 * 1000);
 
 /**
- * Get the notification scheduling delay.
- * In DEV mode, uses 15 seconds for quick testing (mirrors ReminderService pattern).
- */
-const getScheduleDelay = (): number => {
-  if (__DEV__) {
-    return 15 * 1000; // 15 seconds in dev
-  }
-  return REENGAGEMENT_DELAY_MS;
-};
-
-/**
- * Resolve the step ID string from a step index, with safe fallback.
- */
-const resolveStepId = (stepIndex: number): string => {
-  return ONBOARDING_STEPS[stepIndex]?.id ?? 'unknown';
-};
-
-/**
- * Hook that schedules a local re-engagement notification when the user
- * backgrounds the app during personalized onboarding.
+ * Remind someone who leaves the app during the onboarding questions to finish them. Leaving
+ * schedules a local notification; coming back cancels it (a cold start does so in
+ * app/_layout.tsx). Tapping it only has to open the app: the questions reopen where they were
+ * left (src/utils/onboardingDraft.ts).
  *
- * - Schedules with a constant identifier (`ONBOARDING_REENGAGEMENT_NOTIFICATION_ID`) to ensure deterministic cancellation and prevent duplicates
- * - On background: cancels any existing notification and schedules the re-engagement notification
- * - Universal cancellation on foreground/cold start is handled globally at the app root in `_layout.tsx`
- *
- * Follows the same pattern as `useOnboardingExitGuard`.
+ * Android 13+ shows it only once notifications are allowed, which one of the steps asks for.
  */
-export function useOnboardingReengagement(
-  currentStepIndex: number,
-  selections?: OnboardingSelections,
-  selectedViaOther?: boolean,
-  hasRehydratedRef?: React.RefObject<boolean> | React.MutableRefObject<boolean>,
-  hasInteractedWithNotifications?: boolean
-) {
-  const appStateRef = useRef<AppStateStatus>(AppState?.currentState ?? 'active');
-  const scheduleGenerationRef = useRef(0);
+export function useOnboardingReengagement(currentStepIndex: number): void {
   const stepIndexRef = useRef(currentStepIndex);
   stepIndexRef.current = currentStepIndex;
-
-  const selectionsRef = useRef(selections);
-  selectionsRef.current = selections;
-
-  const selectedViaOtherRef = useRef(selectedViaOther);
-  selectedViaOtherRef.current = selectedViaOther;
-
-  const rehydratedRef = useRef(hasRehydratedRef);
-  rehydratedRef.current = hasRehydratedRef;
-
-  const hasInteractedWithNotificationsRef = useRef(hasInteractedWithNotifications);
-  useEffect(() => {
-    hasInteractedWithNotificationsRef.current = hasInteractedWithNotifications;
-  }, [hasInteractedWithNotifications]);
 
   useEffect(() => {
     if (!AppState?.addEventListener) {
       return;
     }
 
-    const scheduleNotification = async (generation: number): Promise<void> => {
+    let appState: AppStateStatus = AppState.currentState ?? 'active';
+    // Counts departures and returns, so scheduling stops if the user came back meanwhile.
+    let generation = 0;
+
+    const scheduleReminder = async (currentGeneration: number): Promise<void> => {
       const stepIndex = stepIndexRef.current;
-      const stepId = resolveStepId(stepIndex);
-      const currentSelections = selectionsRef.current;
-      const currentSelectedViaOther = selectedViaOtherRef.current;
-      const isRehydrated = rehydratedRef.current ? rehydratedRef.current.current : true;
+      const stepId = ONBOARDING_STEPS[stepIndex]?.id ?? 'unknown';
 
-      // Cancel any existing scheduled notification under this constant ID first
-      await cancelPendingReengagementNotification();
-
-      // Guard: bail out if the app returned to foreground or a newer generation started
-      if (
-        generation !== scheduleGenerationRef.current ||
-        (appStateRef.current !== 'background' && appStateRef.current !== 'inactive')
-      ) {
-        return;
-      }
-
-      // Persist combined progress (step index + selections) for deep-link resume if rehydrated
-      const userId = auth.currentUser?.uid;
-      if (userId && currentSelections && isRehydrated) {
-        try {
-          await persistOnboardingProgress(userId, {
-            stepIndex,
-            selections: currentSelections,
-            selectedViaOther: currentSelectedViaOther,
-            ...(hasInteractedWithNotificationsRef.current !== undefined
-              ? { hasInteractedWithNotifications: hasInteractedWithNotificationsRef.current }
-              : {}),
-          });
-        } catch (error) {
-          console.warn('[Reengagement] Failed to persist onboarding progress:', error);
-        }
-      }
-
-      // Guard: re-check immediately before scheduling to prevent orphaned notifications
-      // if the user returned to the foreground while progress persistence was running
-      if (
-        generation !== scheduleGenerationRef.current ||
-        (appStateRef.current !== 'background' && appStateRef.current !== 'inactive')
-      ) {
+      await cancelOnboardingReminder();
+      if (currentGeneration !== generation) {
         return;
       }
 
       try {
-        const notificationId = await Notifications.scheduleNotificationAsync({
-          identifier: ONBOARDING_REENGAGEMENT_NOTIFICATION_ID,
+        await Notifications.scheduleNotificationAsync({
+          identifier: ONBOARDING_REMINDER_NOTIFICATION_ID,
           content: {
-            title: 'Your watchlist is waiting 🎬',
-            body: 'Finish setup in under a minute and get personalized picks just for you.',
-            data: {
-              type: 'onboarding_reengagement',
-              stepIndex,
-            },
+            title: i18n.t('personalOnboarding.reminderTitle'),
+            body: i18n.t('personalOnboarding.reminderBody'),
+            data: { type: 'onboarding_reengagement', stepIndex },
             sound: true,
             priority: Notifications.AndroidNotificationPriority.HIGH,
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: new Date(Date.now() + getScheduleDelay()),
+            date: new Date(Date.now() + getReminderDelayMs()),
             ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
           },
         });
-
-        console.log(
-          `[Reengagement] Scheduled notification ${notificationId} for step ${stepIndex} (${stepId})`
-        );
-
+        if (currentGeneration !== generation) {
+          // Back in the app while it was being scheduled. If they left again, the newer
+          // departure owns the reminder.
+          if (appState === 'active') {
+            await cancelOnboardingReminder();
+          }
+          return;
+        }
         void trackOnboardingReengagementScheduled({ stepIndex, stepId });
       } catch (error) {
-        console.error('[Reengagement] Failed to schedule notification:', error);
+        console.error('[useOnboardingReengagement] Could not schedule the reminder:', error);
       }
     };
 
-    const handleAppStateChange = (nextState: AppStateStatus) => {
-      const previousState = appStateRef.current;
-      appStateRef.current = nextState;
-
-      const isBackgroundTransition =
-        previousState === 'active' && (nextState === 'inactive' || nextState === 'background');
-      const isForegroundTransition =
-        (previousState === 'inactive' || previousState === 'background') && nextState === 'active';
-
-      if (isBackgroundTransition) {
-        scheduleGenerationRef.current += 1;
-        const currentGeneration = scheduleGenerationRef.current;
-        void scheduleNotification(currentGeneration);
-      } else if (isForegroundTransition) {
-        scheduleGenerationRef.current += 1;
-        void cancelPendingReengagementNotification();
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const wasActive = appState === 'active';
+      const isActive = nextState === 'active';
+      appState = nextState;
+      if (wasActive === isActive) {
+        return;
       }
-    };
 
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
+      generation += 1;
+      if (isActive) {
+        void cancelOnboardingReminder();
+      } else {
+        void scheduleReminder(generation);
+      }
+    });
 
     return () => {
+      generation += 1;
       subscription.remove();
     };
   }, []);
-
-  return null;
 }
