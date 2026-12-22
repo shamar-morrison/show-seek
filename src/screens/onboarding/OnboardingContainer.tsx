@@ -3,26 +3,30 @@ import { ExitIntentModal } from '@/src/components/ExitIntentModal';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
 import { useLanguage } from '@/src/context/LanguageProvider';
-import { usePremium } from '@/src/context/PremiumContext';
-import { useRegion } from '@/src/context/RegionProvider';
+import { isSupportedRegionCode, useRegion } from '@/src/context/RegionProvider';
 import { useOnboardingExitGuard } from '@/src/hooks/useOnboardingExitGuard';
 import { useOnboardingReengagement } from '@/src/hooks/useOnboardingReengagement';
-import { onboardingService } from '@/src/services/OnboardingService';
-import { trackOnboardingComplete, trackOnboardingStepView } from '@/src/services/analytics';
-import { ONBOARDING_STEPS, EMPTY_ONBOARDING_SELECTIONS } from '@/src/types/onboarding';
+import {
+  trackOnboardingAccount,
+  trackOnboardingComplete,
+  trackOnboardingStepView,
+} from '@/src/services/analytics';
+import {
+  EMPTY_ONBOARDING_SELECTIONS,
+  hasOnboardingPicks,
+  ONBOARDING_STEPS,
+} from '@/src/types/onboarding';
 import type { OnboardingSelections } from '@/src/types/onboarding';
 import type { HomeScreenListItem } from '@/src/types/preferences';
 import type { Movie, Person, TVShow } from '@/src/api/tmdb';
 import type { SupportedLanguageCode } from '@/src/constants/supportedLanguages';
-import { seedHomeScreenListsCache } from '@/src/utils/preferencesCache';
+import { readDeviceLocale, resolveDeviceRegion } from '@/src/utils/newAccountDeviceDefaults';
 import {
-  cancelPendingReengagementNotification,
-  clearOnboardingProgress,
-  persistOnboardingProgress,
-  readOnboardingProgress,
-} from '@/src/utils/onboardingStepCache';
-import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
-import { useQueryClient } from '@tanstack/react-query';
+  discardUnclaimedOnboardingDraft,
+  readOnboardingDraft,
+  saveOnboardingDraft,
+} from '@/src/utils/onboardingDraft';
+import { cancelOnboardingReminder } from '@/src/utils/onboardingReminder';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,51 +51,35 @@ import MoviesStep from './MoviesStep';
 import ActorsStep from './ActorsStep';
 import AccentColorStep from './AccentColorStep';
 import NotificationPermissionStep from './NotificationPermissionStep';
-import OnboardingPaywallStep from './OnboardingPaywallStep';
-import PersonalizingScreen from './PersonalizingScreen';
 import WelcomeIntroScreen from './WelcomeIntroScreen';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 
-interface OnboardingContainerProps {
-  initialStepIndex?: number;
-}
-
-export default function OnboardingContainer({ initialStepIndex }: OnboardingContainerProps) {
+/**
+ * The first-launch questions, asked before sign-in. Nothing is saved to an account here: the
+ * answers wait on the phone (src/utils/onboardingDraft.ts) and go to the account the user
+ * creates next (src/services/onboardingSetup.ts). Region, language and accent color also apply
+ * to the app as they are picked.
+ */
+export default function OnboardingContainer() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user, completePersonalOnboarding } = useAuth();
+  const { completeOnboarding } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { setRegion } = useRegion();
   const { setAccentColor } = useAccentColor();
-  const { isPremium, isLoading: isPremiumLoading } = usePremium();
-  const queryClient = useQueryClient();
 
-  const [hasInteractedWithNotifications, setHasInteractedWithNotifications] = useState(false);
-
-  // If deep-linked with a step index, skip the welcome screen and start at that step.
-  // Targets greater than 7 are clamped to index 7 whenever hasInteractedWithNotifications is false.
-  const hasInitialStep =
-    initialStepIndex !== undefined &&
-    Number.isFinite(initialStepIndex) &&
-    initialStepIndex >= 0 &&
-    initialStepIndex < ONBOARDING_STEPS.length;
-
-  const initialTargetStep = hasInitialStep
-    ? initialStepIndex > 7 && !hasInteractedWithNotifications
-      ? 7
-      : initialStepIndex
-    : 0;
-
-  const [currentStepIndex, setCurrentStepIndex] = useState(initialTargetStep);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [selections, setSelections] = useState<OnboardingSelections>(() => ({
     ...EMPTY_ONBOARDING_SELECTIONS,
     language,
   }));
   const [selectedViaOther, setSelectedViaOther] = useState(false);
-  const [isPersonalizing, setIsPersonalizing] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(!hasInitialStep);
-  const saveOnboardingPromiseRef = useRef<Promise<void> | null>(null);
+  const [hasInteractedWithNotifications, setHasInteractedWithNotifications] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(true);
+  // Until the saved answers are read, nothing is shown or saved over them.
+  const [isRestored, setIsRestored] = useState(false);
+  const isFinishingRef = useRef(false);
 
   const progressWidth = useSharedValue(0);
 
@@ -101,162 +89,8 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
   const isFirstStep = currentStepIndex === 0;
   const isNotificationStep = currentStep?.id === 'notifications';
 
-  // Refs for live state and rehydration synchronization
-  const hasRehydratedRef = useRef(false);
-  const selectionsRef = useRef(selections);
-  const selectedViaOtherRef = useRef(selectedViaOther);
-  const hasInteractedWithNotificationsRef = useRef(false);
+  useOnboardingReengagement(currentStepIndex);
 
-  useEffect(() => {
-    selectionsRef.current = selections;
-    selectedViaOtherRef.current = selectedViaOther;
-    hasInteractedWithNotificationsRef.current = hasInteractedWithNotifications;
-  }, [selections, selectedViaOther, hasInteractedWithNotifications]);
-
-  // Re-engagement notification hook — schedules notification on background (reads live hasRehydratedRef)
-  useOnboardingReengagement(
-    currentStepIndex,
-    selections,
-    selectedViaOther,
-    hasRehydratedRef,
-    hasInteractedWithNotifications
-  );
-
-  // On mount, restore progress (step index + selections) from AsyncStorage before allowing any persist writes
-  useEffect(() => {
-    const userId = user?.uid;
-    if (!userId) {
-      hasRehydratedRef.current = true;
-      return;
-    }
-
-    let isCancelled = false;
-
-    void (async () => {
-      try {
-        const savedProgress = await readOnboardingProgress(userId);
-        if (!savedProgress || isCancelled) return;
-
-        if (savedProgress.selections) {
-          setSelections((prev) => ({
-            ...prev,
-            ...savedProgress.selections,
-          }));
-        }
-
-        if (typeof savedProgress.selectedViaOther === 'boolean') {
-          setSelectedViaOther(savedProgress.selectedViaOther);
-        }
-
-        let restoredHasInteractedWithNotifications = false;
-        if (typeof savedProgress.hasInteractedWithNotifications === 'boolean') {
-          restoredHasInteractedWithNotifications = savedProgress.hasInteractedWithNotifications;
-          setHasInteractedWithNotifications(savedProgress.hasInteractedWithNotifications);
-          hasInteractedWithNotificationsRef.current = savedProgress.hasInteractedWithNotifications;
-        } else if (typeof savedProgress.stepIndex === 'number' && savedProgress.stepIndex > 7) {
-          restoredHasInteractedWithNotifications = true;
-          setHasInteractedWithNotifications(true);
-          hasInteractedWithNotificationsRef.current = true;
-        }
-
-        // Target step index: use explicit deep-link param if present, otherwise restore saved index
-        const rawTargetStep = hasInitialStep ? initialStepIndex : savedProgress.stepIndex;
-        if (
-          rawTargetStep !== undefined &&
-          rawTargetStep > 0 &&
-          rawTargetStep < ONBOARDING_STEPS.length
-        ) {
-          const targetStep =
-            rawTargetStep > 7 && !restoredHasInteractedWithNotifications ? 7 : rawTargetStep;
-          setCurrentStepIndex(targetStep);
-          setShowWelcome(false);
-          updateProgress(targetStep);
-        }
-      } catch (error) {
-        console.warn('[OnboardingContainer] Failed to restore onboarding progress:', error);
-      } finally {
-        if (!isCancelled) {
-          hasRehydratedRef.current = true;
-        }
-      }
-    })();
-
-    return () => {
-      isCancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Persist combined onboarding progress (step index + selections) ON STEP TRANSITIONS ONLY
-  // Guarded so it never writes before rehydration completes on initial mount
-  useEffect(() => {
-    const userId = user?.uid;
-    if (!userId || !hasRehydratedRef.current || showWelcome || isPersonalizing) return;
-
-    void persistOnboardingProgress(userId, {
-      stepIndex: currentStepIndex,
-      selections: selectionsRef.current,
-      selectedViaOther: selectedViaOtherRef.current,
-      hasInteractedWithNotifications: hasInteractedWithNotificationsRef.current,
-    });
-  }, [currentStepIndex, user?.uid, showWelcome, isPersonalizing, hasInteractedWithNotifications]);
-  const paywallDisplayName = resolvePreferredDisplayName(
-    selections.displayName,
-    user?.displayName,
-    user?.email
-  );
-
-  // Determine accent color for UI (use selected or default)
-  const displayAccentColor = selections.accentColor || COLORS.primary;
-
-  // Exit-intent modal — only active on the first step. On later steps,
-  // the hardware back button navigates to the previous step instead.
-  const { isExitModalVisible, onContinue, onExit } = useOnboardingExitGuard({
-    screenName: 'personalized-onboarding',
-    enabled: isFirstStep && !showWelcome && !isPersonalizing,
-  });
-
-  // Hardware back button: navigate between steps on non-first steps (except paywall step).
-  // This runs separately from the exit guard (first step) and paywall exit guard (paywall step).
-  useEffect(() => {
-    const isPaywallStep = currentStep?.id === 'premium-paywall';
-    if (
-      Platform.OS !== 'android' ||
-      isFirstStep ||
-      isPaywallStep ||
-      showWelcome ||
-      isPersonalizing
-    ) {
-      return;
-    }
-
-    const handleBackPress = (): boolean => {
-      const prevIndex = currentStepIndex - 1;
-      setCurrentStepIndex(prevIndex);
-      // Update progress bar to match the new step
-      const pct = ((prevIndex + 1) / totalSteps) * 100;
-      progressWidth.value = withTiming(pct, { duration: 300 });
-      return true;
-    };
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
-    return () => subscription.remove();
-  }, [
-    currentStep?.id,
-    currentStepIndex,
-    isFirstStep,
-    isPersonalizing,
-    progressWidth,
-    showWelcome,
-    totalSteps,
-  ]);
-
-  // Animated progress bar style
-  const progressAnimStyle = useAnimatedStyle(() => ({
-    width: `${progressWidth.value}%`,
-  }));
-
-  // Update progress bar whenever step changes
   const updateProgress = useCallback(
     (stepIndex: number) => {
       const pct = ((stepIndex + 1) / totalSteps) * 100;
@@ -265,14 +99,115 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
     [progressWidth, totalSteps]
   );
 
+  // Reopen where the user left off, or start a first launch from the phone's region.
+  useEffect(() => {
+    let isCancelled = false;
+
+    void (async () => {
+      const draft = await readOnboardingDraft();
+      if (isCancelled) return;
+
+      if (draft && !draft.claimedBy) {
+        const savedIndex = ONBOARDING_STEPS.findIndex((step) => step.id === draft.stepId);
+        const stepIndex = Math.max(0, savedIndex);
+        setSelections((prev) => ({ ...prev, ...draft.selections }));
+        setSelectedViaOther(draft.selectedViaOther === true);
+        setHasInteractedWithNotifications(draft.hasAnsweredNotifications === true);
+        setCurrentStepIndex(stepIndex);
+        updateProgress(stepIndex);
+        setShowWelcome(false);
+      } else {
+        updateProgress(0);
+        const deviceRegion = resolveDeviceRegion(readDeviceLocale(), isSupportedRegionCode);
+        if (deviceRegion) {
+          setRegion(deviceRegion).catch((error) => {
+            console.warn('[OnboardingContainer] Could not apply the phone region:', error);
+          });
+        }
+      }
+      setIsRestored(true);
+    })();
+
+    return () => {
+      isCancelled = true;
+    };
+    // Runs once: later changes come from the user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep every answer as it is given, so closing the app at any point loses nothing.
+  useEffect(() => {
+    if (!isRestored || showWelcome || !currentStep || isFinishingRef.current) return;
+
+    saveOnboardingDraft({
+      status: 'in-progress',
+      stepId: currentStep.id,
+      selections,
+      selectedViaOther,
+      hasAnsweredNotifications: hasInteractedWithNotifications,
+      hasPicks: hasOnboardingPicks(selections),
+    }).catch((error) => {
+      console.warn('[OnboardingContainer] Could not keep the answers:', error);
+    });
+  }, [
+    currentStep,
+    hasInteractedWithNotifications,
+    isRestored,
+    selectedViaOther,
+    selections,
+    showWelcome,
+  ]);
+
+  // Determine accent color for UI (use selected or default)
+  const displayAccentColor = selections.accentColor || COLORS.primary;
+
+  // Exit-intent modal — only active on the first step. On later steps,
+  // the hardware back button navigates to the previous step instead.
+  const { isExitModalVisible, onContinue, onExit } = useOnboardingExitGuard({
+    screenName: 'personalized-onboarding',
+    enabled: isFirstStep && !showWelcome,
+  });
+
+  // Hardware back button: navigate between steps on non-first steps . The first
+  // step has the exit guard above.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || isFirstStep || showWelcome) {
+      return;
+    }
+
+    const handleBackPress = (): boolean => {
+      const prevIndex = currentStepIndex - 1;
+      setCurrentStepIndex(prevIndex);
+      updateProgress(prevIndex);
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
+    return () => subscription.remove();
+  }, [currentStepIndex, isFirstStep, showWelcome, updateProgress]);
+
+  // Animated progress bar style
+  const progressAnimStyle = useAnimatedStyle(() => ({
+    width: `${progressWidth.value}%`,
+  }));
+
   const handleRegionSelect = useCallback(
     (regionCode: string, options?: { viaOther?: boolean }) => {
-      setSelections((prev) => ({ ...prev, region: regionCode }));
+      // Services differ by region, so services picked for another one no longer apply.
+      setSelections((prev) => ({
+        ...prev,
+        region: regionCode,
+        streamingProviderIds: prev.region === regionCode ? prev.streamingProviderIds : [],
+      }));
       setSelectedViaOther(Boolean(options?.viaOther));
       setRegion(regionCode);
     },
     [setRegion]
   );
+
+  const handleStreamingProvidersSelect = useCallback((providerIds: number[]) => {
+    setSelections((prev) => ({ ...prev, streamingProviderIds: providerIds }));
+  }, []);
 
   const handleListsSelect = useCallback((lists: HomeScreenListItem[]) => {
     setSelections((prev) => ({ ...prev, homeScreenLists: lists }));
@@ -314,13 +249,77 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
     setSelections((prev) => ({ ...prev, selectedTVGenreIds: genreIds }));
   }, []);
 
+  const handleFinish = useCallback(async () => {
+    if (isFinishingRef.current || !currentStep) return;
+    isFinishingRef.current = true;
+
+    try {
+      await saveOnboardingDraft({
+        status: 'completed',
+        stepId: currentStep.id,
+        selections: {
+          ...selections,
+          // Skipped: the account starts from the phone's region.
+          region:
+            selections.region ?? resolveDeviceRegion(readDeviceLocale(), isSupportedRegionCode),
+        },
+        selectedViaOther,
+        hasAnsweredNotifications: hasInteractedWithNotifications,
+        hasPicks: hasOnboardingPicks(selections),
+      });
+      await completeOnboarding();
+    } catch (error) {
+      console.error('[OnboardingContainer] Could not finish onboarding:', error);
+      isFinishingRef.current = false;
+      Alert.alert(t('common.error'), t('errors.generic'));
+      return;
+    }
+
+    void cancelOnboardingReminder();
+    void trackOnboardingComplete({
+      language: selections.language,
+      region: selections.region ?? 'unknown',
+      favoriteMovieGenreCount: selections.selectedGenreIds.length,
+      favoriteTVGenreCount: selections.selectedTVGenreIds.length,
+      favoriteShowCount: selections.selectedTVShows.length,
+    });
+    router.replace('/(auth)/sign-in');
+  }, [
+    completeOnboarding,
+    currentStep,
+    hasInteractedWithNotifications,
+    router,
+    selectedViaOther,
+    selections,
+    t,
+  ]);
+
+  const handleExistingAccount = useCallback(async () => {
+    if (isFinishingRef.current) return;
+    isFinishingRef.current = true;
+
+    try {
+      await discardUnclaimedOnboardingDraft();
+      await completeOnboarding();
+    } catch (error) {
+      console.error('[OnboardingContainer] Could not skip onboarding:', error);
+      isFinishingRef.current = false;
+      Alert.alert(t('common.error'), t('errors.generic'));
+      return;
+    }
+
+    void cancelOnboardingReminder();
+    void trackOnboardingAccount({ action: 'existing_account' });
+    router.replace('/(auth)/sign-in');
+  }, [completeOnboarding, router, t]);
+
   const handleNext = useCallback(() => {
     if (currentStep?.id === 'accent-color' && selections.accentColor) {
       setAccentColor(selections.accentColor);
     }
 
     if (isLastStep) {
-      setIsPersonalizing(true);
+      void handleFinish();
       return;
     }
 
@@ -338,6 +337,7 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
   }, [
     currentStep?.id,
     currentStepIndex,
+    handleFinish,
     isLastStep,
     selections.accentColor,
     setAccentColor,
@@ -357,83 +357,17 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
 
   const handleNotificationPermissionGranted = useCallback(() => {
     setHasInteractedWithNotifications(true);
-    hasInteractedWithNotificationsRef.current = true;
     handleNext();
   }, [handleNext]);
 
-  const handleSaveOnboarding = useCallback(() => {
-    if (saveOnboardingPromiseRef.current) {
-      return saveOnboardingPromiseRef.current;
-    }
-
-    const savePromise = onboardingService.saveOnboarding(selections).catch((error) => {
-      saveOnboardingPromiseRef.current = null;
-      throw error;
-    });
-    saveOnboardingPromiseRef.current = savePromise;
-
-    return savePromise;
-  }, [selections]);
-
-  const handlePersonalizingDone = useCallback(async () => {
-    try {
-      await handleSaveOnboarding();
-    } catch (error) {
-      console.error('[OnboardingContainer] Onboarding save failed:', error);
-      Alert.alert(t('common.error'), t('errors.generic'));
-      return;
-    }
-
-    seedHomeScreenListsCache(queryClient, user?.uid, selections.homeScreenLists);
-
-    // Clear persisted onboarding progress and cancel any pending notification since onboarding is complete
-    if (user?.uid) {
-      void clearOnboardingProgress(user.uid);
-    }
-    void cancelPendingReengagementNotification();
-
-    try {
-      await completePersonalOnboarding();
-      void trackOnboardingComplete({
-        language: selections.language,
-        region: selections.region ?? 'unknown',
-        favoriteMovieGenreCount: selections.selectedGenreIds?.length ?? 0,
-        favoriteTVGenreCount: selections.selectedTVGenreIds?.length ?? 0,
-        favoriteShowCount: selections.selectedTVShows?.length ?? 0,
-      });
-      router.replace('/(tabs)/home' as any);
-    } catch (e) {
-      console.error('[OnboardingContainer] Personal onboarding completion failed:', e);
-      Alert.alert(t('common.error'), t('errors.generic'));
-    }
-  }, [
-    completePersonalOnboarding,
-    handleSaveOnboarding,
-    queryClient,
-    router,
-    selections.homeScreenLists,
-    selections.language,
-    selections.region,
-    selections.selectedGenreIds,
-    selections.selectedTVGenreIds,
-    selections.selectedTVShows,
-    t,
-    user?.uid,
-  ]);
-
-  // Initialize progress on first render
-  React.useEffect(() => {
-    updateProgress(0);
-  }, [updateProgress]);
-
-  React.useEffect(() => {
+  useEffect(() => {
     setSelections((prev) => (prev.language === language ? prev : { ...prev, language }));
   }, [language]);
 
   // Track initial step view once welcome intro is dismissed / on initial entry
   const hasTrackedInitialStepRef = useRef(false);
   useEffect(() => {
-    if (!showWelcome && !isPersonalizing && !hasTrackedInitialStepRef.current) {
+    if (isRestored && !showWelcome && !hasTrackedInitialStepRef.current) {
       hasTrackedInitialStepRef.current = true;
       const initialStep = ONBOARDING_STEPS[currentStepIndex];
       if (initialStep) {
@@ -443,7 +377,7 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
         });
       }
     }
-  }, [currentStepIndex, isPersonalizing, showWelcome]);
+  }, [currentStepIndex, isRestored, showWelcome]);
 
   // Check if there's a meaningful selection for the current step
   const hasSelection = useMemo(() => {
@@ -453,7 +387,7 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
       case 'display-name':
         return true; // Allow continuing even with empty name (fallback to Auth name)
       case 'streaming-providers':
-        return true; // Always allow continuing — this step is purely aesthetic
+        return true; // Always allow continuing: having no service is a valid answer
       case 'favorite-lists':
         return selections.homeScreenLists.length > 0;
       case 'languages':
@@ -477,29 +411,17 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
     }
   }, [currentStep?.id, hasInteractedWithNotifications, selections]);
 
-  React.useEffect(() => {
-    if (
-      !isPersonalizing &&
-      !isPremiumLoading &&
-      currentStep?.id === 'premium-paywall' &&
-      isPremium
-    ) {
-      setIsPersonalizing(true);
-    }
-  }, [currentStep?.id, isPersonalizing, isPremium, isPremiumLoading]);
+  if (!isRestored) {
+    return <View style={styles.container} />;
+  }
 
   if (showWelcome) {
-    return <WelcomeIntroScreen onComplete={() => setShowWelcome(false)} />;
-  }
-
-  if (isPersonalizing) {
     return (
-      <PersonalizingScreen onComplete={handleSaveOnboarding} onDone={handlePersonalizingDone} />
+      <WelcomeIntroScreen
+        onComplete={() => setShowWelcome(false)}
+        onExistingAccount={handleExistingAccount}
+      />
     );
-  }
-
-  if (currentStep?.id === 'premium-paywall') {
-    return <OnboardingPaywallStep displayName={paywallDisplayName} onClose={handleNext} />;
   }
 
   const renderStep = () => {
@@ -520,7 +442,12 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
           />
         );
       case 'streaming-providers':
-        return <StreamingProvidersStep />;
+        return (
+          <StreamingProvidersStep
+            selectedProviderIds={selections.streamingProviderIds}
+            onSelect={handleStreamingProvidersSelect}
+          />
+        );
       case 'favorite-lists':
         return (
           <FavoriteListsStep
@@ -553,6 +480,7 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
             selectedShows={selections.selectedTVShows}
             onSelect={handleTVShowsSelect}
             genreIds={selections.selectedTVGenreIds}
+            providerIds={selections.streamingProviderIds}
           />
         );
       case 'movies':
@@ -561,6 +489,7 @@ export default function OnboardingContainer({ initialStepIndex }: OnboardingCont
             selectedMovies={selections.selectedMovies}
             onSelect={handleMoviesSelect}
             genreIds={selections.selectedGenreIds}
+            providerIds={selections.streamingProviderIds}
           />
         );
       case 'actors':

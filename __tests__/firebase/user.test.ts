@@ -9,8 +9,14 @@ jest.mock('@/src/services/reverseTrialOnboarding', () => ({
   shouldSkipPersonalOnboarding: (...args: unknown[]) => mockShouldSkipPersonalOnboarding(...args),
 }));
 const mockTrackReverseTrial = jest.fn();
+const mockTrackOnboardingAccount = jest.fn();
 jest.mock('@/src/services/analytics', () => ({
   trackReverseTrial: (...args: unknown[]) => mockTrackReverseTrial(...args),
+  trackOnboardingAccount: (...args: unknown[]) => mockTrackOnboardingAccount(...args),
+}));
+const mockClaimOnboardingDraft = jest.fn();
+jest.mock('@/src/utils/onboardingDraft', () => ({
+  claimOnboardingDraft: (...args: unknown[]) => mockClaimOnboardingDraft(...args),
 }));
 jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
   markNewAccountNeedsDeviceDefaults: (...args: unknown[]) =>
@@ -30,6 +36,7 @@ describe('createUserDocument', () => {
     mockServerTimestamp.mockReturnValue('__serverTimestamp__');
     mockUpdateProfile.mockResolvedValue(undefined);
     mockShouldSkipPersonalOnboarding.mockResolvedValue(false);
+    mockClaimOnboardingDraft.mockResolvedValue(null);
     mockMarkNewAccountNeedsDeviceDefaults.mockResolvedValue(undefined);
   });
 
@@ -55,7 +62,7 @@ describe('createUserDocument', () => {
     expect(mockTrackReverseTrial).toHaveBeenCalledWith({ action: 'started' });
   });
 
-  it('leaves new accounts to onboarding while the reverse trial is off', async () => {
+  it('leaves new accounts to the paywall while the reverse trial is off', async () => {
     mockGetDoc.mockResolvedValue({ exists: () => false });
 
     await createUserDocument({
@@ -69,8 +76,30 @@ describe('createUserDocument', () => {
       'user-ref',
       expect.objectContaining({ hasCompletedPersonalOnboarding: false })
     );
-    expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
+    // Without onboarding answers it starts from the phone's region and language either way.
+    expect(mockMarkNewAccountNeedsDeviceDefaults).toHaveBeenCalledWith('uid-off');
     expect(mockTrackReverseTrial).not.toHaveBeenCalled();
+  });
+
+  it('claims the onboarding answers for a new account before creating its document', async () => {
+    mockClaimOnboardingDraft.mockResolvedValue({ claimedBy: 'uid-answers' });
+    mockGetDoc.mockResolvedValue({ exists: () => false });
+
+    await createUserDocument({ uid: 'uid-answers', displayName: 'A', email: 'a@b.c' } as any);
+
+    expect(mockClaimOnboardingDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSetDoc.mock.invocationCallOrder[0]
+    );
+    expect(mockTrackOnboardingAccount).toHaveBeenCalledWith({ action: 'account_created' });
+    // The phone's region and language must not replace the answers.
+    expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
+  });
+
+  it('shares one run between callers at sign-in', async () => {
+    mockGetDoc.mockResolvedValue({ exists: () => false });
+    const user = { uid: 'uid-shared', displayName: 'A', email: 'a@b.c' } as any;
+    await Promise.all([createUserDocument(user), createUserDocument(user)]);
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
   });
 
   it('never changes onboarding for an existing account', async () => {
@@ -87,6 +116,7 @@ describe('createUserDocument', () => {
     } as any);
 
     expect(mockShouldSkipPersonalOnboarding).not.toHaveBeenCalled();
+    expect(mockClaimOnboardingDraft).not.toHaveBeenCalled();
     expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
   });
 

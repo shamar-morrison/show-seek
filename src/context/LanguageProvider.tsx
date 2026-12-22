@@ -25,6 +25,8 @@ import {
   setStoredLanguage,
   syncLanguageToFirebase,
 } from '@/src/utils/languageStorage';
+import { readDeviceLocale, resolveDeviceContentLanguage } from '@/src/utils/newAccountDeviceDefaults';
+import { readOnboardingDraft } from '@/src/utils/onboardingDraft';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
@@ -43,12 +45,27 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
+/**
+ * The language while nobody is signed in: the one picked in the onboarding answers waiting on
+ * this phone, else the phone's own on a first launch, else the default.
+ */
+async function resolveSignedOutLanguage(isFirstLaunch: boolean): Promise<SupportedLanguageCode> {
+  const draft = await readOnboardingDraft();
+  const draftLanguage = draft && !draft.claimedBy ? draft.selections.language : null;
+  if (draftLanguage && isSupportedLanguageCode(draftLanguage)) {
+    return draftLanguage;
+  }
+  return (
+    (isFirstLaunch ? resolveDeviceContentLanguage(readDeviceLocale()) : null) ?? DEFAULT_LANGUAGE
+  );
+}
+
 interface LanguageProviderProps {
   children: React.ReactNode;
 }
 
 export function LanguageProvider({ children }: LanguageProviderProps) {
-  const { user, loading } = useAuth();
+  const { user, loading, hasCompletedOnboarding } = useAuth();
   const queryClient = useQueryClient();
 
   const [language, setLanguageState] = useState<SupportedLanguageCode>(DEFAULT_LANGUAGE);
@@ -122,7 +139,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   useEffect(() => {
     let isActive = true;
 
-    if (loading) {
+    // Signed out, the language depends on whether this is a first launch, so wait to know.
+    if (loading || (!authenticatedUserId && hasCompletedOnboarding === null)) {
       return () => {
         isActive = false;
       };
@@ -159,7 +177,12 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
             });
           }
         } else {
-          await applyLanguageLocally(DEFAULT_LANGUAGE, {
+          const signedOutLanguage = await resolveSignedOutLanguage(hasCompletedOnboarding === false);
+          // Someone may have signed in while the saved answers were being read.
+          if (authenticatedUserIdRef.current) {
+            return;
+          }
+          await applyLanguageLocally(signedOutLanguage, {
             force: true,
             persistToStorage: true,
             resetLanguageQueries: !isFirstResolvedAuthState,
@@ -193,7 +216,13 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     return () => {
       isActive = false;
     };
-  }, [applyLanguageLocally, authenticatedUserId, isLanguageReady, loading]);
+  }, [
+    applyLanguageLocally,
+    authenticatedUserId,
+    hasCompletedOnboarding,
+    isLanguageReady,
+    loading,
+  ]);
 
   useEffect(() => {
     let isActive = true;

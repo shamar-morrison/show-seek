@@ -1,9 +1,9 @@
-import { getImageUrl, TMDB_IMAGE_SIZES, tmdbApi, type Movie } from '@/src/api/tmdb';
+import { getImageUrl, TMDB_IMAGE_SIZES, type Movie } from '@/src/api/tmdb';
 import { MediaImage } from '@/src/components/ui/MediaImage';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import { useOnboardingMovies } from '@/src/hooks/useOnboardingTitles';
 import { FlashList } from '@shopify/flash-list';
-import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { Tick02Icon } from '@hugeicons/core-free-icons';
@@ -16,57 +16,19 @@ interface MoviesStepProps {
   selectedMovies: Movie[];
   onSelect: (movies: Movie[]) => void;
   genreIds?: number[];
+  providerIds?: number[];
 }
 
-export default function MoviesStep({ selectedMovies, onSelect, genreIds }: MoviesStepProps) {
+export default function MoviesStep({
+  selectedMovies,
+  onSelect,
+  genreIds,
+  providerIds,
+}: MoviesStepProps) {
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
 
-  const currentYear = new Date().getFullYear();
-  // Use pipe-separated IDs for OR logic — movies matching ANY selected genre
-  const genreFilter = genreIds && genreIds.length > 0 ? genreIds.join('|') : undefined;
-
-  const thisYearQuery = useQuery({
-    queryKey: ['onboarding', 'discoverMovies', currentYear, genreFilter],
-    queryFn: () =>
-      tmdbApi.discoverMovies({ year: currentYear, sortBy: 'popularity.desc', genre: genreFilter }),
-    staleTime: 1000 * 60 * 30,
-  });
-
-  const lastYearQuery = useQuery({
-    queryKey: ['onboarding', 'discoverMovies', currentYear - 1, genreFilter],
-    queryFn: () =>
-      tmdbApi.discoverMovies({
-        year: currentYear - 1,
-        sortBy: 'popularity.desc',
-        genre: genreFilter,
-      }),
-    staleTime: 1000 * 60 * 60, // 1 hour
-  });
-
-  const isLoading = thisYearQuery.isLoading || lastYearQuery.isLoading;
-
-  // Merge and shuffle results from both years
-  const movies = useMemo(() => {
-    const thisYear = thisYearQuery.data?.results ?? [];
-    const lastYear = lastYearQuery.data?.results ?? [];
-
-    // Take top items from each and interleave
-    const merged: Movie[] = [];
-    const maxItems = Math.max(thisYear.length, lastYear.length);
-    for (let i = 0; i < maxItems; i++) {
-      if (i < thisYear.length) merged.push(thisYear[i]);
-      if (i < lastYear.length) merged.push(lastYear[i]);
-    }
-
-    // Deduplicate by id
-    const seen = new Set<number>();
-    return merged.filter((m) => {
-      if (seen.has(m.id)) return false;
-      seen.add(m.id);
-      return true;
-    });
-  }, [thisYearQuery.data, lastYearQuery.data]);
+  const { movies, isLoading } = useOnboardingMovies({ genreIds, providerIds });
 
   const selectedIds = useMemo(() => new Set(selectedMovies.map((m) => m.id)), [selectedMovies]);
 

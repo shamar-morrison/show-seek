@@ -806,4 +806,100 @@ describe('AuthProvider', () => {
       expect(mockMarkPersonalOnboardingSkipped).not.toHaveBeenCalled();
     });
   });
+
+  describe('onboarding answers given before sign-in', () => {
+    const storage = new Map<string, string>();
+    const seedDraft = (changes: Record<string, unknown> = {}) =>
+      storage.set(
+        'onboardingDraft',
+        JSON.stringify({
+          status: 'completed',
+          stepId: 'accent-color',
+          selections: { language: 'en-US' },
+          hasPicks: true,
+          ...changes,
+        })
+      );
+    const readDraft = () => JSON.parse(storage.get('onboardingDraft') ?? 'null');
+    const signIn = async (user: Record<string, unknown> = {}) => {
+      mockCurrentUser = { uid: 'user-1', isAnonymous: false, ...user };
+      const hook = renderHook(() => useAuth(), { wrapper });
+      await act(async () => {
+        capturedAuthCallback?.(mockCurrentUser);
+      });
+      await waitFor(() => expect(hook.result.current.loading).toBe(false));
+      return hook;
+    };
+
+    beforeEach(() => {
+      storage.clear();
+      (AsyncStorage.getItem as jest.Mock).mockImplementation(
+        async (key: string) => storage.get(key) ?? null
+      );
+      (AsyncStorage.setItem as jest.Mock).mockImplementation(async (key: string, value: string) => {
+        storage.set(key, value);
+      });
+      (AsyncStorage.removeItem as jest.Mock).mockImplementation(async (key: string) => {
+        storage.delete(key);
+      });
+      mockShouldSkipPersonalOnboarding.mockResolvedValue(true);
+      seedDraft();
+    });
+
+    it('go to a new account, which then needs the setup screen', async () => {
+      (getDoc as jest.Mock).mockResolvedValue({ data: () => undefined });
+      const { result } = await signIn();
+
+      expect(readDraft().claimedBy).toBe('user-1');
+      expect(result.current.needsOnboardingSetup).toBe(true);
+
+      act(() => result.current.finishOnboardingSetup());
+      expect(result.current.needsOnboardingSetup).toBe(false);
+    });
+
+    it('are kept when the new account document was created first', async () => {
+      seedDraft({ claimedBy: 'user-1' });
+      const { result } = await signIn();
+      expect(result.current.needsOnboardingSetup).toBe(true);
+    });
+
+    it('are discarded when signing in to an existing account', async () => {
+      const { result } = await signIn();
+      expect(readDraft()).toBeNull();
+      expect(result.current.needsOnboardingSetup).toBe(false);
+    });
+
+    it('keep waiting while the user is a guest', async () => {
+      const { result } = await signIn({ isAnonymous: true });
+      expect(readDraft()).toEqual(expect.objectContaining({ status: 'completed' }));
+      expect(readDraft().claimedBy).toBeUndefined();
+      expect(result.current.needsOnboardingSetup).toBe(false);
+    });
+
+    it('do not reopen the setup screen after a first try, or for another account', async () => {
+      seedDraft({ claimedBy: 'user-1', saveAttempts: 1 });
+      expect((await signIn()).result.current.needsOnboardingSetup).toBe(false);
+
+      seedDraft({ claimedBy: 'someone-else' });
+      expect((await signIn()).result.current.needsOnboardingSetup).toBe(false);
+      expect(readDraft().claimedBy).toBe('someone-else');
+    });
+
+    it('hold the app back until it is known whether the account is new', async () => {
+      // Creating an account with email caches "not completed", which alone would open the app.
+      storage.set('hasCompletedPersonalOnboarding:user-1', 'false');
+      let resolveDoc!: (value: unknown) => void;
+      (getDoc as jest.Mock).mockReturnValue(new Promise((resolve) => (resolveDoc = resolve)));
+      mockCurrentUser = { uid: 'user-1', isAnonymous: false };
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await act(async () => {
+        capturedAuthCallback?.(mockCurrentUser);
+      });
+      expect(result.current.loading).toBe(true);
+
+      await act(async () => resolveDoc({ data: () => undefined }));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.needsOnboardingSetup).toBe(true);
+    });
+  });
 });

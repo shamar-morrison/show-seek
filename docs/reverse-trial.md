@@ -1,6 +1,7 @@
 # Reverse trial (7 days of Premium for new accounts)
 
-New accounts skip the personalized onboarding and its paywall, and get full Premium for 7 days.
+New accounts skip the paywall and get full Premium for 7 days. The onboarding questions come
+before sign-in whether the trial is on or off (see [onboarding.md](onboarding.md)).
 After that the Premium locks come back and they keep using the free tier until they subscribe.
 It can be switched off at any time to go back to the hard paywall.
 
@@ -39,12 +40,11 @@ and Cloud Functions (`functions/src/reverseTrialAccess.ts`).
 
 |                                     | Switch on                               | Switch off                                  |
 | ----------------------------------- | --------------------------------------- | ------------------------------------------- |
-| After sign-in                       | Straight into the app; region and content language from the phone | Personalized onboarding with the hard paywall |
+| After sign-in                       | Onboarding answers are saved, then Home | Onboarding answers are saved, then the hard paywall |
 | Google Play monthly free trial      | Hidden; purchases buy the base plan     | Back, except for accounts that already had the reverse trial |
 | Trials already running              | Continue                                | Continue to the end of their 7 days         |
 
-Switching it on also marks anyone who hasn't finished onboarding as onboarded (they skip it
-without a trial), so switching off later never sends a mid-trial user to the hard paywall.
+Switching it on also marks anyone who hasn't passed the paywall as past it (without a trial), so switching off later never sends a mid-trial user to the hard paywall.
 
 ## During and after the trial
 

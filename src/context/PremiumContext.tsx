@@ -89,7 +89,7 @@ interface PremiumState {
   isPaidPremium: boolean;
   /** The 7-day reverse trial for this account (see functions/src/shared/reverseTrial.ts). */
   reverseTrial: ReverseTrialState;
-  /** The reverse trial is switched on now, so new sign-ups skip the onboarding paywall. */
+  /** The reverse trial is switched on now, so new sign-ups skip the paywall after sign-in. */
   isReverseTrialSwitchedOn: boolean;
   /** The switch has been read (or recalled) for this launch. */
   isReverseTrialConfigReady: boolean;

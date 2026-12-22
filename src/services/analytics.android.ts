@@ -24,6 +24,7 @@ import {
   type TrackCreateReminderParams,
   type TrackSaveRatingParams,
   type TrackAuthInteractionParams,
+  type TrackOnboardingAccountParams,
   type TrackOnboardingStepViewParams,
   type TrackPaywallInteractionParams,
   type TrackReverseTrialParams,
@@ -62,6 +63,7 @@ export type {
   AnalyticsAuthOption,
   PaywallInteractionAction,
   TrackAuthInteractionParams,
+  TrackOnboardingAccountParams,
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
   ReverseTrialAction,
@@ -395,20 +397,6 @@ export const trackOnboardingReengagementScheduled = async ({
   );
 };
 
-export const trackOnboardingReengagementCancelled = async ({
-  stepIndex,
-  stepId,
-}: OnboardingReengagementParams): Promise<void> => {
-  await trackNamedEvent(
-    'onboarding_reengagement_cancelled',
-    'onboarding_reengagement_cancelled',
-    {
-      step_index: stepIndex,
-      step_id: stepId,
-    }
-  );
-};
-
 export const trackOnboardingReengagementTapped = async ({
   stepIndex,
   stepId,
@@ -503,3 +491,9 @@ export const trackReverseTrial = async ({ action }: TrackReverseTrialParams): Pr
   await trackNamedEvent('reverse_trial', 'reverse_trial', { trial_action: action });
 };
 
+
+export const trackOnboardingAccount = async ({
+  action,
+}: TrackOnboardingAccountParams): Promise<void> => {
+  await trackNamedEvent('onboarding_account', 'onboarding_account', { onboarding_action: action });
+};

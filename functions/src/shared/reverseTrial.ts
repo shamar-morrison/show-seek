@@ -12,8 +12,8 @@
  *   disabledFrom — when it was switched off again (absent/null = still on).
  * An account gets the trial when its user document was created inside that window, so
  * switching off later never takes Premium away from a trial already running.
- * While the switch is off, new sign-ups get the personalized onboarding with the hard
- * paywall and the Google Play monthly free trial, exactly as before the reverse trial.
+ * While the switch is off, new sign-ups get the hard paywall after signing in and the Google
+ * Play monthly free trial. The onboarding questions come before sign-in either way.
  */
 
 export const REVERSE_TRIAL_DAYS = 7;
@@ -130,8 +130,8 @@ export function isReverseTrialWindowOpenAt(config: ReverseTrialConfig, atMs: num
 }
 
 /**
- * Whether the reverse trial is switched on right now: new sign-ups skip the onboarding and
- * paywall, and the Google Play monthly free trial is hidden.
+ * Whether the reverse trial is switched on right now: new sign-ups skip the paywall, and the
+ * Google Play monthly free trial is hidden.
  */
 export function isReverseTrialSwitchedOn(config: ReverseTrialConfig, nowMs: number): boolean {
   return isReverseTrialWindowOpenAt(config, nowMs);

@@ -102,6 +102,8 @@
     "welcomeBack": "Welcome Back",
     "welcome": "Welcome",
     "signInToContinue": "Sign in to continue",
+    "finishSetupTitle": "You're almost there",
+    "finishSetupSubtitle": "Sign in to save your picks and see your personalized home screen.",
     "legacyEmailSignIn": "Legacy sign in for existing email/password accounts",
     "signUpToGetStarted": "Sign up to get started",
     "emailRequired": "Email is required",
@@ -1476,26 +1478,6 @@
     "okLetsGo": "Ok let's go",
     "notNowKeepLooking": "Not now I'll keep looking"
   },
-  "onboarding": {
-    "welcome": "Welcome to ShowSeek",
-    "welcomeDescription": "Your ultimate companion for movies and TV shows",
-    "discoverTitle": "Discover",
-    "discoverDescription": "Find your next favorite movie or TV show",
-    "trackTitle": "Track",
-    "trackDescription": "Keep track of what you've watched and want to watch",
-    "organizeTitle": "Organize",
-    "organizeDescription": "Create lists and organize your entertainment",
-    "remindTitle": "Never Miss",
-    "remindDescription": "Get notified when new releases are available",
-    "calendarTitle": "Never miss a release",
-    "calendarDescription": "Track upcoming episodes and movies with reminders.",
-    "shuffleTitle": "Can't decide? Shuffle it.",
-    "shuffleDescription": "Instantly pick something from your watchlist.",
-    "moodTitle": "Match your mood",
-    "moodDescription": "Get recommendations based on how you feel.",
-    "previewUnavailable": "Preview unavailable",
-    "getStarted": "Get Started"
-  },
   "exitIntent": {
     "variantA": {
       "headline": "You're almost there!",
@@ -1537,6 +1519,7 @@
     "welcomePrefix": "Welcome to ",
     "welcomeAppName": "ShowSeek",
     "welcomeSubtitle": "Let's customize your experience",
+    "alreadyHaveAccount": "I already have an account",
     "regionTitle": "Where are you from?",
     "regionSubtitle": "This helps us show you content available in your area.",
     "otherRegion": "Other",
@@ -1570,6 +1553,8 @@
     "notificationsTitle": "Never miss a release",
     "notificationsSubtitle": "Get notified when your favorite movies hit theaters and new episodes drop.",
     "notificationsEnable": "Enable Notifications",
+    "reminderTitle": "Your watchlist is waiting 🎬",
+    "reminderBody": "Finish setup in under a minute and get personalized picks just for you.",
     "personalizing": {
       "title": "Setting things up for you...",
       "curatingLists": "Curating your lists...",

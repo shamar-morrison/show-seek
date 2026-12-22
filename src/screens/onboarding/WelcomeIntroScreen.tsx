@@ -16,6 +16,8 @@ import Animated, {
 
 interface WelcomeIntroScreenProps {
   onComplete: () => void;
+  /** Skip the questions and go straight to sign-in. */
+  onExistingAccount: () => void;
 }
 
 const POPCORN_DURATION = 500;
@@ -26,7 +28,10 @@ const SUBTITLE_DURATION = 600;
 const BUTTON_DELAY = SUBTITLE_DELAY + 450;
 const BUTTON_DURATION = 500;
 
-export default function WelcomeIntroScreen({ onComplete }: WelcomeIntroScreenProps) {
+export default function WelcomeIntroScreen({
+  onComplete,
+  onExistingAccount,
+}: WelcomeIntroScreenProps) {
   const { t } = useTranslation();
 
   const popcornOpacity = useSharedValue(0);
@@ -130,6 +135,15 @@ export default function WelcomeIntroScreen({ onComplete }: WelcomeIntroScreenPro
             <Text style={styles.buttonText}>{t('personalOnboarding.letsGo')}</Text>
             <AppIcon icon={ArrowRight01Icon} size={20} color={COLORS.white} />
           </Pressable>
+          <Pressable
+            style={styles.existingAccountButton}
+            onPress={onExistingAccount}
+            accessibilityRole="button"
+          >
+            <Text style={styles.existingAccountText}>
+              {t('personalOnboarding.alreadyHaveAccount')}
+            </Text>
+          </Pressable>
         </Animated.View>
       </View>
     </View>
@@ -202,5 +216,17 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: FONT_SIZE.m,
     fontFamily: FONT_FAMILY.bold,
+  },
+  existingAccountButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    marginTop: SPACING.s,
+  },
+  existingAccountText: {
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZE.m,
+    fontFamily: FONT_FAMILY.semiBold,
+    textAlign: 'center',
   },
 });

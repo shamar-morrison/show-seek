@@ -4,9 +4,10 @@
 
 import { db } from '@/src/firebase/config';
 import { getCachedUserDocument, mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
-import { trackReverseTrial } from '@/src/services/analytics';
+import { trackOnboardingAccount, trackReverseTrial } from '@/src/services/analytics';
 import { shouldSkipPersonalOnboarding } from '@/src/services/reverseTrialOnboarding';
 import { markNewAccountNeedsDeviceDefaults } from '@/src/utils/newAccountDeviceDefaults';
+import { claimOnboardingDraft } from '@/src/utils/onboardingDraft';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { updateProfile, User } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -32,17 +33,33 @@ function normalizePhotoURL(photoURL: string | null): string | null {
   return photoURL ?? null;
 }
 
+const inFlightCreates = new Map<string, Promise<void>>();
+
 /**
  * Create or update a user document in Firestore
- * Idempotent - safe to call on every sign-in
+ * Idempotent - safe to call on every sign-in. Signing in calls it from several places at once
+ * (the sign-in screen, PremiumContext, the onboarding setup), which share one run.
  *
  * @param user - Firebase Auth User object
  */
-export async function createUserDocument(user: User): Promise<void> {
+export function createUserDocument(user: User): Promise<void> {
   if (!user || user.isAnonymous) {
-    return;
+    return Promise.resolve();
   }
 
+  const current = inFlightCreates.get(user.uid);
+  if (current) {
+    return current;
+  }
+
+  const next = createOrUpdateUserDocument(user).finally(() => {
+    inFlightCreates.delete(user.uid);
+  });
+  inFlightCreates.set(user.uid, next);
+  return next;
+}
+
+async function createOrUpdateUserDocument(user: User): Promise<void> {
   const userRef = doc(db, 'users', user.uid);
   const normalizedEmail = normalizeEmail(user.email);
   const resolvedAuthDisplayName = resolvePreferredDisplayName(
@@ -87,22 +104,30 @@ export async function createUserDocument(user: User): Promise<void> {
         mergeUserDocumentCache(user.uid, updates as Record<string, unknown>);
       }
     } else {
-      // Create new document. While the reverse trial is switched on, new accounts skip the
-      // personalized onboarding and start from the phone's region and language instead.
-      const skipsOnboarding = await shouldSkipPersonalOnboarding();
+      // Create new document. A new account takes the onboarding answers given on this phone
+      // before signing in (src/services/onboardingSetup.ts saves them). Claimed before the
+      // document exists, so an existing document without a claim always means an older account.
+      const answers = await claimOnboardingDraft(user.uid);
+      // While the reverse trial is switched on, new accounts skip the paywall after sign-in.
+      const skipsPaywall = await shouldSkipPersonalOnboarding();
       const userData: UserDocument = {
         uid: user.uid,
         displayName: normalizedDisplayName,
         email: normalizedEmail,
         photoURL: normalizedPhotoURL,
         createdAt: serverTimestamp(),
-        hasCompletedPersonalOnboarding: skipsOnboarding,
+        hasCompletedPersonalOnboarding: skipsPaywall,
       };
 
       await setDoc(userRef, userData);
-      if (skipsOnboarding) {
+      if (skipsPaywall) {
         // Created while the reverse trial is on: this account's 7 days start now.
         void trackReverseTrial({ action: 'started' });
+      }
+      if (answers) {
+        void trackOnboardingAccount({ action: 'account_created' });
+      } else {
+        // No answers to start from, so use the phone's region and language.
         await markNewAccountNeedsDeviceDefaults(user.uid);
       }
       mergeUserDocumentCache(user.uid, {
@@ -113,7 +138,7 @@ export async function createUserDocument(user: User): Promise<void> {
         // The written value is a serverTimestamp() placeholder; cache the local time as an
         // estimate so the reverse trial can be worked out before the next read.
         createdAt: new Date(),
-        hasCompletedPersonalOnboarding: skipsOnboarding,
+        hasCompletedPersonalOnboarding: skipsPaywall,
       });
     }
   } catch (error) {

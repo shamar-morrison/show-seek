@@ -92,6 +92,8 @@ const mockAuthState = {
   user: null as null | { uid?: string; isAnonymous?: boolean },
   loading: false,
   hasCompletedOnboarding: true as boolean | null,
+  hasCompletedPersonalOnboarding: null as boolean | null,
+  needsOnboardingSetup: false,
 };
 
 const mockPreferencesState = {
@@ -209,6 +211,10 @@ jest.mock('@/src/hooks/useQuickActions', () => ({
   useQuickActions: jest.fn(),
 }));
 
+jest.mock('@/src/hooks/useOnboardingAnswersRetry', () => ({
+  useOnboardingAnswersRetry: jest.fn(),
+}));
+
 jest.mock('@/src/utils/reminderSync', () => ({
   initializeReminderSync: jest.fn(() => Promise.resolve()),
 }));
@@ -280,6 +286,8 @@ describe('RootLayout routing', () => {
     mockAuthState.user = null;
     mockAuthState.loading = false;
     mockAuthState.hasCompletedOnboarding = true;
+    mockAuthState.hasCompletedPersonalOnboarding = null;
+    mockAuthState.needsOnboardingSetup = false;
     mockPreferencesState.preferences = { defaultLaunchScreen: '/(tabs)/home' };
     mockPreferencesState.isLoading = false;
     mockReadAuditSessionReport = null;
@@ -314,6 +322,32 @@ describe('RootLayout routing', () => {
       expect(mockReplace).toHaveBeenCalledWith('/onboarding');
     });
     expect(mockTrackScreen).not.toHaveBeenCalled();
+  });
+
+  it('never sends a signed-in user to the first-launch questions', async () => {
+    mockAuthState.user = { uid: 'user-1' };
+    mockAuthState.hasCompletedOnboarding = false;
+    mockAuthState.hasCompletedPersonalOnboarding = true;
+
+    render(<RootLayout />);
+
+    await waitFor(() => expect(mockTrackScreen).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['its onboarding answers are being saved', { needsOnboardingSetup: true, done: true }],
+    ['the paywall is due (reverse trial off)', { needsOnboardingSetup: false, done: false }],
+  ])('sends a new account to the setup screen when %s', async (_why, state) => {
+    mockAuthState.user = { uid: 'user-1' };
+    mockAuthState.needsOnboardingSetup = state.needsOnboardingSetup;
+    mockAuthState.hasCompletedPersonalOnboarding = state.done;
+    mockSegments = ['(auth)', 'sign-in'];
+
+    render(<RootLayout />);
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/personalized-onboarding'));
+    expect(mockReplace).not.toHaveBeenCalledWith('/(tabs)/home');
   });
 
   it('redirects to sign-in when onboarded but not authenticated', async () => {

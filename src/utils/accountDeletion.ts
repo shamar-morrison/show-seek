@@ -2,6 +2,7 @@ import { getReverseTrialStorageKeys } from '@/src/utils/reverseTrialStorageKeys'
 import { TRAKT_STORAGE_KEYS } from '@/src/config/trakt';
 import { clearUserDocumentCache } from '@/src/services/UserDocumentCache';
 import { writeToSharedPreferences } from '@/src/services/sharedPreferencesService';
+import { clearClaimedOnboardingDraft } from '@/src/utils/onboardingDraft';
 import { getPersonalOnboardingCacheKey } from '@/src/utils/personalOnboardingCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -20,6 +21,9 @@ const WIDGET_SHARED_PREFERENCES_RESETS: Array<{ key: string; value: unknown }> =
 
 export async function clearLocalAccountData(userId?: string): Promise<void> {
   clearUserDocumentCache(userId);
+  if (userId) {
+    await clearClaimedOnboardingDraft(userId);
+  }
 
   const asyncStorageKeysToRemove = new Set<string>([
     'userId',

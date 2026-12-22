@@ -1,8 +1,8 @@
 /**
  * Onboarding Types
  *
- * Type definitions for the personalized onboarding flow.
- * Used to collect and persist user preferences during first-run setup.
+ * Type definitions for the personalized onboarding questions, asked on first launch before
+ * sign-in. The answers wait on the phone (src/utils/onboardingDraft.ts) for a new account.
  */
 
 import type { Movie, Person, TVShow } from '@/src/api/tmdb';
@@ -17,6 +17,8 @@ export interface OnboardingSelections {
   region: string | null;
   /** User's chosen display name */
   displayName: string;
+  /** Selected streaming service IDs. Only used to pick the movies and shows offered later on. */
+  streamingProviderIds: number[];
   /** Selected home screen list items */
   homeScreenLists: HomeScreenListItem[];
   /** Selected TMDB language code */
@@ -41,6 +43,7 @@ export interface OnboardingSelections {
 export const EMPTY_ONBOARDING_SELECTIONS: OnboardingSelections = {
   region: null,
   displayName: '',
+  streamingProviderIds: [],
   homeScreenLists: [],
   language: DEFAULT_LANGUAGE,
   selectedGenreIds: [],
@@ -66,8 +69,7 @@ export type OnboardingStepId =
   | 'movies'
   | 'actors'
   | 'accent-color'
-  | 'notifications'
-  | 'premium-paywall';
+  | 'notifications';
 
 /**
  * Step configuration
@@ -90,5 +92,19 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: 'tv-shows', titleKey: 'personalOnboarding.tvShowsTitle' },
   { id: 'actors', titleKey: 'personalOnboarding.actorsTitle' },
   { id: 'accent-color', titleKey: 'personalOnboarding.accentColorTitle' },
-  { id: 'premium-paywall', titleKey: 'premium.unlockTitle' },
 ];
+
+/** Whether the user answered anything beyond the language and region they start with. */
+export const hasOnboardingPicks = (selections: OnboardingSelections): boolean =>
+  selections.region !== null ||
+  selections.displayName.trim().length > 0 ||
+  selections.accentColor !== null ||
+  [
+    selections.streamingProviderIds,
+    selections.homeScreenLists,
+    selections.selectedGenreIds,
+    selections.selectedTVGenreIds,
+    selections.selectedTVShows,
+    selections.selectedMovies,
+    selections.selectedActors,
+  ].some((picks) => picks.length > 0);

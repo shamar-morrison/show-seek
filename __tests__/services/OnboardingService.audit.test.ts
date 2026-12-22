@@ -78,6 +78,7 @@ describe('OnboardingService audited persistence', () => {
     homeScreenLists: [{ id: 'watchlist', type: 'tmdb', label: 'Watchlist' }],
     language: 'fr-FR',
     region: 'CA',
+    streamingProviderIds: [],
     selectedActors: [],
     selectedGenreIds: [18, 35],
     selectedMovies: [],
@@ -98,7 +99,7 @@ describe('OnboardingService audited persistence', () => {
   it('persists language and favorite genre preference arrays during onboarding save', async () => {
     const { onboardingService } = loadService();
 
-    await onboardingService.saveOnboarding(selections);
+    await onboardingService.saveOnboarding('test-user-id', selections);
 
     expect(mockUpdatePreference).toHaveBeenCalledWith('homeScreenLists', selections.homeScreenLists);
     expect(mockUpdatePreference).toHaveBeenCalledWith(

@@ -11,6 +11,8 @@ const mockFetchLanguageFromFirebase = jest.fn().mockResolvedValue(null);
 const mockSyncLanguageToFirebase = jest.fn().mockResolvedValue(undefined);
 let mockUser: { uid: string; isAnonymous?: boolean } | null = null;
 let mockAuthLoading = false;
+let mockHasCompletedOnboarding: boolean | null = true;
+let mockDraft: Record<string, unknown> | null = null;
 
 jest.mock('@/src/api/tmdb', () => ({
   setApiLanguage: (...args: any[]) => mockSetApiLanguage(...args),
@@ -41,7 +43,17 @@ jest.mock('@/src/context/auth', () => ({
   useAuth: () => ({
     user: mockUser,
     loading: mockAuthLoading,
+    hasCompletedOnboarding: mockHasCompletedOnboarding,
   }),
+}));
+
+jest.mock('@/src/utils/onboardingDraft', () => ({
+  readOnboardingDraft: async () => mockDraft,
+}));
+
+jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
+  readDeviceLocale: () => null,
+  resolveDeviceContentLanguage: () => 'fr-FR',
 }));
 
 import { LanguageProvider, useLanguage } from '@/src/context/LanguageProvider';
@@ -69,6 +81,8 @@ describe('LanguageProvider', () => {
     jest.clearAllMocks();
     mockUser = null;
     mockAuthLoading = false;
+    mockHasCompletedOnboarding = true;
+    mockDraft = null;
     mockGetStoredLanguage.mockResolvedValue('en-US');
     mockSetStoredLanguage.mockResolvedValue(undefined);
     mockChangeLanguage.mockResolvedValue(undefined);
@@ -79,6 +93,43 @@ describe('LanguageProvider', () => {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <LanguageProvider>{children}</LanguageProvider>
   );
+
+  describe('signed out', () => {
+    const settle = async () => {
+      const hook = renderHook(() => useLanguage(), { wrapper });
+      await waitFor(() => expect(hook.result.current.isLanguageReady).toBe(true));
+      return hook.result.current.language;
+    };
+
+    it('starts a first launch in the language of the phone', async () => {
+      mockHasCompletedOnboarding = false;
+      expect(await settle()).toBe('fr-FR');
+    });
+
+    it('waits to know whether it is a first launch', async () => {
+      mockHasCompletedOnboarding = null;
+      const { result, rerender } = renderHook(() => useLanguage(), { wrapper });
+      await act(flushMicrotasks);
+      expect(result.current.isLanguageReady).toBe(false);
+
+      mockHasCompletedOnboarding = false;
+      rerender({});
+      await waitFor(() => expect(result.current.language).toBe('fr-FR'));
+    });
+
+    it('keeps the language picked in onboarding, also for a guest', async () => {
+      mockDraft = { selections: { language: 'es-ES' } };
+      expect(await settle()).toBe('es-ES');
+
+      mockUser = { uid: 'guest', isAnonymous: true };
+      expect(await settle()).toBe('es-ES');
+    });
+
+    it('ignores answers that belong to an account', async () => {
+      mockDraft = { claimedBy: 'user-1', selections: { language: 'es-ES' } };
+      expect(await settle()).toBe('en-US');
+    });
+  });
 
   describe('initialization', () => {
     it('defaults to English when auth settles signed out, ignoring stale storage', async () => {

@@ -15,6 +15,15 @@ jest.mock('@/src/context/AccentColorProvider', () => ({
   }),
 }));
 
+jest.mock('@/src/context/RegionProvider', () => ({
+  useRegion: () => ({ region: 'CA' }),
+}));
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light' },
+}));
+
 jest.mock('@/src/components/ui/MediaImage', () => ({
   MediaImage: () => null,
 }));
@@ -35,11 +44,17 @@ jest.mock('react-native-reanimated', () => {
 });
 
 jest.mock('@shopify/flash-list', () => ({
-  FlashList: ({ children, ...props }: any) => {
+  FlashList: ({ data = [], renderItem, ...props }: any) => {
     const React = require('react');
     const { View } = require('react-native');
 
-    return React.createElement(View, { ...props, testID: 'mock-flash-list' }, children);
+    return React.createElement(
+      View,
+      { ...props, testID: 'mock-flash-list' },
+      data.map((item: any, index: number) =>
+        React.createElement(View, { key: index }, renderItem({ item, index }))
+      )
+    );
   },
 }));
 
@@ -58,7 +73,9 @@ describe('StreamingProvidersStep', () => {
   });
 
   it('renders an error state and retries the query', () => {
-    const { getAllByText, queryByTestId } = render(<StreamingProvidersStep />);
+    const { getAllByText, queryByTestId } = render(
+      <StreamingProvidersStep selectedProviderIds={[]} onSelect={jest.fn()} />
+    );
 
     expect(getAllByText('Something went wrong').length).toBeGreaterThan(0);
     expect(getAllByText('Retry').length).toBeGreaterThan(0);
@@ -67,5 +84,28 @@ describe('StreamingProvidersStep', () => {
     fireEvent.press(getAllByText('Retry')[0]);
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the picked services back to the onboarding', () => {
+    mockUseQuery.mockReturnValue({
+      data: [
+        { provider_id: 8, provider_name: 'Netflix', logo_path: '/n.png' },
+        { provider_id: 337, provider_name: 'Disney Plus', logo_path: '/d.png' },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+    const onSelect = jest.fn();
+    const { getByLabelText } = render(
+      <StreamingProvidersStep selectedProviderIds={[8]} onSelect={onSelect} />
+    );
+
+    expect(getByLabelText('Netflix').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(getByLabelText('Disney Plus'));
+    expect(onSelect).toHaveBeenLastCalledWith([8, 337]);
+    fireEvent.press(getByLabelText('Netflix'));
+    expect(onSelect).toHaveBeenLastCalledWith([]);
+    // Services differ by region.
+    expect(mockUseQuery.mock.calls[0][0].queryKey).toEqual(['onboarding', 'watchProviders', 'CA']);
   });
 });

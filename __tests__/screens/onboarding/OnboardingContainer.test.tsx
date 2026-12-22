@@ -1,21 +1,18 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
+import { Alert } from 'react-native';
 
 const mockReplace = jest.fn();
-const mockCompletePersonalOnboarding = jest.fn();
+const mockCompleteOnboarding = jest.fn();
 const mockSetRegion = jest.fn();
 const mockSetAccentColor = jest.fn();
 const mockSetLanguage = jest.fn();
-const mockPremiumState = {
-  isPremium: false,
-  isLoading: false,
-};
-let mockAuthUser = {
-  uid: 'user-1',
-  displayName: null as string | null,
-  email: 'fallback.user@example.com',
-  isAnonymous: false,
-};
+const mockTrackStepView = jest.fn();
+const mockTrackComplete = jest.fn();
+const mockTrackAccount = jest.fn();
+const mockCancelReminder = jest.fn();
+let mockDeviceRegion: string | null = 'GB';
 
 jest.mock('react-native-reanimated', () => {
   const React = require('react');
@@ -45,102 +42,66 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('expo-blur', () => ({
-  BlurView: 'BlurView',
-}));
-
-jest.mock('expo-notifications', () => ({
-  scheduleNotificationAsync: jest.fn(),
-  cancelScheduledNotificationAsync: jest.fn(),
-  SchedulableTriggerInputTypes: { DATE: 'date' },
-  AndroidNotificationPriority: { HIGH: 'high' },
-}));
-
+jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }));
 jest.mock('@/src/hooks/useOnboardingReengagement', () => ({
   useOnboardingReengagement: jest.fn(),
 }));
-
-jest.mock('@/src/utils/onboardingStepCache', () => ({
-  persistOnboardingProgress: jest.fn(),
-  readOnboardingProgress: jest.fn().mockResolvedValue(null),
-  clearOnboardingProgress: jest.fn(),
-  cancelPendingReengagementNotification: jest.fn().mockResolvedValue(undefined),
-  persistOnboardingStepIndex: jest.fn(),
-  readOnboardingStepIndex: jest.fn().mockResolvedValue(null),
-  clearOnboardingStepIndex: jest.fn(),
+jest.mock('@/src/utils/onboardingReminder', () => ({
+  cancelOnboardingReminder: () => mockCancelReminder(),
 }));
-
-jest.mock('expo-router', () => ({
-  useRouter: () => ({
-    replace: mockReplace,
-  }),
+jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
+  readDeviceLocale: () => null,
+  resolveDeviceRegion: () => mockDeviceRegion,
 }));
-
-jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({
-    setQueryData: jest.fn(),
-  }),
-}));
-
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 jest.mock('@/src/context/auth', () => ({
-  useAuth: () => ({
-    user: mockAuthUser,
-    completePersonalOnboarding: mockCompletePersonalOnboarding,
-  }),
+  useAuth: () => ({ user: null, completeOnboarding: mockCompleteOnboarding }),
 }));
-
 jest.mock('@/src/context/RegionProvider', () => ({
-  useRegion: () => ({
-    setRegion: mockSetRegion,
-  }),
+  isSupportedRegionCode: () => true,
+  useRegion: () => ({ setRegion: mockSetRegion }),
 }));
-
 jest.mock('@/src/context/AccentColorProvider', () => ({
-  useAccentColor: () => ({
-    setAccentColor: mockSetAccentColor,
-  }),
+  useAccentColor: () => ({ setAccentColor: mockSetAccentColor }),
 }));
-
 jest.mock('@/src/context/LanguageProvider', () => ({
-  useLanguage: () => ({
-    language: 'en-US',
-    setLanguage: mockSetLanguage,
-  }),
+  useLanguage: () => ({ language: 'en-US', setLanguage: mockSetLanguage }),
 }));
-
-const mockTrackOnboardingStepView = jest.fn();
-const mockTrackOnboardingComplete = jest.fn();
-
 jest.mock('@/src/services/analytics', () => ({
-  trackOnboardingStepView: (...args: unknown[]) => mockTrackOnboardingStepView(...args),
-  trackOnboardingComplete: (...args: unknown[]) => mockTrackOnboardingComplete(...args),
+  trackOnboardingStepView: (...args: unknown[]) => mockTrackStepView(...args),
+  trackOnboardingComplete: (...args: unknown[]) => mockTrackComplete(...args),
+  trackOnboardingAccount: (...args: unknown[]) => mockTrackAccount(...args),
 }));
-
-jest.mock('@/src/context/PremiumContext', () => ({
-  usePremium: () => mockPremiumState,
-}));
-
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock('@/src/screens/onboarding/WelcomeIntroScreen', () => ({
   __esModule: true,
-  default: ({ onComplete }: { onComplete: () => void }) => {
+  default: ({
+    onComplete,
+    onExistingAccount,
+  }: {
+    onComplete: () => void;
+    onExistingAccount: () => void;
+  }) => {
     const React = require('react');
     const { Text } = require('react-native');
 
-    return React.createElement(Text, { onPress: onComplete }, 'Begin onboarding');
+    return [
+      React.createElement(Text, { key: 'begin', onPress: onComplete }, 'Begin onboarding'),
+      React.createElement(Text, { key: 'existing', onPress: onExistingAccount }, 'Have account'),
+    ];
   },
 }));
 
 jest.mock('@/src/screens/onboarding/RegionStep', () => ({
   __esModule: true,
-  default: () => {
+  default: ({ onSelect }: { onSelect: (code: string) => void }) => {
     const React = require('react');
     const { Text } = require('react-native');
 
-    return React.createElement(Text, null, 'Region step');
+    return React.createElement(Text, { onPress: () => onSelect('CA') }, 'Region step');
   },
 }));
 
@@ -166,11 +127,11 @@ jest.mock('@/src/screens/onboarding/DisplayNameStep', () => ({
 
 jest.mock('@/src/screens/onboarding/StreamingProvidersStep', () => ({
   __esModule: true,
-  default: () => {
+  default: ({ onSelect }: { onSelect: (ids: number[]) => void }) => {
     const React = require('react');
     const { Text } = require('react-native');
 
-    return React.createElement(Text, null, 'Streaming step');
+    return React.createElement(Text, { onPress: () => onSelect([8, 337]) }, 'Streaming step');
   },
 }));
 
@@ -231,11 +192,11 @@ jest.mock('@/src/screens/onboarding/TVShowsStep', () => ({
 
 jest.mock('@/src/screens/onboarding/MoviesStep', () => ({
   __esModule: true,
-  default: () => {
+  default: ({ providerIds }: { providerIds: number[] }) => {
     const React = require('react');
     const { Text } = require('react-native');
 
-    return React.createElement(Text, null, 'Movies step');
+    return React.createElement(Text, null, 'Movies step', ` on [${providerIds.join()}]`);
   },
 }));
 
@@ -259,26 +220,6 @@ jest.mock('@/src/screens/onboarding/AccentColorStep', () => ({
   },
 }));
 
-jest.mock('@/src/screens/onboarding/PersonalizingScreen', () => ({
-  __esModule: true,
-  default: () => {
-    const React = require('react');
-    const { Text } = require('react-native');
-
-    return React.createElement(Text, null, 'Personalizing');
-  },
-}));
-
-let mockNotificationPermissionStatus: 'granted' | 'denied' | 'undetermined' | 'checking' =
-  'undetermined';
-
-jest.mock('@/src/hooks/useNotificationPermissions', () => ({
-  useNotificationPermissions: () => ({
-    permissionStatus: mockNotificationPermissionStatus,
-    requestPermission: jest.fn(),
-  }),
-}));
-
 jest.mock('@/src/screens/onboarding/NotificationPermissionStep', () => ({
   __esModule: true,
   default: ({ onPermissionGranted }: { onPermissionGranted?: () => void }) => {
@@ -296,349 +237,243 @@ jest.mock('@/src/screens/onboarding/NotificationPermissionStep', () => ({
   },
 }));
 
-jest.mock('@/src/screens/onboarding/OnboardingPaywallStep', () => ({
-  __esModule: true,
-  default: ({ displayName }: { displayName: string }) => {
-    const React = require('react');
-    const { Text } = require('react-native');
-
-    return React.createElement(Text, { testID: 'mock-onboarding-paywall-display-name' }, displayName);
-  },
-}));
-
 import OnboardingContainer from '@/src/screens/onboarding/OnboardingContainer';
+import { EMPTY_ONBOARDING_SELECTIONS } from '@/src/types/onboarding';
+import {
+  ONBOARDING_DRAFT_KEY,
+  readOnboardingDraft,
+  type OnboardingDraft,
+} from '@/src/utils/onboardingDraft';
+
+const storage = new Map<string, string>();
+
+const seedDraft = (draft: Partial<OnboardingDraft>) =>
+  storage.set(
+    ONBOARDING_DRAFT_KEY,
+    JSON.stringify({
+      status: 'in-progress',
+      stepId: 'region',
+      selections: EMPTY_ONBOARDING_SELECTIONS,
+      selectedViaOther: false,
+      hasAnsweredNotifications: false,
+      hasPicks: false,
+      ...draft,
+    })
+  );
+
+const renderReady = async () => {
+  const screen = render(<OnboardingContainer />);
+  // Nothing shows until the saved answers have been read.
+  await waitFor(() => expect(screen.toJSON()).not.toMatchObject({ children: null }));
+  return screen;
+};
+
+/** From the welcome screen to the end, skipping everything that can be skipped. */
+const skipToEnd = (screen: ReturnType<typeof render>) => {
+  for (let step = 0; step < 12; step += 1) {
+    const notifications = screen.queryByTestId('notifications-step');
+    fireEvent.press(notifications ?? screen.getByText('Skip'));
+  }
+};
 
 describe('OnboardingContainer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPremiumState.isPremium = false;
-    mockPremiumState.isLoading = false;
-    mockAuthUser = {
-      uid: 'user-1',
-      displayName: null,
-      email: 'fallback.user@example.com',
-      isAnonymous: false,
-    };
-  });
-
-  it('passes the collected display name to the onboarding paywall step', async () => {
-    const { getByText, getByTestId, queryByTestId } = render(<OnboardingContainer />);
-
-    fireEvent.press(getByText('Begin onboarding'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.changeText(getByTestId('display-name-input'), 'Jordan');
-    fireEvent.press(getByText('Continue'));
-
-    for (let stepIndex = 0; stepIndex < 10; stepIndex += 1) {
-      if (queryByTestId('notifications-step')) {
-        fireEvent.press(getByTestId('notifications-step'));
-      } else {
-        fireEvent.press(getByText('Skip'));
-      }
-    }
-
-    await waitFor(() => {
-      expect(getByTestId('mock-onboarding-paywall-display-name')).toHaveTextContent('Jordan');
+    storage.clear();
+    mockDeviceRegion = 'GB';
+    mockSetRegion.mockResolvedValue(undefined);
+    mockSetLanguage.mockResolvedValue(undefined);
+    mockCompleteOnboarding.mockResolvedValue(undefined);
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key) => storage.get(key) ?? null);
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(async (key, value) => {
+      storage.set(key, value);
     });
+    (AsyncStorage.removeItem as jest.Mock).mockImplementation(async (key) => {
+      storage.delete(key);
+    });
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
 
-  it('falls back to the email prefix on the onboarding paywall when step 2 is skipped', async () => {
-    const { getByText, getByTestId, queryByTestId } = render(<OnboardingContainer />);
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-    fireEvent.press(getByText('Begin onboarding'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Continue'));
+  it('asks the 12 questions in order, with the notifications one not skippable', async () => {
+    const screen = await renderReady();
+    fireEvent.press(screen.getByText('Begin onboarding'));
 
-    for (let stepIndex = 0; stepIndex < 10; stepIndex += 1) {
-      if (queryByTestId('notifications-step')) {
-        fireEvent.press(getByTestId('notifications-step'));
-      } else {
-        fireEvent.press(getByText('Skip'));
-      }
+    expect(screen.getByText('1/12')).toBeTruthy();
+    const seen: string[] = [];
+    const next = (label: string | RegExp) => {
+      expect(screen.getByText(label)).toBeTruthy();
+      seen.push(String(label));
+      fireEvent.press(screen.getByText('Skip'));
+    };
+    next('Region step');
+    expect(screen.getByTestId('display-name-input')).toBeTruthy();
+    fireEvent.press(screen.getByText('Continue'));
+    next('Streaming step');
+    next('Lists step');
+    next(/Languages step/);
+    next('Genres step');
+    next(/Movies step/);
+
+    // Neither Skip nor Continue passes the notifications question until it is answered.
+    next('Notifications step');
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByTestId('notifications-step'));
+
+    next('TV Genres step');
+    next('TV step');
+    next('Actors step');
+    expect(screen.getByText('Accent step')).toBeTruthy();
+    expect(screen.getByText('12/12')).toBeTruthy();
+    expect(seen).toHaveLength(10);
+  });
+
+  it('keeps the answers on the phone and sends the user to sign in at the end', async () => {
+    const screen = await renderReady();
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    fireEvent.press(screen.getByText('Region step'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.changeText(screen.getByTestId('display-name-input'), 'Jordan');
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('Streaming step'));
+    fireEvent.press(screen.getByText('Continue'));
+    for (let step = 3; step < 12; step += 1) {
+      fireEvent.press(screen.queryByTestId('notifications-step') ?? screen.getByText('Skip'));
     }
 
-    await waitFor(() => {
-      expect(getByTestId('mock-onboarding-paywall-display-name')).toHaveTextContent(
-        'fallback.user'
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
+    expect(await readOnboardingDraft()).toEqual(
+      expect.objectContaining({
+        status: 'completed',
+        hasPicks: true,
+        selections: expect.objectContaining({
+          region: 'CA',
+          displayName: 'Jordan',
+          streamingProviderIds: [8, 337],
+          language: 'en-US',
+        }),
+      })
+    );
+    expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
+    expect(mockTrackComplete).toHaveBeenCalledTimes(1);
+    expect(mockCancelReminder).toHaveBeenCalled();
+  });
+
+  it('starts from the phone region and has nothing personal when everything is skipped', async () => {
+    const screen = await renderReady();
+    expect(mockSetRegion).toHaveBeenCalledWith('GB');
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    skipToEnd(screen);
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
+    const draft = await readOnboardingDraft();
+    expect(draft?.hasPicks).toBe(false);
+    expect(draft?.selections).toEqual({ ...EMPTY_ONBOARDING_SELECTIONS, region: 'GB' });
+  });
+
+  it('reopens at the question and with the answers the app was closed on', async () => {
+    seedDraft({
+      stepId: 'display-name',
+      selections: { ...EMPTY_ONBOARDING_SELECTIONS, region: 'CA', displayName: 'Preloaded Name' },
+    });
+    const screen = await renderReady();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('display-name-input').props.value).toBe('Preloaded Name')
+    );
+    expect(screen.queryByText('Begin onboarding')).toBeNull();
+    // The region the user picked is not replaced by the phone's.
+    expect(mockSetRegion).not.toHaveBeenCalled();
+  });
+
+  it('saves each answer as it is given, and nothing before the first question', async () => {
+    const screen = await renderReady();
+    await act(async () => {});
+    expect(storage.has(ONBOARDING_DRAFT_KEY)).toBe(false);
+
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    fireEvent.press(screen.getByText('Region step'));
+
+    await waitFor(async () => {
+      expect(await readOnboardingDraft()).toEqual(
+        expect.objectContaining({
+          status: 'in-progress',
+          stepId: 'region',
+          selections: expect.objectContaining({ region: 'CA' }),
+        })
       );
     });
   });
 
-  it('applies the selected onboarding language locally before later onboarding steps', async () => {
-    const { getByText, getByTestId } = render(<OnboardingContainer />);
+  it('remembers that the notifications question was answered', async () => {
+    seedDraft({ stepId: 'notifications', hasAnsweredNotifications: true });
+    const screen = await renderReady();
+    await waitFor(() => expect(screen.getByText('Notifications step')).toBeTruthy());
 
-    mockSetLanguage.mockResolvedValue(undefined);
+    fireEvent.press(screen.getByText('Continue'));
+    expect(screen.getByText('TV Genres step')).toBeTruthy();
+  });
 
-    fireEvent.press(getByText('Begin onboarding'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Continue'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Skip'));
+  it('gives the streaming picks to the movies step, and drops them when the region changes', async () => {
+    const screen = await renderReady();
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    fireEvent.press(screen.getByText('Skip'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('Streaming step'));
+    for (let step = 2; step < 6; step += 1) fireEvent.press(screen.getByText('Skip'));
+    expect(screen.getByText('Movies step on [8,337]')).toBeTruthy();
 
-    expect(getByTestId('languages-step')).toHaveTextContent('Languages step: en-US');
+    for (let step = 6; step > 0; step -= 1) fireEvent.press(screen.getByText('Back'));
+    fireEvent.press(screen.getByText('Region step'));
+    for (let step = 0; step < 6; step += 1) fireEvent.press(screen.getByText('Skip'));
+    expect(screen.getByText('Movies step on []')).toBeTruthy();
+  });
 
-    fireEvent.press(getByTestId('languages-step'));
+  it('applies the picked language right away', async () => {
+    seedDraft({ stepId: 'languages' });
+    const screen = await renderReady();
+    fireEvent.press(await screen.findByTestId('languages-step'));
 
     await waitFor(() => {
       expect(mockSetLanguage).toHaveBeenCalledWith('es-ES', { syncToFirebase: false });
-      expect(getByTestId('languages-step')).toHaveTextContent('Languages step: es-ES');
-    });
-
-    fireEvent.press(getByText('Continue'));
-
-    await waitFor(() => {
-      expect(getByText('Genres step')).toBeTruthy();
+      expect(screen.getByTestId('languages-step')).toHaveTextContent('Languages step: es-ES');
     });
   });
 
-  it('orders movies before TV genres and TV shows with the updated step count', () => {
-    const { getByText, getByTestId } = render(<OnboardingContainer />);
+  it('takes someone with an account straight to sign-in without any answers', async () => {
+    const screen = await renderReady();
+    fireEvent.press(screen.getByText('Have account'));
 
-    fireEvent.press(getByText('Begin onboarding'));
-
-    expect(getByText('Region step')).toBeTruthy();
-    expect(getByText('1/13')).toBeTruthy();
-
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Continue'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Skip'));
-
-    expect(getByText('Genres step')).toBeTruthy();
-
-    fireEvent.press(getByText('Skip'));
-
-    expect(getByText('Movies step')).toBeTruthy();
-
-    fireEvent.press(getByText('Skip'));
-
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Skip is disabled on notifications step — pressing it stays on step 8
-    fireEvent.press(getByText('Skip'));
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Advancing requires resolving notifications
-    fireEvent.press(getByTestId('notifications-step'));
-
-    expect(getByText('TV Genres step')).toBeTruthy();
-
-    fireEvent.press(getByText('Skip'));
-
-    expect(getByText('TV step')).toBeTruthy();
-    expect(getByText('10/13')).toBeTruthy();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
+    expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
+    expect(await readOnboardingDraft()).toBeNull();
+    expect(mockTrackAccount).toHaveBeenCalledWith({ action: 'existing_account' });
+    expect(mockTrackComplete).not.toHaveBeenCalled();
   });
 
-  it('waits for premium verification before skipping the onboarding paywall', async () => {
-    mockPremiumState.isPremium = true;
-    mockPremiumState.isLoading = true;
+  it('stays put and can be retried when finishing fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockCompleteOnboarding.mockRejectedValueOnce(new Error('storage full'));
+    seedDraft({ stepId: 'accent-color' });
+    const screen = await renderReady();
+    fireEvent.press(await screen.findByText('Skip'));
 
-    const rendered = render(<OnboardingContainer />);
-    const { getByText, getByTestId, queryByTestId, queryByText, rerender } = rendered;
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
 
-    fireEvent.press(getByText('Begin onboarding'));
-    fireEvent.press(getByText('Skip'));
-    fireEvent.press(getByText('Continue'));
-
-    for (let stepIndex = 0; stepIndex < 10; stepIndex += 1) {
-      if (queryByTestId('notifications-step')) {
-        fireEvent.press(getByTestId('notifications-step'));
-      } else {
-        fireEvent.press(getByText('Skip'));
-      }
-    }
-
-    await waitFor(() => {
-      expect(getByTestId('mock-onboarding-paywall-display-name')).toHaveTextContent(
-        'fallback.user'
-      );
-    });
-    expect(queryByText('Personalizing')).toBeNull();
-
-    mockPremiumState.isLoading = false;
-    rerender(<OnboardingContainer />);
-
-    await waitFor(() => {
-      expect(rendered.getByText('Personalizing')).toBeTruthy();
-    });
+    fireEvent.press(screen.getByText('Skip'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
   });
 
-  it('rehydrates saved selections and step index on mount', async () => {
-    const { readOnboardingProgress } = require('@/src/utils/onboardingStepCache');
-    readOnboardingProgress.mockResolvedValueOnce({
-      stepIndex: 1, // Display name step
-      selections: {
-        region: 'CA',
-        displayName: 'Preloaded Name',
-        homeScreenLists: [],
-        language: 'en-US',
-        selectedGenreIds: [],
-        selectedTVGenreIds: [],
-        selectedTVShows: [],
-        selectedMovies: [],
-        selectedActors: [],
-        accentColor: null,
-      },
-    });
-
-    const { getByTestId } = render(<OnboardingContainer />);
-
-    await waitFor(() => {
-      expect(getByTestId('display-name-input').props.value).toBe('Preloaded Name');
-    });
-  });
-
-  it('does not prematurely overwrite saved selections with empty state on deep-link mount', async () => {
-    const { persistOnboardingProgress, readOnboardingProgress } = require('@/src/utils/onboardingStepCache');
-    readOnboardingProgress.mockResolvedValueOnce(null);
-
-    render(<OnboardingContainer initialStepIndex={5} />);
-
-    // On mount, before any step transition occurs, persist should not have been called with initial empty selections
-    expect(persistOnboardingProgress).not.toHaveBeenCalled();
-  });
-
-  it('disables Skip and Continue on step 8 when notification permission is undetermined', () => {
-    mockNotificationPermissionStatus = 'undetermined';
-    const { getByText, queryByText } = render(<OnboardingContainer initialStepIndex={7} />);
-
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Skip is pressed, should remain on Notifications step
-    fireEvent.press(getByText('Skip'));
-    expect(getByText('Notifications step')).toBeTruthy();
-    expect(queryByText('TV Genres step')).toBeNull();
-
-    // Continue is pressed, should remain on Notifications step
-    fireEvent.press(getByText('Continue'));
-    expect(getByText('Notifications step')).toBeTruthy();
-    expect(queryByText('TV Genres step')).toBeNull();
-  });
-
-  it('disables Skip and Continue on step 8 for a brand new user even if system permission is granted', () => {
-    mockNotificationPermissionStatus = 'granted';
-    const { getByText, queryByText } = render(<OnboardingContainer initialStepIndex={7} />);
-
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Skip is pressed, should remain on Notifications step
-    fireEvent.press(getByText('Skip'));
-    expect(getByText('Notifications step')).toBeTruthy();
-    expect(queryByText('TV Genres step')).toBeNull();
-
-    // Continue is pressed, should remain on Notifications step because user hasn't interacted with step 8
-    fireEvent.press(getByText('Continue'));
-    expect(getByText('Notifications step')).toBeTruthy();
-    expect(queryByText('TV Genres step')).toBeNull();
-  });
-
-  it('allows Continue on step 8 after navigating back if notifications were resolved', () => {
-    mockNotificationPermissionStatus = 'undetermined';
-    const { getByText, getByTestId } = render(<OnboardingContainer initialStepIndex={7} />);
-
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Advance by resolving notifications
-    fireEvent.press(getByTestId('notifications-step'));
-    expect(getByText('TV Genres step')).toBeTruthy();
-
-    // Go back to notifications step
-    fireEvent.press(getByText('Back'));
-    expect(getByText('Notifications step')).toBeTruthy();
-
-    // Continue should now be enabled and allow proceeding to step 9
-    fireEvent.press(getByText('Continue'));
-    expect(getByText('TV Genres step')).toBeTruthy();
-  });
-
-  it('enables Continue on step 8 after rehydrating when hasInteractedWithNotifications was saved', async () => {
-    const { readOnboardingProgress } = require('@/src/utils/onboardingStepCache');
-    readOnboardingProgress.mockResolvedValueOnce({
-      stepIndex: 7,
-      hasInteractedWithNotifications: true,
-      selections: {
-        region: 'US',
-        displayName: 'Test',
-        homeScreenLists: [],
-        language: 'en-US',
-        selectedGenreIds: [],
-        selectedTVGenreIds: [],
-        selectedTVShows: [],
-        selectedMovies: [],
-        selectedActors: [],
-        accentColor: null,
-      },
-    });
-
-    const { getByText } = render(<OnboardingContainer initialStepIndex={7} />);
-
-    await waitFor(() => {
-      expect(getByText('Notifications step')).toBeTruthy();
-    });
-
-    // Continue is enabled because hasInteractedWithNotifications was rehydrated as true
-    fireEvent.press(getByText('Continue'));
-    expect(getByText('TV Genres step')).toBeTruthy();
-  });
-
-  it('tracks onboarding_step_view for step 0 on start and step 1 on continue', async () => {
-    const { getByText } = render(<OnboardingContainer />);
-
-    // Dismiss welcome screen
-    fireEvent.press(getByText('Begin onboarding'));
-
-    await waitFor(() => {
-      expect(mockTrackOnboardingStepView).toHaveBeenCalledWith({
-        stepIndex: 0,
-        stepId: 'region',
-      });
-    });
-
-    // Advance to step 1
-    fireEvent.press(getByText('Skip'));
-
-    await waitFor(() => {
-      expect(mockTrackOnboardingStepView).toHaveBeenCalledWith({
-        stepIndex: 1,
-        stepId: 'display-name',
-      });
-    });
-  });
-
-  it('clamps deep-linked target greater than 7 to index 7 when hasInteractedWithNotifications is false', async () => {
-    const { getByText, queryByText } = render(<OnboardingContainer initialStepIndex={9} />);
-
-    await waitFor(() => {
-      expect(getByText('Notifications step')).toBeTruthy();
-      expect(queryByText('TV Shows step')).toBeNull();
-    });
-  });
-
-  it('clamps restored step index greater than 7 to index 7 when hasInteractedWithNotifications is false', async () => {
-    const { readOnboardingProgress } = require('@/src/utils/onboardingStepCache');
-    readOnboardingProgress.mockResolvedValueOnce({
-      stepIndex: 9,
-      hasInteractedWithNotifications: false,
-      selections: {
-        region: 'US',
-        displayName: 'Test',
-        homeScreenLists: [],
-        language: 'en-US',
-        selectedGenreIds: [],
-        selectedTVGenreIds: [],
-        selectedTVShows: [],
-        selectedMovies: [],
-        selectedActors: [],
-        accentColor: null,
-      },
-    });
-
-    const { getByText, queryByText } = render(<OnboardingContainer />);
-
-    await waitFor(() => {
-      expect(getByText('Notifications step')).toBeTruthy();
-      expect(queryByText('TV Shows step')).toBeNull();
-    });
+  it('tracks the first question once the welcome screen is left, then each next one', async () => {
+    const screen = await renderReady();
+    expect(mockTrackStepView).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    expect(mockTrackStepView).toHaveBeenLastCalledWith({ stepIndex: 0, stepId: 'region' });
+    fireEvent.press(screen.getByText('Skip'));
+    expect(mockTrackStepView).toHaveBeenLastCalledWith({ stepIndex: 1, stepId: 'display-name' });
   });
 });

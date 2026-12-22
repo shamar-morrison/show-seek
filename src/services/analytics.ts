@@ -20,6 +20,7 @@ import type {
   TraktSyncCompleteParams,
   TraktSyncFailureParams,
   TrackAuthInteractionParams,
+  TrackOnboardingAccountParams,
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
   TrackReverseTrialParams,
@@ -58,6 +59,7 @@ export type {
   AnalyticsAuthOption,
   PaywallInteractionAction,
   TrackAuthInteractionParams,
+  TrackOnboardingAccountParams,
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
   ReverseTrialAction,
@@ -126,10 +128,6 @@ export const trackOnboardingReengagementScheduled = async (
   _params: OnboardingReengagementParams
 ): Promise<void> => {};
 
-export const trackOnboardingReengagementCancelled = async (
-  _params: OnboardingReengagementParams
-): Promise<void> => {};
-
 export const trackOnboardingReengagementTapped = async (
   _params: OnboardingReengagementParams
 ): Promise<void> => {};
@@ -156,3 +154,6 @@ export const trackPaywallInteraction = async (
 
 export const trackReverseTrial = async (_params: TrackReverseTrialParams): Promise<void> => {};
 
+export const trackOnboardingAccount = async (
+  _params: TrackOnboardingAccountParams
+): Promise<void> => {};

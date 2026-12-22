@@ -13,6 +13,7 @@ import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { configureGoogleAuth, signInAsGuest, signInWithGoogle } from '@/src/firebase/auth';
 import { createUserDocument } from '@/src/firebase/user';
 import { getAuthErrorCode, trackAuthInteraction, trackLogin } from '@/src/services/analytics';
+import { isWaitingForAccount, readOnboardingDraft } from '@/src/utils/onboardingDraft';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
@@ -42,6 +43,21 @@ export default function SignIn() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
+  // Answers from the onboarding questions are waiting for an account. Null until known, so
+  // the heading doesn't change in front of the user.
+  const [hasPicksToSave, setHasPicksToSave] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let isActive = true;
+    void readOnboardingDraft().then((draft) => {
+      if (isActive) {
+        setHasPicksToSave(isWaitingForAccount(draft) && draft.hasPicks);
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   // Configure Google Auth on mount
   useEffect(() => {
@@ -55,7 +71,7 @@ export default function SignIn() {
 
       const onBackPress = (): boolean => {
         void trackAuthInteraction({ option: 'screen', action: 'dismiss' });
-        return false; // allows default navigation back to onboarding intro
+        return false; // allows default navigation (leaves the app)
       };
 
       const subscription = BackHandler?.addEventListener?.('hardwareBackPress', onBackPress);
@@ -140,8 +156,14 @@ export default function SignIn() {
                 <View style={styles.logoContainer}>
                   <RNImage source={require('@/assets/images/icon.png')} style={styles.logo} />
                 </View>
-                <Text style={styles.title}>{t('auth.welcomeBack')}</Text>
-                <Text style={styles.subtitle}>{t('auth.signInToContinue')}</Text>
+                <View style={hasPicksToSave === null && styles.headingPending}>
+                  <Text style={styles.title}>
+                    {t(hasPicksToSave ? 'auth.finishSetupTitle' : 'auth.welcomeBack')}
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    {t(hasPicksToSave ? 'auth.finishSetupSubtitle' : 'auth.signInToContinue')}
+                  </Text>
+                </View>
               </View>
 
               <View style={styles.form}>
@@ -270,6 +292,9 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.m,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  headingPending: {
+    opacity: 0,
   },
   form: {
     gap: SPACING.m,

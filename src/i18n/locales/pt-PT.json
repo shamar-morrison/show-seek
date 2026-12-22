@@ -101,6 +101,8 @@
     "welcomeBack": "Bem-vindo de volta",
     "welcome": "Bem-vindo",
     "signInToContinue": "Inicie sessão para continuar",
+    "finishSetupTitle": "Está quase",
+    "finishSetupSubtitle": "Inicie sessão para guardar as suas escolhas e ver o seu ecrã inicial personalizado.",
     "legacyEmailSignIn": "Início de sessão legado para contas existentes de e-mail e palavra-passe",
     "signUpToGetStarted": "Registe-se para começar",
     "emailRequired": "O e-mail é obrigatório",
@@ -1476,26 +1478,6 @@
     "okLetsGo": "Ok, vamos lá",
     "notNowKeepLooking": "Agora não, vou continuar a ver"
   },
-  "onboarding": {
-    "welcome": "Bem-vindo ao ShowSeek",
-    "welcomeDescription": "O seu companheiro definitivo para filmes e séries",
-    "discoverTitle": "Descobrir",
-    "discoverDescription": "Encontre o seu próximo filme ou série favorita",
-    "trackTitle": "Acompanhar",
-    "trackDescription": "Acompanhe o que viu e quer ver",
-    "organizeTitle": "Organizar",
-    "organizeDescription": "Crie listas e organize o seu entretenimento",
-    "remindTitle": "Não perca nada",
-    "remindDescription": "Receba notificações de novos lançamentos",
-    "calendarTitle": "Não perca nenhum lançamento",
-    "calendarDescription": "Acompanhe próximos episódios e filmes com lembretes.",
-    "shuffleTitle": "Indeciso? Baralhe.",
-    "shuffleDescription": "Escolha de imediato algo da sua lista.",
-    "moodTitle": "De acordo com o seu humor",
-    "moodDescription": "Receba sugestões com base em como se sente.",
-    "previewUnavailable": "Pré-visualização indisponível",
-    "getStarted": "Começar"
-  },
   "exitIntent": {
     "variantA": {
       "headline": "You're almost there!",
@@ -1537,6 +1519,7 @@
     "welcomePrefix": "Damos-lhe as boas-vindas ao ",
     "welcomeAppName": "ShowSeek",
     "welcomeSubtitle": "Vamos personalizar a sua experiência",
+    "alreadyHaveAccount": "Já tenho uma conta",
     "regionTitle": "De onde é?",
     "regionSubtitle": "Isto ajuda-nos a mostrar conteúdo disponível na sua região.",
     "otherRegion": "Outra",
@@ -1570,6 +1553,8 @@
     "notificationsTitle": "Nunca perca um lançamento",
     "notificationsSubtitle": "Receba notificações quando os seus filmes favoritos chegarem aos cinemas e novos episódios forem lançados.",
     "notificationsEnable": "Ativar notificações",
+    "reminderTitle": "A sua lista está à espera 🎬",
+    "reminderBody": "Termine a configuração em menos de um minuto e receba sugestões personalizadas para si.",
     "personalizing": {
       "title": "Estamos a preparar tudo para si...",
       "curatingLists": "A organizar as suas listas...",
