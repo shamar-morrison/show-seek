@@ -1,5 +1,6 @@
 import { db, storage } from '@/src/firebase/config';
 import { mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
+import { forgetOnboardingName } from '@/src/utils/onboardingDraft';
 import { createTimeoutWithCleanup } from '@/src/utils/timeout';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { updateProfile, User } from 'firebase/auth';
@@ -66,7 +67,12 @@ export async function updateUserProfile(
   const uploaded = photo.type === 'replace' ? await uploadProfilePhoto(user.uid, photo.uri) : null;
   const photoURL = uploaded ? uploaded.url : photo.type === 'remove' ? null : user.photoURL;
 
+  // Read first: updateProfile changes the user object in place.
+  const isNewName = displayName !== user.displayName;
   await updateProfile(user, { displayName, photoURL });
+  if (isNewName) {
+    await forgetOnboardingName(user.uid);
+  }
 
   const updates = { displayName, photoURL: photoURL ?? null };
   // Firestore holds this promise open while offline, and the Auth profile has already changed.
