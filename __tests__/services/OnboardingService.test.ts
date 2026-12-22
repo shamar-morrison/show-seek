@@ -52,6 +52,7 @@ jest.mock('@/src/services/UserDocumentCache', () => ({
 }));
 
 import { onboardingService } from '@/src/services/OnboardingService';
+import { forgetOnboardingName } from '@/src/utils/onboardingDraft';
 
 describe('OnboardingService', () => {
   const selections = {
@@ -170,6 +171,29 @@ describe('OnboardingService', () => {
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     expect(steps[steps.length - 1]).toBe(1);
     warn.mockRestore();
+  });
+
+  it('leaves a name alone that was changed while the save was running', async () => {
+    mockCurrentUser = { uid: 'renamed', displayName: 'New Name', email: 'a@example.com' };
+    await forgetOnboardingName('renamed');
+
+    expect(await onboardingService.saveOnboarding('renamed', selections)).toBeNull();
+
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    expect(mockSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      { language: 'es-ES', region: 'US', accentColor: '#E50914' },
+      { merge: true }
+    );
+  });
+
+  it('leaves a name alone that is changed during the profile write', async () => {
+    mockCurrentUser = { uid: 'renamed-midway', displayName: null, email: 'a@example.com' };
+    mockUpdateProfile.mockImplementationOnce(() => forgetOnboardingName('renamed-midway'));
+
+    await onboardingService.saveOnboarding('renamed-midway', selections);
+
+    expect(mockSetDoc.mock.calls[0][1]).not.toHaveProperty('displayName');
   });
 
   it('writes nothing when a different account is signed in', async () => {

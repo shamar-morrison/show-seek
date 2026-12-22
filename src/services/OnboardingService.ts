@@ -3,6 +3,7 @@ import { listService, type ListMediaItem } from '@/src/services/ListService';
 import { preferencesService } from '@/src/services/PreferencesService';
 import { auth, db } from '@/src/firebase/config';
 import { mergeUserDocumentCache } from '@/src/services/UserDocumentCache';
+import { isOnboardingNameForgotten } from '@/src/utils/onboardingDraft';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { raceWithTimeout } from '@/src/utils/timeout';
 import { updateProfile, type User } from 'firebase/auth';
@@ -141,7 +142,8 @@ class OnboardingService {
       run: async () => {
         const currentUser = requireSameUser();
         const displayName = resolvePreferredDisplayName(
-          selections.displayName,
+          // Changed in the profile while this save was running: that name wins.
+          isOnboardingNameForgotten(currentUser.uid) ? null : selections.displayName,
           currentUser.displayName,
           currentUser.email
         );
@@ -150,7 +152,8 @@ class OnboardingService {
         }
 
         const updates: Record<string, unknown> = {
-          ...(displayName ? { displayName } : {}),
+          // Checked again: it may have changed during the write above.
+          ...(displayName && !isOnboardingNameForgotten(currentUser.uid) ? { displayName } : {}),
           ...(selections.language ? { language: selections.language } : {}),
           ...(selections.region ? { region: selections.region } : {}),
           ...(selections.accentColor ? { accentColor: selections.accentColor } : {}),
