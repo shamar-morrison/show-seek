@@ -7,9 +7,9 @@ saved to the account the user creates next.
    welcome screen, then the questions (`OnboardingContainer`). "I already have an account" goes
    straight to sign-in.
 2. **Sign-in:** if something was picked, the heading asks to sign in to save it.
-3. **New account:** `/personalized-onboarding` (`AccountSetupScreen`) saves the answers behind
-   "Setting things up for you", then opens Home. With the reverse trial switched off, the hard
-   paywall comes in between ([reverse-trial.md](reverse-trial.md)).
+3. **New account:** `/personalized-onboarding` (`AccountSetupScreen`) shows "Setting things up
+   for you" with a bar that follows the actual saving, then opens Home. With the reverse trial
+   switched off, the hard paywall comes in between ([reverse-trial.md](reverse-trial.md)).
 
 ## The answers on the phone
 

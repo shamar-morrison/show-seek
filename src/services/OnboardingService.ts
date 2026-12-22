@@ -79,11 +79,13 @@ const runTask = async (task: OnboardingTask): Promise<OnboardingFailure | null> 
 class OnboardingService {
   /**
    * Save the answers to `userId`, which must be the signed-in account. Returns the answers that
-   * couldn't be saved, or null when everything was.
+   * couldn't be saved, or null when everything was. `onProgress` gets the share of answers
+   * dealt with so far, from 0 to 1.
    */
   async saveOnboarding(
     userId: string,
-    selections: OnboardingSelections
+    selections: OnboardingSelections,
+    onProgress?: (progress: number) => void
   ): Promise<OnboardingSelections | null> {
     // The services below write to whoever is signed in, so check before each write.
     const requireSameUser = () => {
@@ -95,6 +97,7 @@ class OnboardingService {
     };
 
     const tasks = this.buildTasks(selections, requireSameUser);
+    let finishedCount = 0;
     const results = await Promise.all(
       tasks.map(async (task) => {
         const guarded = { ...task, run: async () => (requireSameUser(), task.run()) };
@@ -103,6 +106,8 @@ class OnboardingService {
           firstFailure && isRetryableOnboardingError(firstFailure.reason)
             ? await runTask(guarded)
             : firstFailure;
+        finishedCount += 1;
+        onProgress?.(finishedCount / tasks.length);
         return failure ? { failure, task } : null;
       })
     );

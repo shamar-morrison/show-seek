@@ -90,7 +90,7 @@ describe('onboardingSetup', () => {
     expect(mockCreateUserDocument.mock.invocationCallOrder[0]).toBeLessThan(
       mockSaveOnboarding.mock.invocationCallOrder[0]
     );
-    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', selections);
+    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', selections, expect.any(Function));
     expect(mockDraft).toBeNull();
     expect(mockTrack).toHaveBeenCalledWith({ action: 'answers_saved' });
     // Home shows the picked lists even if it already loaded the empty account.
@@ -107,13 +107,33 @@ describe('onboardingSetup', () => {
 
     await saveClaimedOnboardingAnswers('user-1', queryClient);
 
-    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', {
-      ...selections,
-      region: 'GB',
-      language: 'es-ES',
-      // Never picked one in onboarding.
-      accentColor: null,
+    expect(mockSaveOnboarding).toHaveBeenCalledWith(
+      'user-1',
+      {
+        ...selections,
+        region: 'GB',
+        language: 'es-ES',
+        // Never picked one in onboarding.
+        accentColor: null,
+      },
+      expect.any(Function)
+    );
+  });
+
+  it('reports real progress as the account and then the answers are done', async () => {
+    mockSaveOnboarding.mockImplementation(async (_userId, _selections, onProgress) => {
+      onProgress(0.5);
+      onProgress(1);
+      return null;
     });
+    const steps: number[] = [];
+
+    await saveClaimedOnboardingAnswers('user-1', queryClient, (progress) => steps.push(progress));
+
+    expect(steps).toHaveLength(3);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(steps[0]).toBeGreaterThan(0);
+    expect(steps[2]).toBeLessThan(1);
   });
 
   it('shares one save between callers', async () => {
@@ -158,12 +178,16 @@ describe('onboardingSetup', () => {
 
     await retryClaimedOnboardingAnswers('user-1', queryClient);
 
-    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', {
-      ...selections,
-      language: 'fr-FR',
-      region: null,
-      homeScreenLists: [],
-    });
+    expect(mockSaveOnboarding).toHaveBeenCalledWith(
+      'user-1',
+      {
+        ...selections,
+        language: 'fr-FR',
+        region: null,
+        homeScreenLists: [],
+      },
+      expect.any(Function)
+    );
   });
 
   it('on a retry, saves the current settings when the account has none', async () => {
@@ -172,17 +196,21 @@ describe('onboardingSetup', () => {
 
     await retryClaimedOnboardingAnswers('user-1', queryClient);
 
-    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', {
-      ...selections,
-      region: 'GB',
-      language: 'es-ES',
-    });
+    expect(mockSaveOnboarding).toHaveBeenCalledWith(
+      'user-1',
+      {
+        ...selections,
+        region: 'GB',
+        language: 'es-ES',
+      },
+      expect.any(Function)
+    );
   });
 
   it('still saves when the attempt cannot be counted on the phone', async () => {
     mockIsStorageFull = true;
     await saveClaimedOnboardingAnswers('user-1', queryClient);
-    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', selections);
+    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', selections, expect.any(Function));
   });
 
   it('leaves the first save to the setup screen', async () => {

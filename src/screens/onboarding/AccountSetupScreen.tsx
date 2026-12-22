@@ -6,19 +6,19 @@ import { raceWithTimeout } from '@/src/utils/timeout';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 import OnboardingPaywallStep from './OnboardingPaywallStep';
-import PersonalizingScreen from './PersonalizingScreen';
+import PersonalizingScreen, { PROGRESS_ANIMATION_MS } from './PersonalizingScreen';
 
 /** On a slow connection the user goes on into the app while the answers keep saving. */
 export const ACCOUNT_SETUP_MAX_WAIT_MS = 15_000;
 
 /**
- * What a new account sees between signing in and Home: "Setting things up for you" while the
- * onboarding answers are saved and then, only while the reverse trial is switched off, the
- * paywall (docs/reverse-trial.md).
+ * What a new account sees between signing in and Home: a progress bar while the onboarding
+ * answers are saved and then, only while the reverse trial is switched off, the paywall
+ * (docs/reverse-trial.md).
  */
 export default function AccountSetupScreen() {
   const { t } = useTranslation();
@@ -39,15 +39,31 @@ export default function AccountSetupScreen() {
   const needsPaywall = !needsOnboardingSetup && hasCompletedPersonalOnboarding === false;
   const isDone = !needsOnboardingSetup && hasCompletedPersonalOnboarding !== false;
 
-  const saveAnswers = useCallback(async () => {
-    if (!userId) return;
-    await raceWithTimeout(saveClaimedOnboardingAnswers(userId, queryClient), {
-      ms: ACCOUNT_SETUP_MAX_WAIT_MS,
-      message: 'Still saving the onboarding answers',
-    });
-    // Show the name picked in onboarding right away.
-    await refreshProfile();
-  }, [queryClient, refreshProfile, userId]);
+  const isSavingRef = useRef(false);
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (!needsOnboardingSetup || !userId || isSavingRef.current) return;
+    isSavingRef.current = true;
+
+    void (async () => {
+      try {
+        await raceWithTimeout(saveClaimedOnboardingAnswers(userId, queryClient, setProgress), {
+          ms: ACCOUNT_SETUP_MAX_WAIT_MS,
+          message: 'Still saving the onboarding answers',
+        });
+        // Show the name picked in onboarding right away.
+        await refreshProfile();
+        // Let the bar be seen reaching the end.
+        setProgress(1);
+        await new Promise((resolve) => setTimeout(resolve, PROGRESS_ANIMATION_MS));
+      } catch (error) {
+        console.warn('[AccountSetupScreen] Going on before the answers are saved:', error);
+      } finally {
+        isSavingRef.current = false;
+        finishOnboardingSetup();
+      }
+    })();
+  }, [finishOnboardingSetup, needsOnboardingSetup, queryClient, refreshProfile, userId]);
 
   const completePaywall = useCallback(async () => {
     if (isCompletingRef.current) return;
@@ -73,10 +89,6 @@ export default function AccountSetupScreen() {
     }
   }, [isDone, router, userId]);
 
-  if (needsOnboardingSetup) {
-    return <PersonalizingScreen onComplete={saveAnswers} onDone={finishOnboardingSetup} />;
-  }
-
   if (needsPaywall) {
     return (
       <OnboardingPaywallStep
@@ -84,6 +96,11 @@ export default function AccountSetupScreen() {
         onClose={completePaywall}
       />
     );
+  }
+
+  // Kept after saving too, so nothing else flashes by before Home opens.
+  if (needsOnboardingSetup || progress > 0) {
+    return <PersonalizingScreen progress={progress} />;
   }
 
   return <FullScreenLoading />;
