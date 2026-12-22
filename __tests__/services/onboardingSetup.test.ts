@@ -3,6 +3,7 @@ import type { OnboardingDraft } from '@/src/utils/onboardingDraft';
 
 let mockCurrentUser: { uid: string } | null = null;
 let mockDraft: OnboardingDraft | null = null;
+let mockIsStorageFull = false;
 const mockCreateUserDocument = jest.fn();
 const mockGetUserDocument = jest.fn();
 const mockSaveOnboarding = jest.fn();
@@ -41,6 +42,7 @@ jest.mock('@/src/utils/onboardingDraft', () => ({
     mockDraft = null;
   },
   updateClaimedOnboardingDraft: async (_userId: string, changes: Partial<OnboardingDraft>) => {
+    if (mockIsStorageFull) throw new Error('storage full');
     if (mockDraft) mockDraft = { ...mockDraft, ...changes };
   },
 }));
@@ -65,6 +67,7 @@ describe('onboardingSetup', () => {
     jest.clearAllMocks();
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockCurrentUser = { uid: 'user-1' };
+    mockIsStorageFull = false;
     Object.assign(mockDevice, { region: 'CA', language: 'en-US', accentColor: '#E50914' });
     mockDraft = {
       status: 'completed',
@@ -161,6 +164,25 @@ describe('onboardingSetup', () => {
       region: null,
       homeScreenLists: [],
     });
+  });
+
+  it('on a retry, saves the current settings when the account has none', async () => {
+    Object.assign(mockDevice, { region: 'GB', language: 'es-ES' });
+    mockDraft!.saveAttempts = 1;
+
+    await retryClaimedOnboardingAnswers('user-1', queryClient);
+
+    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', {
+      ...selections,
+      region: 'GB',
+      language: 'es-ES',
+    });
+  });
+
+  it('still saves when the attempt cannot be counted on the phone', async () => {
+    mockIsStorageFull = true;
+    await saveClaimedOnboardingAnswers('user-1', queryClient);
+    expect(mockSaveOnboarding).toHaveBeenCalledWith('user-1', selections);
   });
 
   it('leaves the first save to the setup screen', async () => {

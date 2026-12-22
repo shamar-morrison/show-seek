@@ -86,7 +86,11 @@ export default function TVShowsStep({
         )}
       </Animated.View>
 
-      {error ? (
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={accentColor} />
+        </View>
+      ) : error ? (
         <AppErrorState
           error={error}
           title={t('common.error')}
@@ -95,10 +99,6 @@ export default function TVShowsStep({
           retryLabel={t('common.retry')}
           accentColor={accentColor}
         />
-      ) : isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={accentColor} />
-        </View>
       ) : (
         <FlashList
           data={shows}

@@ -115,6 +115,18 @@ describe('TVShowsStep', () => {
     expect(button.props.accessibilityState).toEqual({ selected: true });
   });
 
+  it('shows no error while the popular shows that replace a failed filter load', () => {
+    mockUseQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) =>
+      queryKey.includes('8')
+        ? { isLoading: false, error: new Error('filter failed') }
+        : { isLoading: true, error: null }
+    );
+    const { queryByText } = render(
+      <TVShowsStep selectedShows={[]} onSelect={jest.fn()} providerIds={[8]} />
+    );
+    expect(queryByText('Retry')).toBeNull();
+  });
+
   it('uses discover TV queries when TV genre ids are selected', () => {
     mockUseQuery.mockImplementation((options: { queryFn: () => unknown; enabled: boolean }) => {
       if (options.enabled) options.queryFn();

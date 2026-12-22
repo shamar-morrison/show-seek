@@ -38,6 +38,10 @@ const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
   return result;
 };
 
+// The owner of a finished draft when the phone couldn't store the claim. Remembered until the
+// app closes, so the answers still get saved and aren't taken for an existing account's.
+let unstoredClaim: string | null = null;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object';
 
@@ -54,7 +58,10 @@ const load = async (): Promise<OnboardingDraft | null> => {
     ) {
       return null;
     }
-    return parsed as unknown as OnboardingDraft;
+    const draft = parsed as unknown as OnboardingDraft;
+    return unstoredClaim && isWaitingForAccount(draft)
+      ? { ...draft, claimedBy: unstoredClaim }
+      : draft;
   } catch (error) {
     console.warn('[onboardingDraft] Could not read the saved answers:', error);
     return null;
@@ -68,7 +75,10 @@ export const readOnboardingDraft = (): Promise<OnboardingDraft | null> => enqueu
 
 /** Rejects when the phone can't store it, so finishing onboarding never loses answers silently. */
 export const saveOnboardingDraft = (draft: OnboardingDraft): Promise<void> =>
-  enqueue(() => store(draft));
+  enqueue(async () => {
+    await store(draft);
+    unstoredClaim = null;
+  });
 
 /** A finished draft nobody owns yet. */
 export const isWaitingForAccount = (draft: OnboardingDraft | null): draft is OnboardingDraft =>
@@ -88,8 +98,8 @@ export const claimOnboardingDraft = (userId: string): Promise<OnboardingDraft | 
     try {
       await store(claimed);
     } catch (error) {
-      console.warn('[onboardingDraft] Could not claim the saved answers:', error);
-      return null;
+      console.warn('[onboardingDraft] Could not store the claim on the answers:', error);
+      unstoredClaim = userId;
     }
     return claimed;
   });
@@ -111,6 +121,7 @@ const removeWhen = (shouldRemove: (draft: OnboardingDraft) => boolean): Promise<
     if (!draft || !shouldRemove(draft)) return;
     try {
       await AsyncStorage.removeItem(ONBOARDING_DRAFT_KEY);
+      unstoredClaim = null;
     } catch (error) {
       console.warn('[onboardingDraft] Could not clear the saved answers:', error);
     }
