@@ -80,6 +80,11 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const authenticatedUserId = user && !user.isAnonymous ? user.uid : null;
   authenticatedUserIdRef.current = authenticatedUserId;
 
+  // The onboarding status only matters signed out. Kept out of the signed-in values, so it
+  // can't interrupt a signed-in startup when it becomes known halfway through.
+  const isWaitingForOnboardingStatus = !authenticatedUserId && hasCompletedOnboarding === null;
+  const isFirstLaunch = !authenticatedUserId && hasCompletedOnboarding === false;
+
   // Reset all TMDB-related queries to refetch in new language
   const resetQueries = useCallback(() => {
     queryClient.resetQueries({
@@ -140,7 +145,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     let isActive = true;
 
     // Signed out, the language depends on whether this is a first launch, so wait to know.
-    if (loading || (!authenticatedUserId && hasCompletedOnboarding === null)) {
+    if (loading || isWaitingForOnboardingStatus) {
       return () => {
         isActive = false;
       };
@@ -177,7 +182,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
             });
           }
         } else {
-          const signedOutLanguage = await resolveSignedOutLanguage(hasCompletedOnboarding === false);
+          const signedOutLanguage = await resolveSignedOutLanguage(isFirstLaunch);
           // Someone may have signed in while the saved answers were being read.
           if (authenticatedUserIdRef.current) {
             return;
@@ -219,7 +224,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   }, [
     applyLanguageLocally,
     authenticatedUserId,
-    hasCompletedOnboarding,
+    isFirstLaunch,
+    isWaitingForOnboardingStatus,
     isLanguageReady,
     loading,
   ]);

@@ -80,6 +80,23 @@ describe('onboardingDraft', () => {
     expect(storage.has(ONBOARDING_DRAFT_KEY)).toBe(false);
   });
 
+  it('keeps the answers with their new account when the claim cannot be stored', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await saveOnboardingDraft(draft());
+    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('storage full'));
+
+    expect((await claimOnboardingDraft('new-user'))?.claimedBy).toBe('new-user');
+    // The account document exists by now, which looks like an existing account.
+    await discardUnclaimedOnboardingDraft();
+    expect((await readOnboardingDraft())?.claimedBy).toBe('new-user');
+    expect(await claimOnboardingDraft('someone-else')).toBeNull();
+
+    // Forgotten with the answers, so the next ones on this phone are free to claim.
+    await clearClaimedOnboardingDraft('new-user');
+    await saveOnboardingDraft(draft());
+    expect((await readOnboardingDraft())?.claimedBy).toBeUndefined();
+  });
+
   it.each(['not json', '{}', '{"status":"completed","stepId":"region"}', 'null'])(
     'treats unreadable stored answers as none: %s',
     async (stored) => {

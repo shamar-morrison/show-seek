@@ -71,7 +71,10 @@ const save = async (userId: string, queryClient: QueryClient): Promise<void> => 
     return;
   }
   // Counted first, so an app closed halfway through counts as an attempt.
-  await updateClaimedOnboardingDraft(userId, { saveAttempts: previousAttempts + 1 });
+  // Not being able to count (phone storage full) is no reason not to save.
+  await updateClaimedOnboardingDraft(userId, { saveAttempts: previousAttempts + 1 }).catch(
+    (error) => console.warn('[onboardingSetup] Could not count the save attempt:', error)
+  );
 
   const user = auth.currentUser;
   if (user?.uid !== userId) return;
@@ -87,9 +90,8 @@ const save = async (userId: string, queryClient: QueryClient): Promise<void> => 
     throw new Error('The user document does not exist yet');
   }
 
-  const selections = isRetry
-    ? withoutSettingsAlreadySaved(draft.selections, userDocument)
-    : await withCurrentDeviceSettings(draft.selections);
+  const latest = await withCurrentDeviceSettings(draft.selections);
+  const selections = isRetry ? withoutSettingsAlreadySaved(latest, userDocument) : latest;
   const leftover = await onboardingService.saveOnboarding(userId, selections);
 
   if (leftover) {

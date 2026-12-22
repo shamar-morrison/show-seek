@@ -87,6 +87,9 @@ describe('useOnboardingTitles', () => {
     mockTrendingTV.mockRejectedValue(new Error('offline'));
     const { result } = renderTitles(() => useOnboardingShows({ providerIds: [8] }));
 
-    await waitFor(() => expect(result.current.error).toBeTruthy());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.shows).toHaveLength(0);
+    expect(mockTrendingTV).toHaveBeenCalledTimes(2);
   });
 });
