@@ -27,6 +27,8 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: (initialValue: unknown) => ({ value: initialValue }),
     withTiming: (value: unknown) => value,
     withSpring: (value: unknown) => value,
+    withRepeat: (value: unknown) => value,
+    Easing: { inOut: (easing: unknown) => easing, quad: () => 0 },
     withDelay: (_delay: number, anim: unknown) => anim,
   };
 });
@@ -45,21 +47,15 @@ jest.mock('react-i18next', () => ({
 }));
 
 describe('WelcomeIntroScreen', () => {
-  it('renders the cinematic elements: popcorn emoji on top, uppercase eyebrow, and hero ShowSeek', () => {
+  it('renders the snacks on top, the uppercase eyebrow and the hero ShowSeek', () => {
     const onCompleteMock = jest.fn();
-    const { getByText, getByLabelText } = render(
+    const { getByText, getByTestId } = render(
       <WelcomeIntroScreen onComplete={onCompleteMock} onExistingAccount={jest.fn()} />
     );
 
-    // Popcorn emoji
-    const popcornEmoji = getByText('🍿');
-    expect(popcornEmoji).toBeTruthy();
-    expect(getByLabelText('popcorn')).toBeTruthy();
-    expect(popcornEmoji.props.style).toEqual(
-      expect.objectContaining({
-        fontSize: 44,
-      })
-    );
+    // Decoration, so screen readers go straight to the title
+    const snacks = getByTestId('welcome-snacks', { includeHiddenElements: true });
+    expect(snacks.props.importantForAccessibility).toBe('no-hide-descendants');
 
     // Eyebrow "Welcome to"
     const eyebrow = getByText('Welcome to');
@@ -79,8 +75,8 @@ describe('WelcomeIntroScreen', () => {
     expect(heroTitle).toBeTruthy();
     expect(heroTitle.props.style).toEqual(
       expect.objectContaining({
-        fontSize: 50,
-        fontFamily: FONT_FAMILY.bold,
+        fontSize: 58,
+        fontFamily: FONT_FAMILY.black,
         color: COLORS.primary,
       })
     );
