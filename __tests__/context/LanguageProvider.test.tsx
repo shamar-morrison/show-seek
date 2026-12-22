@@ -132,6 +132,24 @@ describe('LanguageProvider', () => {
   });
 
   describe('initialization', () => {
+    it('finishes a signed-in startup that the auth state interrupts', async () => {
+      mockUser = { uid: 'user-1' };
+      mockGetStoredLanguage.mockReturnValueOnce(new Promise(() => {}));
+      const { result, rerender } = renderHook(() => useLanguage(), { wrapper });
+      await waitFor(() => expect(mockGetStoredLanguage).toHaveBeenCalledTimes(1));
+
+      mockGetStoredLanguage.mockResolvedValue('es-ES');
+      mockAuthLoading = true;
+      rerender({});
+      await act(flushMicrotasks);
+      expect(result.current.isLanguageReady).toBe(false);
+
+      mockAuthLoading = false;
+      rerender({});
+      await waitFor(() => expect(result.current.isLanguageReady).toBe(true));
+      expect(result.current.language).toBe('es-ES');
+    });
+
     it('finishes a signed-in startup when the onboarding status arrives halfway', async () => {
       mockUser = { uid: 'user-1' };
       mockHasCompletedOnboarding = null;
