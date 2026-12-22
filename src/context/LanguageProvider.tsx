@@ -186,8 +186,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
           }
         } else {
           const signedOutLanguage = await resolveSignedOutLanguage(isFirstLaunch);
-          // Someone may have signed in while the saved answers were being read.
-          if (authenticatedUserIdRef.current) {
+          // Someone may have signed in, or a newer run taken over, while the answers were read.
+          if (!isActive || authenticatedUserIdRef.current) {
             return;
           }
           await applyLanguageLocally(signedOutLanguage, {

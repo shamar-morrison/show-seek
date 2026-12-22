@@ -18,6 +18,10 @@ jest.mock('expo-image-manipulator', () => ({
   },
 }));
 jest.mock('@/src/firebase/config', () => ({ db: {}, storage: {} }));
+const mockForgetOnboardingName = jest.fn();
+jest.mock('@/src/utils/onboardingDraft', () => ({
+  forgetOnboardingName: (...args: unknown[]) => mockForgetOnboardingName(...args),
+}));
 jest.mock('@/src/services/UserDocumentCache', () => ({ mergeUserDocumentCache: jest.fn() }));
 jest.mock('firebase/auth', () => ({ updateProfile: jest.fn(() => Promise.resolve()) }));
 jest.mock('firebase/firestore', () => ({
@@ -48,6 +52,23 @@ describe('updateUserProfile', () => {
     );
     (listAll as jest.Mock).mockResolvedValue({ items: [] });
     jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('drops the onboarding name still waiting to be saved only when the name changes', async () => {
+    mockForgetOnboardingName.mockClear();
+    // Firebase changes the user object in place.
+    (updateProfile as jest.Mock).mockImplementationOnce(async (target, changes) => {
+      Object.assign(target, changes);
+    });
+    await updateUserProfile({ ...user } as User, {
+      displayName: 'New Name',
+      photo: { type: 'keep' },
+    });
+    expect(mockForgetOnboardingName).toHaveBeenCalledWith('user-1');
+
+    mockForgetOnboardingName.mockClear();
+    await updateUserProfile(user, { displayName: 'Old Name', photo: { type: 'remove' } });
+    expect(mockForgetOnboardingName).not.toHaveBeenCalled();
   });
 
   it('rejects guests without changing anything', async () => {

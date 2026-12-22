@@ -4,6 +4,7 @@ import {
   claimOnboardingDraft,
   clearClaimedOnboardingDraft,
   discardUnclaimedOnboardingDraft,
+  forgetOnboardingName,
   isWaitingForAccount,
   ONBOARDING_DRAFT_KEY,
   readOnboardingDraft,
@@ -95,6 +96,24 @@ describe('onboardingDraft', () => {
     await clearClaimedOnboardingDraft('new-user');
     await saveOnboardingDraft(draft());
     expect((await readOnboardingDraft())?.claimedBy).toBeUndefined();
+  });
+
+  it('forgets only the name, and only for the account that changed it', async () => {
+    const selections = { ...draft().selections, region: 'CA' };
+    await saveOnboardingDraft(draft({ claimedBy: 'owner', selections }));
+
+    await forgetOnboardingName('someone-else');
+    expect((await readOnboardingDraft())?.selections).toEqual(selections);
+
+    await forgetOnboardingName('owner');
+    expect((await readOnboardingDraft())?.selections).toEqual({ ...selections, displayName: '' });
+  });
+
+  it('does not fail a profile change when the name cannot be dropped', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await saveOnboardingDraft(draft({ claimedBy: 'owner' }));
+    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('storage full'));
+    await expect(forgetOnboardingName('owner')).resolves.toBeUndefined();
   });
 
   it.each(['not json', '{}', '{"status":"completed","stepId":"region"}', 'null'])(

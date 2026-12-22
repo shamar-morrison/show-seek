@@ -115,6 +115,16 @@ export const updateClaimedOnboardingDraft = (
     await store({ ...draft, ...changes });
   });
 
+/** The user chose another name since, so the onboarding one must not come back on a retry. */
+export const forgetOnboardingName = (userId: string): Promise<void> =>
+  enqueue(async () => {
+    const draft = await load();
+    if (draft?.claimedBy !== userId || !draft.selections.displayName) return;
+    await store({ ...draft, selections: { ...draft.selections, displayName: '' } });
+  }).catch((error) => {
+    console.warn('[onboardingDraft] Could not drop the onboarding name:', error);
+  });
+
 const removeWhen = (shouldRemove: (draft: OnboardingDraft) => boolean): Promise<void> =>
   enqueue(async () => {
     const draft = await load();
