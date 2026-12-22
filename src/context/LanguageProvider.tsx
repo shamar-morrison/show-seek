@@ -151,14 +151,17 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       };
     }
 
+    const previousAuthUserId = initializedAuthUserId.current;
+    let isUnfinished = false;
+
     const syncLocalLanguageWithAuthState = async () => {
-      const previousAuthUserId = initializedAuthUserId.current;
       const isFirstResolvedAuthState = previousAuthUserId === undefined;
 
       if (!isFirstResolvedAuthState && previousAuthUserId === authenticatedUserId) {
         return;
       }
 
+      isUnfinished = true;
       initializedAuthUserId.current = authenticatedUserId;
       hasSyncedFromFirebase.current = false;
       isSyncingFromFirebase.current = false;
@@ -210,6 +213,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
           console.error('[LanguageProvider] Default language fallback failed:', fallbackError);
         }
       } finally {
+        isUnfinished = false;
         if (isActive && !isLanguageReady) {
           setIsLanguageReady(true);
         }
@@ -220,6 +224,10 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
     return () => {
       isActive = false;
+      if (isUnfinished) {
+        // Interrupted: the next run starts over instead of taking this user as done.
+        initializedAuthUserId.current = previousAuthUserId;
+      }
     };
   }, [
     applyLanguageLocally,
