@@ -19,6 +19,10 @@ import type { QueryClient } from '@tanstack/react-query';
 /** After this many launches the leftover answers are dropped instead of tried again. */
 export const MAX_ONBOARDING_SAVE_ATTEMPTS = 5;
 
+/** The bar's share for the account being ready, and for all answers being dealt with. */
+const ACCOUNT_READY_PROGRESS = 0.1;
+const ANSWERS_DONE_PROGRESS = 0.95;
+
 const inFlight = new Map<string, Promise<void>>();
 
 /**
@@ -61,7 +65,11 @@ const withCurrentDeviceSettings = async (
   };
 };
 
-const save = async (userId: string, queryClient: QueryClient): Promise<void> => {
+const save = async (
+  userId: string,
+  queryClient: QueryClient,
+  onProgress?: (progress: number) => void
+): Promise<void> => {
   const draft = await readOnboardingDraft();
   if (draft?.claimedBy !== userId) return;
 
@@ -90,9 +98,13 @@ const save = async (userId: string, queryClient: QueryClient): Promise<void> => 
     throw new Error('The user document does not exist yet');
   }
 
+  onProgress?.(ACCOUNT_READY_PROGRESS);
+
   const latest = await withCurrentDeviceSettings(draft.selections);
   const selections = isRetry ? withoutSettingsAlreadySaved(latest, userDocument) : latest;
-  const leftover = await onboardingService.saveOnboarding(userId, selections);
+  const leftover = await onboardingService.saveOnboarding(userId, selections, (share) =>
+    onProgress?.(ACCOUNT_READY_PROGRESS + share * (ANSWERS_DONE_PROGRESS - ACCOUNT_READY_PROGRESS))
+  );
 
   if (leftover) {
     await updateClaimedOnboardingDraft(userId, { selections: leftover });
@@ -115,16 +127,18 @@ const save = async (userId: string, queryClient: QueryClient): Promise<void> => 
 
 /**
  * Save the onboarding answers this account owns, if any. Never rejects: whatever could not be
- * saved stays on the phone for the next launch. Calls made meanwhile share the same save.
+ * saved stays on the phone for the next launch. Calls made meanwhile share the same save, and
+ * only the one that started it hears about its progress (0 to 1).
  */
 export function saveClaimedOnboardingAnswers(
   userId: string,
-  queryClient: QueryClient
+  queryClient: QueryClient,
+  onProgress?: (progress: number) => void
 ): Promise<void> {
   const current = inFlight.get(userId);
   if (current) return current;
 
-  const next = save(userId, queryClient)
+  const next = save(userId, queryClient, onProgress)
     .catch((error) => {
       console.warn('[onboardingSetup] Could not save the onboarding answers:', error);
       void trackOnboardingAccount({ action: 'answers_save_failed' });

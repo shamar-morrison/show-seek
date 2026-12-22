@@ -157,6 +157,21 @@ describe('OnboardingService', () => {
     warn.mockRestore();
   });
 
+  it('reports each answer once it is dealt with, saved or not', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockSetDoc.mockRejectedValue(new Error('permission denied'));
+    const steps: number[] = [];
+
+    await onboardingService.saveOnboarding('test-user-id', selections, (progress) =>
+      steps.push(progress)
+    );
+
+    expect(steps.length).toBeGreaterThan(1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(steps[steps.length - 1]).toBe(1);
+    warn.mockRestore();
+  });
+
   it('writes nothing when a different account is signed in', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockCurrentUser = { uid: 'someone-else', displayName: null, email: null };

@@ -27,14 +27,11 @@ jest.mock('@/src/services/onboardingSetup', () => ({
 }));
 jest.mock('@/src/screens/onboarding/PersonalizingScreen', () => ({
   __esModule: true,
-  default: ({ onComplete, onDone }: { onComplete: () => Promise<void>; onDone: () => void }) => {
+  PROGRESS_ANIMATION_MS: 10,
+  default: ({ progress }: { progress: number }) => {
     const React = require('react');
     const { Text } = require('react-native');
-    return React.createElement(
-      Text,
-      { onPress: () => onComplete().then(onDone, onDone) },
-      'Setting up'
-    );
+    return React.createElement(Text, null, `Setting up ${progress}`);
   },
 }));
 jest.mock('@/src/screens/onboarding/OnboardingPaywallStep', () => ({
@@ -64,10 +61,9 @@ describe('AccountSetupScreen', () => {
   it('saves the answers, then opens Home with no paywall while the trial is on', async () => {
     const screen = render(<AccountSetupScreen />);
     expect(mockReplace).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByText('Setting up'));
 
     await waitFor(() => expect(mockFinishSetup).toHaveBeenCalledTimes(1));
-    expect(mockSaveAnswers).toHaveBeenCalledWith('user-1', 'query-client');
+    expect(mockSaveAnswers).toHaveBeenCalledWith('user-1', 'query-client', expect.any(Function));
     expect(mockRefreshProfile).toHaveBeenCalled();
 
     mockAuth.needsOnboardingSetup = false;
@@ -76,11 +72,34 @@ describe('AccountSetupScreen', () => {
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/home');
   });
 
+  it('moves the bar with the saving, to the end, and keeps it until Home opens', async () => {
+    let report!: (progress: number) => void;
+    let finishSaving!: () => void;
+    mockSaveAnswers.mockImplementation((_userId, _queryClient, onProgress) => {
+      report = onProgress;
+      return new Promise<void>((resolve) => (finishSaving = resolve));
+    });
+    const screen = render(<AccountSetupScreen />);
+    expect(screen.getByText('Setting up 0')).toBeTruthy();
+
+    act(() => report(0.4));
+    expect(screen.getByText('Setting up 0.4')).toBeTruthy();
+    expect(mockFinishSetup).not.toHaveBeenCalled();
+
+    await act(async () => finishSaving());
+    expect(screen.getByText('Setting up 1')).toBeTruthy();
+    await waitFor(() => expect(mockFinishSetup).toHaveBeenCalledTimes(1));
+
+    mockAuth.needsOnboardingSetup = false;
+    screen.rerender(<AccountSetupScreen />);
+    expect(screen.getByText('Setting up 1')).toBeTruthy();
+  });
+
   it('lets the user in when saving takes too long', async () => {
     jest.useFakeTimers();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockSaveAnswers.mockReturnValue(new Promise(() => {}));
-    const screen = render(<AccountSetupScreen />);
-    fireEvent.press(screen.getByText('Setting up'));
+    render(<AccountSetupScreen />);
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(ACCOUNT_SETUP_MAX_WAIT_MS - 1);
