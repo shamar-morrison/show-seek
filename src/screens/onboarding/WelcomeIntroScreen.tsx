@@ -1,4 +1,5 @@
 import { AnimatedBackground } from '@/src/components/auth/AnimatedBackground';
+import { WelcomeSnacks } from '@/src/components/onboarding/WelcomeSnacks';
 import { BORDER_RADIUS, COLORS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -10,7 +11,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -20,7 +20,6 @@ interface WelcomeIntroScreenProps {
   onExistingAccount: () => void;
 }
 
-const POPCORN_DURATION = 500;
 const TITLE_DELAY = 300;
 const TITLE_DURATION = 600;
 const SUBTITLE_DELAY = TITLE_DELAY + 450;
@@ -34,8 +33,6 @@ export default function WelcomeIntroScreen({
 }: WelcomeIntroScreenProps) {
   const { t } = useTranslation();
 
-  const popcornOpacity = useSharedValue(0);
-  const popcornScale = useSharedValue(0.4);
   const titleOpacity = useSharedValue(0);
   const titleTranslateY = useSharedValue(20);
   const subtitleOpacity = useSharedValue(0);
@@ -44,11 +41,7 @@ export default function WelcomeIntroScreen({
   const buttonTranslateY = useSharedValue(16);
 
   useEffect(() => {
-    // Popcorn pops in first
-    popcornOpacity.value = withTiming(1, { duration: POPCORN_DURATION });
-    popcornScale.value = withSpring(1, { damping: 12, stiffness: 120 });
-
-    // Title cascades in
+    // The snacks pop in first (WelcomeSnacks), then the title cascades in
     titleOpacity.value = withDelay(TITLE_DELAY, withTiming(1, { duration: TITLE_DURATION }));
     titleTranslateY.value = withDelay(TITLE_DELAY, withTiming(0, { duration: TITLE_DURATION }));
 
@@ -66,8 +59,6 @@ export default function WelcomeIntroScreen({
     buttonOpacity.value = withDelay(BUTTON_DELAY, withTiming(1, { duration: BUTTON_DURATION }));
     buttonTranslateY.value = withDelay(BUTTON_DELAY, withTiming(0, { duration: BUTTON_DURATION }));
   }, [
-    popcornOpacity,
-    popcornScale,
     titleOpacity,
     titleTranslateY,
     subtitleOpacity,
@@ -75,11 +66,6 @@ export default function WelcomeIntroScreen({
     buttonOpacity,
     buttonTranslateY,
   ]);
-
-  const popcornStyle = useAnimatedStyle(() => ({
-    opacity: popcornOpacity.value,
-    transform: [{ scale: popcornScale.value }],
-  }));
 
   const titleStyle = useAnimatedStyle(() => ({
     opacity: titleOpacity.value,
@@ -110,11 +96,7 @@ export default function WelcomeIntroScreen({
       />
 
       <View style={styles.content}>
-        <Animated.View style={[styles.popcornWrapper, popcornStyle]}>
-          <Text style={styles.popcornEmoji} accessibilityLabel="popcorn">
-            🍿
-          </Text>
-        </Animated.View>
+        <WelcomeSnacks />
 
         <Animated.View style={[styles.titleContainer, titleStyle]}>
           <Text style={styles.eyebrow}>{t('personalOnboarding.welcomePrefix').trim()}</Text>
@@ -163,16 +145,6 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     gap: SPACING.m,
   },
-  popcornWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.xs,
-  },
-  popcornEmoji: {
-    fontSize: 44,
-    lineHeight: 52,
-    textAlign: 'center',
-  },
   titleContainer: {
     alignItems: 'center',
     gap: SPACING.xs,
@@ -186,12 +158,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   heroTitle: {
-    fontSize: 50,
-    fontFamily: FONT_FAMILY.bold,
+    fontSize: 58,
+    fontFamily: FONT_FAMILY.black,
     color: COLORS.primary,
     textAlign: 'center',
-    letterSpacing: -0.5,
-    lineHeight: 56,
+    letterSpacing: -2.5,
+    lineHeight: 64,
+    // Android can cut off the last letter of tightly spaced text.
+    paddingHorizontal: SPACING.xs,
   },
   subtitle: {
     fontSize: FONT_SIZE.l,

@@ -64,6 +64,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
   Inter_700Bold_Italic,
+  Inter_900Black,
   useFonts,
 } from '@expo-google-fonts/inter';
 import * as Notifications from 'expo-notifications';
@@ -289,6 +290,7 @@ function ResolvedRootLayoutNav({
     Inter_600SemiBold,
     Inter_700Bold,
     Inter_700Bold_Italic,
+    Inter_900Black,
   });
   const fontsReady = fontsLoaded || !!fontError;
 
