@@ -112,18 +112,32 @@ export const updateClaimedOnboardingDraft = (
   enqueue(async () => {
     const draft = await load();
     if (draft?.claimedBy !== userId) return;
-    await store({ ...draft, ...changes });
+    const next = { ...draft, ...changes };
+    if (renamedUsers.has(userId)) {
+      // The save that hands these back may have started before the name was changed.
+      next.selections = { ...next.selections, displayName: '' };
+    }
+    await store(next);
   });
 
-/** The user chose another name since, so the onboarding one must not come back on a retry. */
-export const forgetOnboardingName = (userId: string): Promise<void> =>
-  enqueue(async () => {
+// Accounts whose name was changed since the app opened. A save that is already running holds its
+// own copy of the answers, so clearing the stored name alone doesn't reach it.
+const renamedUsers = new Set<string>();
+
+/** Whether the user chose another name since, so a running save must leave the name alone. */
+export const isOnboardingNameForgotten = (userId: string): boolean => renamedUsers.has(userId);
+
+/** The user chose another name since, so the onboarding one must not come back. */
+export const forgetOnboardingName = (userId: string): Promise<void> => {
+  renamedUsers.add(userId);
+  return enqueue(async () => {
     const draft = await load();
     if (draft?.claimedBy !== userId || !draft.selections.displayName) return;
     await store({ ...draft, selections: { ...draft.selections, displayName: '' } });
   }).catch((error) => {
     console.warn('[onboardingDraft] Could not drop the onboarding name:', error);
   });
+};
 
 const removeWhen = (shouldRemove: (draft: OnboardingDraft) => boolean): Promise<void> =>
   enqueue(async () => {

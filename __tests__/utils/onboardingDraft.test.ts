@@ -5,6 +5,7 @@ import {
   clearClaimedOnboardingDraft,
   discardUnclaimedOnboardingDraft,
   forgetOnboardingName,
+  isOnboardingNameForgotten,
   isWaitingForAccount,
   ONBOARDING_DRAFT_KEY,
   readOnboardingDraft,
@@ -106,6 +107,20 @@ describe('onboardingDraft', () => {
     expect((await readOnboardingDraft())?.selections).toEqual(selections);
 
     await forgetOnboardingName('owner');
+    expect((await readOnboardingDraft())?.selections).toEqual({ ...selections, displayName: '' });
+  });
+
+  it('does not store the old name again when a running save hands it back', async () => {
+    const selections = { ...draft().selections, region: 'CA' };
+    await saveOnboardingDraft(draft({ claimedBy: 'renamed', selections }));
+    expect(isOnboardingNameForgotten('renamed')).toBe(false);
+
+    await Promise.all([
+      forgetOnboardingName('renamed'),
+      updateClaimedOnboardingDraft('renamed', { selections }),
+    ]);
+
+    expect(isOnboardingNameForgotten('renamed')).toBe(true);
     expect((await readOnboardingDraft())?.selections).toEqual({ ...selections, displayName: '' });
   });
 
