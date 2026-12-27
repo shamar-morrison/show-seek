@@ -1,5 +1,12 @@
+const { getPriority, setPriority } = require('os');
+
+// Test workers inherit this, so other apps get the processor first.
+if (getPriority() < 10) setPriority(10);
+
 /** @type {import('jest').Config} */
 module.exports = {
+  // More workers barely finish sooner, but use about twice the processor time.
+  maxWorkers: 2,
   projects: [
     // ── App tests (React Native / Expo) ──
     {
