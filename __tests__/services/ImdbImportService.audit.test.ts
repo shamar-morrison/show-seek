@@ -143,6 +143,18 @@ describe('ImdbImportService audited progress handling', () => {
     consoleSpy.mockRestore();
   });
 
+  // Verifies an import where nothing arrived is not reported as finished.
+  it('fails with the last error when every chunk fails', async () => {
+    const { imdbImportService, mockCallable } = loadService();
+    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockCallable
+      .mockRejectedValueOnce(new Error('first'))
+      .mockRejectedValueOnce(new Error('second'));
+
+    await expect(imdbImportService.runPreparedImport(preparedImport)).rejects.toThrow('second');
+    consoleSpy.mockRestore();
+  });
+
   // Verifies progress after a chunk failure reflects only the successful portion of the import.
   it('reports partial progress accurately after a failed chunk', async () => {
     const { imdbImportService, mockCallable } = loadService();

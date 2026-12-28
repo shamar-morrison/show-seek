@@ -59,6 +59,8 @@ class ImdbImportService {
   ): Promise<ImdbImportStats> {
     let runtimeStats = createEmptyImdbImportStats();
     const totalChunks = preparedImport.chunks.length;
+    let failedChunks = 0;
+    let lastError: unknown;
 
     onProgress?.({
       completedChunks: 0,
@@ -72,6 +74,8 @@ class ImdbImportService {
         const result = await this.importCallable(chunk);
         runtimeStats = mergeImdbImportStats(runtimeStats, result.data);
       } catch (error) {
+        failedChunks += 1;
+        lastError = error;
         console.error('[ImdbImportService] Failed to import chunk:', {
           chunkIndex: index,
           error,
@@ -83,6 +87,11 @@ class ImdbImportService {
         stats: combineImportStats(preparedImport.stats, runtimeStats),
         totalChunks,
       });
+    }
+
+    if (totalChunks > 0 && failedChunks === totalChunks) {
+      // Nothing arrived, so this must not end as "Import complete".
+      throw lastError;
     }
 
     return combineImportStats(preparedImport.stats, runtimeStats);
