@@ -19,9 +19,15 @@ const idleTrakt = {
   dismissZipImport: mockDismissZip,
 };
 let mockTrakt: Record<string, unknown> = idleTrakt;
+let mockFileOutcome = 'idle';
 
 jest.mock('expo-router', () => {
+  // Stands in for the import screen that is open, which reports how its file import goes.
   function Stack() {
+    const { useReportImportOutcome } = jest.requireActual(
+      '@/src/context/OnboardingImportHostContext'
+    );
+    useReportImportOutcome(mockFileOutcome);
     return null;
   }
   Stack.Screen = Stack;
@@ -52,6 +58,7 @@ describe('leaving the import in onboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTrakt = idleTrakt;
+    mockFileOutcome = 'idle';
     mockAuth.onboardingImport.isNewAccount = true;
     mockShowOnHome.mockResolvedValue(undefined);
     mockFinishImport.mockResolvedValue(undefined);
@@ -83,6 +90,17 @@ describe('leaving the import in onboarding', () => {
     expect(mockShowOnHome).toHaveBeenCalledWith('user-1', 'query-client', { isStillSyncing: true });
     // The sync may still fail, so closing the app now must not count as imported.
     expect(mockMarkImported).not.toHaveBeenCalled();
+  });
+
+  it('still counts on a running Trakt sync after a file was imported', async () => {
+    mockTrakt = { ...idleTrakt, isSyncing: true, syncStatus: { runId: 'run-1' } };
+    mockFileOutcome = 'imported';
+    const screen = render(<OnboardingImportLayout />);
+    await waitFor(() => expect(mockMarkImported).toHaveBeenCalled());
+
+    fireEvent.press(screen.getByTestId(LEAVE));
+    await waitFor(() => expect(mockFinishImport).toHaveBeenCalledWith({ hasImported: true }));
+    expect(mockShowOnHome).toHaveBeenCalledWith('user-1', 'query-client', { isStillSyncing: true });
   });
 
   it('goes on without anything imported, and leaves Home alone', async () => {
