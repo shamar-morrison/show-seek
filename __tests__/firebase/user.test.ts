@@ -18,6 +18,10 @@ const mockClaimOnboardingDraft = jest.fn();
 jest.mock('@/src/utils/onboardingDraft', () => ({
   claimOnboardingDraft: (...args: unknown[]) => mockClaimOnboardingDraft(...args),
 }));
+const mockClaimOnboardingImport = jest.fn();
+jest.mock('@/src/utils/onboardingImport', () => ({
+  claimOnboardingImport: (...args: unknown[]) => mockClaimOnboardingImport(...args),
+}));
 jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
   markNewAccountNeedsDeviceDefaults: (...args: unknown[]) =>
     mockMarkNewAccountNeedsDeviceDefaults(...args),
@@ -37,6 +41,7 @@ describe('createUserDocument', () => {
     mockUpdateProfile.mockResolvedValue(undefined);
     mockShouldSkipPersonalOnboarding.mockResolvedValue(false);
     mockClaimOnboardingDraft.mockResolvedValue(null);
+    mockClaimOnboardingImport.mockResolvedValue(null);
     mockMarkNewAccountNeedsDeviceDefaults.mockResolvedValue(undefined);
   });
 
@@ -93,6 +98,20 @@ describe('createUserDocument', () => {
     expect(mockTrackOnboardingAccount).toHaveBeenCalledWith({ action: 'account_created' });
     // The phone's region and language must not replace the answers.
     expect(mockMarkNewAccountNeedsDeviceDefaults).not.toHaveBeenCalled();
+  });
+
+  it('claims a chosen import for a new account before creating its document', async () => {
+    mockClaimOnboardingImport.mockResolvedValue({ userId: 'uid-import' });
+    mockGetDoc.mockResolvedValue({ exists: () => false });
+
+    await createUserDocument({ uid: 'uid-import', displayName: 'A', email: 'a@b.c' } as any);
+
+    expect(mockClaimOnboardingImport).toHaveBeenCalledWith('uid-import', { isNewAccount: true });
+    expect(mockClaimOnboardingImport.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSetDoc.mock.invocationCallOrder[0]
+    );
+    // It skips the questions, so the phone decides the region and language.
+    expect(mockMarkNewAccountNeedsDeviceDefaults).toHaveBeenCalledWith('uid-import');
   });
 
   it('shares one run between callers at sign-in', async () => {

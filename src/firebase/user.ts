@@ -8,6 +8,7 @@ import { trackOnboardingAccount, trackReverseTrial } from '@/src/services/analyt
 import { shouldSkipPersonalOnboarding } from '@/src/services/reverseTrialOnboarding';
 import { markNewAccountNeedsDeviceDefaults } from '@/src/utils/newAccountDeviceDefaults';
 import { claimOnboardingDraft } from '@/src/utils/onboardingDraft';
+import { claimOnboardingImport } from '@/src/utils/onboardingImport';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { updateProfile, User } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -108,6 +109,8 @@ async function createOrUpdateUserDocument(user: User): Promise<void> {
       // before signing in (src/services/onboardingSetup.ts saves them). Claimed before the
       // document exists, so an existing document without a claim always means an older account.
       const answers = await claimOnboardingDraft(user.uid);
+      // Or it was made to import from another app, chosen instead of the questions.
+      const chosenImport = await claimOnboardingImport(user.uid, { isNewAccount: true });
       // While the reverse trial is switched on, new accounts skip the paywall after sign-in.
       const skipsPaywall = await shouldSkipPersonalOnboarding();
       const userData: UserDocument = {
@@ -124,9 +127,10 @@ async function createOrUpdateUserDocument(user: User): Promise<void> {
         // Created while the reverse trial is on: this account's 7 days start now.
         void trackReverseTrial({ action: 'started' });
       }
-      if (answers) {
+      if (answers || chosenImport) {
         void trackOnboardingAccount({ action: 'account_created' });
-      } else {
+      }
+      if (!answers) {
         // No answers to start from, so use the phone's region and language.
         await markNewAccountNeedsDeviceDefaults(user.uid);
       }

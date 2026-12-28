@@ -16,6 +16,16 @@ import {
   isWaitingForAccount,
   readOnboardingDraft,
 } from '@/src/utils/onboardingDraft';
+import {
+  claimOnboardingImport,
+  clearOnboardingImport,
+  discardUnclaimedOnboardingImport,
+  leaveOnboardingImport,
+  readOnboardingImport,
+  saveOnboardingImport,
+  type OnboardingImport,
+  type OnboardingImportSource,
+} from '@/src/utils/onboardingImport';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -34,6 +44,22 @@ async function ownsUnsavedOnboardingAnswers(userId: string): Promise<boolean> {
   return draft?.claimedBy === userId && !draft.saveAttempts;
 }
 
+/** The import this account still has to do or finish, if any. */
+async function readUnfinishedImport(
+  userId: string,
+  hasUnsavedAnswers: boolean
+): Promise<OnboardingImport | null> {
+  const record = await readOnboardingImport();
+  if (record?.userId !== userId) return null;
+
+  // The app was closed after the import, or after the last question.
+  if (record.hasImported || (record.stage === 'questions' && hasUnsavedAnswers)) {
+    await clearOnboardingImport(userId);
+    return null;
+  }
+  return record;
+}
+
 export const [AuthProvider, useAuth] = createContextHook(() => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +73,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   >(null);
   // A new account whose onboarding answers still have to be saved, behind the setup screen.
   const [needsOnboardingSetup, setNeedsOnboardingSetup] = useState(false);
+  // The app chosen to import from on the first launch, until the user goes on to Home.
+  const [onboardingImport, setOnboardingImport] = useState<OnboardingImport | null>(null);
   const signOutInFlight = useRef<Promise<void> | null>(null);
 
   // updateProfile changes the existing User object in place, so anything memoized on `user`
@@ -89,7 +117,15 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     setUser(null);
     setHasCompletedPersonalOnboarding(null);
     setNeedsOnboardingSetup(false);
+    // A choice made before signing in is still needed on the sign-in screen.
+    setOnboardingImport((current) => (current?.userId ? null : current));
     setLoading(false);
+  };
+
+  const completeOnboarding = async () => {
+    await markCurrentWhatsNewSeen();
+    await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+    setHasCompletedOnboarding(true);
   };
 
   // Check onboarding status
@@ -187,6 +223,17 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       const mustResolveAnswers =
         isWaitingForAccount(await readOnboardingDraft()) ||
         (await ownsUnsavedOnboardingAnswers(uid));
+      // The same goes for an import chosen before signing in.
+      const savedImport = await readOnboardingImport();
+      const mustClaimImport = savedImport !== null && !savedImport.userId;
+      const mustResolveOnboarding =
+        mustResolveAnswers || mustClaimImport || savedImport?.userId === uid;
+      if (mustClaimImport) {
+        // Someone who signed in is past the first launch, whatever the import does.
+        completeOnboarding().catch((error) =>
+          console.warn('[Auth] Could not record the finished first launch:', error)
+        );
+      }
 
       try {
         const cachedValue = await AsyncStorage.getItem(personalOnboardingCacheKey);
@@ -197,7 +244,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
             cachedValue === 'true' || (await shouldSkipPersonalOnboarding());
           if (isCurrentSession()) {
             setHasCompletedPersonalOnboarding(cachedCompleted);
-            if (!mustResolveAnswers) {
+            if (!mustResolveOnboarding) {
               setLoading(false);
             }
           }
@@ -245,6 +292,10 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
             await discardUnclaimedOnboardingDraft();
           }
         }
+        if (mustClaimImport) {
+          // createUserDocument claims it first when it created the account.
+          await claimOnboardingImport(uid, { isNewAccount: userData === undefined });
+        }
 
         let hasCompletedPersonalOnboarding = userData?.hasCompletedPersonalOnboarding === true;
 
@@ -281,9 +332,11 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         }
       } finally {
         const needsSetup = mustResolveAnswers && (await ownsUnsavedOnboardingAnswers(uid));
+        const unfinishedImport = await readUnfinishedImport(uid, needsSetup);
         if (isCurrentSession()) {
           setNeedsOnboardingSetup(needsSetup);
-          if (!hasCachedPersonalOnboarding || mustResolveAnswers) {
+          setOnboardingImport(unfinishedImport);
+          if (!hasCachedPersonalOnboarding || mustResolveOnboarding) {
             setLoading(false);
           }
         }
@@ -351,13 +404,77 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     return signOutPromise;
   };
 
-  const completeOnboarding = async () => {
-    await markCurrentWhatsNewSeen();
-    await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
-    setHasCompletedOnboarding(true);
-  };
-
   const finishOnboardingSetup = useCallback(() => setNeedsOnboardingSetup(false), []);
+
+  /**
+   * Import from this app instead of answering the questions, or switch to it on the import
+   * screen. Rejects when the phone can't remember a choice made before signing in.
+   */
+  const chooseOnboardingImport = useCallback(
+    async (source: OnboardingImportSource) => {
+      const next: OnboardingImport = onboardingImport?.userId
+        ? { ...onboardingImport, source }
+        : { source, stage: 'sign-in' };
+      try {
+        await saveOnboardingImport(next);
+      } catch (error) {
+        if (!next.userId) throw error;
+        console.warn('[Auth] Could not store the chosen import:', error);
+      }
+      setOnboardingImport(next);
+    },
+    [onboardingImport]
+  );
+
+  /** Go on without the import chosen before signing in. */
+  const discardOnboardingImport = useCallback(async () => {
+    await discardUnclaimedOnboardingImport();
+    setOnboardingImport((current) => (current?.userId ? current : null));
+  }, []);
+
+  /** Something was imported, so closing the app now must not bring the questions back. */
+  const markOnboardingImported = useCallback(async () => {
+    if (!onboardingImport?.userId || onboardingImport.hasImported) return;
+    const next = { ...onboardingImport, hasImported: true };
+    setOnboardingImport(next);
+    await saveOnboardingImport(next).catch((error) =>
+      console.warn('[Auth] Could not store the finished import:', error)
+    );
+  }, [onboardingImport]);
+
+  /**
+   * Leave the import screen: on to Home, or to the questions when nothing was imported. Pass
+   * `hasImported` for an import that goes on without the app (a Trakt sync).
+   */
+  const finishOnboardingImport = useCallback(
+    async ({ hasImported = false }: { hasImported?: boolean } = {}) => {
+      if (!onboardingImport?.userId) return;
+      const next = leaveOnboardingImport({
+        ...onboardingImport,
+        hasImported: hasImported || onboardingImport.hasImported,
+      });
+      if (next) {
+        await saveOnboardingImport(next).catch((error) =>
+          console.warn('[Auth] Could not store the onboarding step:', error)
+        );
+      } else {
+        await clearOnboardingImport(onboardingImport.userId);
+      }
+      setOnboardingImport(next);
+    },
+    [onboardingImport]
+  );
+
+  /** The signed-in user answered the questions: save them behind the setup screen. */
+  const finishOnboardingQuestions = useCallback(async () => {
+    const userId = auth.currentUser?.uid;
+    if (!userId) return;
+    // Claimed first, so closing the app in between never loses the answers.
+    await claimOnboardingDraft(userId);
+    await clearOnboardingImport(userId);
+    setNeedsOnboardingSetup(true);
+    setOnboardingImport(null);
+  }, []);
 
   const completePersonalOnboarding = async () => {
     const currentUser = auth.currentUser;
@@ -394,6 +511,12 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     finishOnboardingSetup,
     completeOnboarding,
     completePersonalOnboarding,
+    onboardingImport,
+    chooseOnboardingImport,
+    discardOnboardingImport,
+    markOnboardingImported,
+    finishOnboardingImport,
+    finishOnboardingQuestions,
     resetSession,
     refreshProfile,
     signOut,

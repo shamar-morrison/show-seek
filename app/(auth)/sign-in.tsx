@@ -10,15 +10,17 @@ import {
   SPACING,
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import { useAuth } from '@/src/context/auth';
 import { configureGoogleAuth, signInAsGuest, signInWithGoogle } from '@/src/firebase/auth';
 import { createUserDocument } from '@/src/firebase/user';
 import { getAuthErrorCode, trackAuthInteraction, trackLogin } from '@/src/services/analytics';
 import { isWaitingForAccount, readOnboardingDraft } from '@/src/utils/onboardingDraft';
+import { IMPORT_SOURCE_NAMES } from '@/src/utils/onboardingImport';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { AppIcon } from '@/src/components/ui/AppIcon';
-import { UserIcon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, UserIcon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -40,6 +42,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export default function SignIn() {
   const { t } = useTranslation();
   const { accentColor } = useAccentColor();
+  const router = useRouter();
+  // Signing in to import from another app, chosen on the first launch (docs/onboarding.md).
+  const { onboardingImport } = useAuth();
+  const importSource = onboardingImport?.source;
   const [googleLoading, setGoogleLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
@@ -64,6 +70,8 @@ export default function SignIn() {
     configureGoogleAuth().catch(console.error);
   }, []);
 
+  const goBackToImportSources = useCallback(() => router.replace('/onboarding'), [router]);
+
   // Track dismiss when hardware back button is pressed on Android while focused
   useFocusEffect(
     useCallback(() => {
@@ -71,12 +79,16 @@ export default function SignIn() {
 
       const onBackPress = (): boolean => {
         void trackAuthInteraction({ option: 'screen', action: 'dismiss' });
+        if (importSource) {
+          goBackToImportSources();
+          return true;
+        }
         return false; // allows default navigation (leaves the app)
       };
 
       const subscription = BackHandler?.addEventListener?.('hardwareBackPress', onBackPress);
       return () => subscription?.remove?.();
-    }, [])
+    }, [goBackToImportSources, importSource])
   );
 
   const handleGoogleSignIn = async () => {
@@ -139,10 +151,32 @@ export default function SignIn() {
     }
   };
 
+  const isSigningIn = googleLoading || guestLoading || emailLoading;
+  const heading = importSource
+    ? {
+        title: t('onboardingImport.signInTitle', { app: IMPORT_SOURCE_NAMES[importSource] }),
+        subtitle: t('onboardingImport.signInSubtitle'),
+      }
+    : hasPicksToSave
+      ? { title: t('auth.finishSetupTitle'), subtitle: t('auth.finishSetupSubtitle') }
+      : { title: t('auth.welcomeBack'), subtitle: t('auth.signInToContinue') };
+
   return (
     <View style={screenStyles.container}>
       <AnimatedBackground />
       <SafeAreaView style={styles.safeArea}>
+        {importSource ? (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={goBackToImportSources}
+            disabled={isSigningIn}
+            activeOpacity={ACTIVE_OPACITY}
+            accessibilityRole="button"
+            accessibilityLabel={t('personalOnboarding.back')}
+          >
+            <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
+          </TouchableOpacity>
+        ) : null}
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardView}
@@ -157,12 +191,8 @@ export default function SignIn() {
                   <RNImage source={require('@/assets/images/icon.png')} style={styles.logo} />
                 </View>
                 <View style={hasPicksToSave === null && styles.headingPending}>
-                  <Text style={styles.title}>
-                    {t(hasPicksToSave ? 'auth.finishSetupTitle' : 'auth.welcomeBack')}
-                  </Text>
-                  <Text style={styles.subtitle}>
-                    {t(hasPicksToSave ? 'auth.finishSetupSubtitle' : 'auth.signInToContinue')}
-                  </Text>
+                  <Text style={styles.title}>{heading.title}</Text>
+                  <Text style={styles.subtitle}>{heading.subtitle}</Text>
                 </View>
               </View>
 
@@ -171,7 +201,7 @@ export default function SignIn() {
                 <TouchableOpacity
                   style={styles.googleButton}
                   onPress={handleGoogleSignIn}
-                  disabled={googleLoading || guestLoading || emailLoading}
+                  disabled={isSigningIn}
                   activeOpacity={ACTIVE_OPACITY}
                 >
                   {googleLoading ? (
@@ -187,21 +217,24 @@ export default function SignIn() {
                   )}
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.guestButton}
-                  onPress={handleGuestSignIn}
-                  disabled={googleLoading || guestLoading || emailLoading}
-                  activeOpacity={ACTIVE_OPACITY}
-                >
-                  {guestLoading ? (
-                    <ActivityIndicator color={COLORS.white} />
-                  ) : (
-                    <>
-                      <AppIcon icon={UserIcon} size={16} color={COLORS.white} />
-                      <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                {/* Guests can't import */}
+                {importSource ? null : (
+                  <TouchableOpacity
+                    style={styles.guestButton}
+                    onPress={handleGuestSignIn}
+                    disabled={isSigningIn}
+                    activeOpacity={ACTIVE_OPACITY}
+                  >
+                    {guestLoading ? (
+                      <ActivityIndicator color={COLORS.white} />
+                    ) : (
+                      <>
+                        <AppIcon icon={UserIcon} size={16} color={COLORS.white} />
+                        <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
 
                 <View style={styles.sectionDivider}>
                   <View style={styles.dividerLine} />
@@ -242,6 +275,13 @@ export default function SignIn() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.l,
   },
   keyboardView: {
     flex: 1,

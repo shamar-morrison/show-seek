@@ -1564,6 +1564,26 @@
       "almostThere": "Quase lá..."
     }
   },
+  "onboardingImport": {
+    "title": "Vem de outro aplicativo?",
+    "subtitle": "Traga sua biblioteca e pule as perguntas de configuração.",
+    "startFresh": "Vou começar do zero",
+    "needs": {
+      "trakt": "Conecte sua conta ou use seu arquivo exportado",
+      "imdb": "Use seus arquivos CSV exportados do IMDb",
+      "tvtime": "Use seu arquivo exportado do TV Time",
+      "simkl": "Use seu backup do Simkl",
+      "showly": "Use seu backup do Showly"
+    },
+    "signInTitle": "Importar do {{app}}",
+    "signInSubtitle": "Entre primeiro para salvar sua biblioteca na sua conta.",
+    "later": "Fazer isso depois",
+    "laterNote": "Você também pode importar depois em {{settings}} → {{integrations}}.",
+    "continueWithout": "Continuar sem importar",
+    "continueSyncing": "Continuar enquanto sincroniza",
+    "syncingNote": "A sincronização continua mesmo se você fechar o aplicativo.",
+    "openApp": "Abrir o ShowSeek"
+  },
   "errors": {
     "generic": "Algo deu errado",
     "networkError": "Erro de rede. Verifique sua conexão.",

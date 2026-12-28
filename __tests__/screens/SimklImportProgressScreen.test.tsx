@@ -2,7 +2,7 @@ import {
   createEmptyFileImportStats,
   type FileImportStats,
 } from '@/functions/src/shared/fileImport';
-import { SIMKL_IMPORT_ROUTE } from '@/src/constants/simklImportRoutes';
+import { SIMKL_IMPORT_ROUTES } from '@/src/constants/simklImportRoutes';
 import { SimklImportFlowProvider } from '@/src/context/SimklImportFlowContext';
 import SimklImportProgressScreen, { mergeRetry } from '@/src/screens/SimklImportProgressScreen';
 import type { PreparedSimklImport } from '@/src/utils/simklImport/prepare';
@@ -107,7 +107,7 @@ describe('SimklImportProgressScreen', () => {
         <SimklImportProgressScreen />
       </SimklImportFlowProvider>
     );
-    expect(mockReplace).toHaveBeenCalledWith(SIMKL_IMPORT_ROUTE);
+    expect(mockReplace).toHaveBeenCalledWith(SIMKL_IMPORT_ROUTES.select);
     expect(mockRunPreparedImport).not.toHaveBeenCalled();
   });
 

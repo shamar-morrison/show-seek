@@ -18,6 +18,7 @@ import { PremiumProvider } from '@/src/context/PremiumContext';
 import { RegionProvider, useRegion } from '@/src/context/RegionProvider';
 import { TraktProvider } from '@/src/context/TraktContext';
 import { usePreferences } from '@/src/hooks/usePreferences';
+import { getLaunchRedirect } from '@/src/navigation/launchRedirect';
 import { setPreferred24HourClock } from '@/src/utils/timeFormat';
 import { useQuickActions } from '@/src/hooks/useQuickActions';
 import { useWidgetAutoSync } from '@/src/hooks/useWidgetAutoSync';
@@ -55,6 +56,7 @@ import {
   initializeSession as initializeReviewSession,
   recordNegativeEvent,
 } from '@/src/services/reviewPromptService';
+import type { OnboardingImportStage } from '@/src/utils/onboardingImport';
 import { cancelOnboardingReminder } from '@/src/utils/onboardingReminder';
 
 import { dehydrate, hydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -250,6 +252,7 @@ interface ResolvedRootLayoutNavProps {
   accentColor: string;
   hasCompletedOnboarding: boolean | null;
   hasCompletedPersonalOnboarding: boolean | null;
+  importStage: OnboardingImportStage | null;
   isAccentReady: boolean;
   isLanguageReady: boolean;
   isRegionReady: boolean;
@@ -264,6 +267,7 @@ function ResolvedRootLayoutNav({
   accentColor,
   hasCompletedOnboarding,
   hasCompletedPersonalOnboarding,
+  importStage,
   isAccentReady,
   isLanguageReady,
   isRegionReady,
@@ -273,10 +277,18 @@ function ResolvedRootLayoutNav({
   segments,
   user,
 }: ResolvedRootLayoutNavProps) {
-  // A new account's answers are being saved, or (reverse trial off) the paywall is due.
-  const needsAccountSetup =
-    !!user && (needsOnboardingSetup || hasCompletedPersonalOnboarding === false);
   const { preferences, isLoading: preferencesLoading } = usePreferences();
+  const launchRedirect = getLaunchRedirect({
+    section: segments[0],
+    isSignedIn: !!user,
+    hasCompletedOnboarding,
+    // hasCompletedPersonalOnboarding is tri-state: null (unresolved), true, false.
+    // === false is intentional: only redirect when Firestore has confirmed the user hasn't
+    // completed onboarding. null (timeout/unresolved) must NOT trigger a redirect.
+    needsAccountSetup: !!user && (needsOnboardingSetup || hasCompletedPersonalOnboarding === false),
+    importStage,
+    homeRoute: preferences?.defaultLaunchScreen || '/(tabs)/home',
+  });
   const lastTrackedScreenRef = useRef<string | null>(null);
   const [debugTimeoutTriggered, setDebugTimeoutTriggered] = useState(false);
   const [debugForceContinue, setDebugForceContinue] = useState(false);
@@ -390,21 +402,9 @@ function ResolvedRootLayoutNav({
       !isLanguageReady ||
       !isRegionReady ||
       !isAccentReady ||
-      waitingForPreferences
+      waitingForPreferences ||
+      launchRedirect
     ) {
-      return;
-    }
-
-    const inAuthGroup = segments[0] === '(auth)';
-    const isOnboarding = segments[0] === 'onboarding';
-    const isPersonalOnboarding = segments[0] === 'personalized-onboarding';
-    const shouldRedirect =
-      (!hasCompletedOnboarding && !user && !isOnboarding) ||
-      (hasCompletedOnboarding && !user && !inAuthGroup) ||
-      (!!user && (inAuthGroup || isOnboarding)) ||
-      (needsAccountSetup && !isPersonalOnboarding);
-
-    if (shouldRedirect) {
       return;
     }
 
@@ -423,7 +423,7 @@ function ResolvedRootLayoutNav({
     isLanguageReady,
     isRegionReady,
     isAccentReady,
-    needsAccountSetup,
+    launchRedirect,
     preferencesLoading,
   ]);
 
@@ -500,38 +500,19 @@ function ResolvedRootLayoutNav({
     // Hide splash screen once we know the auth state and language/region are ready
     SplashScreen.hideAsync();
 
-    const inAuthGroup = segments[0] === '(auth)';
-    const isOnboarding = segments[0] === 'onboarding';
-    const isPersonalOnboarding = segments[0] === 'personalized-onboarding';
-
-    if (!hasCompletedOnboarding && !user && !isOnboarding) {
-      // First launch: the onboarding questions come before sign-in
-      router.replace('/onboarding');
-    } else if (hasCompletedOnboarding && !user && !inAuthGroup) {
-      // If onboarded but not logged in, go to sign-in
-      router.replace('/(auth)/sign-in');
-    } else if (needsAccountSetup && !isPersonalOnboarding) {
-      // hasCompletedPersonalOnboarding is tri-state: null (unresolved), true, false.
-      // === false is intentional: only redirect when Firestore has confirmed the user hasn't
-      // completed onboarding. null (timeout/unresolved) must NOT trigger a redirect.
-      router.replace('/personalized-onboarding');
-    } else if (user && (inAuthGroup || isOnboarding)) {
-      // If logged in and in auth/onboarding, go to preferred launch screen
-      const destination = preferences?.defaultLaunchScreen || '/(tabs)/home';
-      router.replace(destination as any);
+    if (launchRedirect) {
+      router.replace(launchRedirect as any);
     }
   }, [
     user,
     loading,
-    hasCompletedOnboarding,
-    needsAccountSetup,
+    launchRedirect,
     segments,
     router,
     isLanguageReady,
     isRegionReady,
     isAccentReady,
     fontsReady,
-    preferences,
     preferencesLoading,
   ]);
 
@@ -618,6 +599,10 @@ function ResolvedRootLayoutNav({
           name="personalized-onboarding"
           options={{ headerShown: false, gestureEnabled: false }}
         />
+        <Stack.Screen
+          name="onboarding-import"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
       </Stack>
     </>
   );
@@ -630,7 +615,11 @@ function RootLayoutNav() {
     hasCompletedOnboarding,
     hasCompletedPersonalOnboarding,
     needsOnboardingSetup,
+    onboardingImport,
   } = useAuth();
+  // An import chosen before signing in, or one that belongs to this account.
+  const importStage =
+    onboardingImport && onboardingImport.userId === user?.uid ? onboardingImport.stage : null;
   // Same cached preferences query the rest of the app uses (30m stale,
   // deduped by query key) — only read here to thread the talk-shows toggle
   // into background widget syncs. No extra network in steady state.
@@ -853,6 +842,7 @@ function RootLayoutNav() {
       accentColor={accentColor}
       hasCompletedOnboarding={hasCompletedOnboarding}
       hasCompletedPersonalOnboarding={hasCompletedPersonalOnboarding}
+      importStage={importStage}
       isAccentReady={isAccentReady}
       isLanguageReady={isLanguageReady}
       isRegionReady={isRegionReady}

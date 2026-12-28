@@ -165,14 +165,19 @@ export interface TrackOnboardingStepViewParams {
 /**
  * What became of the pre-sign-in onboarding:
  *   existing_account → tapped "I already have an account" on the welcome screen.
- *   account_created  → finished the questions, then created an account.
+ *   account_created  → finished the questions or chose an import, then created an account.
  *   answers_saved / answers_save_failed → saving the answers to that account.
+ *   import_chosen    → picked an app to import from instead of the questions.
+ *   import_done / import_skipped → left the import with, or without, something imported.
  */
 export type OnboardingAccountAction =
   | 'existing_account'
   | 'account_created'
   | 'answers_saved'
-  | 'answers_save_failed';
+  | 'answers_save_failed'
+  | 'import_chosen'
+  | 'import_done'
+  | 'import_skipped';
 
 export interface TrackOnboardingAccountParams {
   action: OnboardingAccountAction;

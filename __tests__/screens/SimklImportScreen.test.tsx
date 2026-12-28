@@ -1,5 +1,5 @@
 import { createEmptyFileImportStats } from '@/functions/src/shared/fileImport';
-import { SIMKL_BACKUP_URL, SIMKL_IMPORT_PROGRESS_ROUTE } from '@/src/constants/simklImportRoutes';
+import { SIMKL_BACKUP_URL, SIMKL_IMPORT_ROUTES } from '@/src/constants/simklImportRoutes';
 import { SimklImportFlowProvider } from '@/src/context/SimklImportFlowContext';
 import SimklImportScreen from '@/src/screens/SimklImportScreen';
 import { SimklImportError } from '@/src/utils/simklImport/files';
@@ -162,7 +162,7 @@ describe('SimklImportScreen', () => {
     ).toBeTruthy();
 
     fireEvent.press(getByTestId('simkl-import-start'));
-    expect(mockPush).toHaveBeenCalledWith(SIMKL_IMPORT_PROGRESS_ROUTE);
+    expect(mockPush).toHaveBeenCalledWith(SIMKL_IMPORT_ROUTES.progress);
   });
 
   it('explains a file it cannot read', async () => {

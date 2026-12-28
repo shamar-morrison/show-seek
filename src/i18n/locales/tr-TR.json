@@ -1564,6 +1564,26 @@
       "almostThere": "Neredeyse hazır..."
     }
   },
+  "onboardingImport": {
+    "title": "Başka bir uygulamadan mı geliyorsunuz?",
+    "subtitle": "Kitaplığınızı yanınızda getirin ve kurulum sorularını atlayın.",
+    "startFresh": "Sıfırdan başlıyorum",
+    "needs": {
+      "trakt": "Hesabınızı bağlayın veya dışa aktarma dosyanızı kullanın",
+      "imdb": "IMDb'den dışa aktardığınız CSV dosyalarını kullanın",
+      "tvtime": "TV Time dışa aktarma dosyanızı kullanın",
+      "simkl": "Simkl yedek dosyanızı kullanın",
+      "showly": "Showly yedek dosyanızı kullanın"
+    },
+    "signInTitle": "{{app}} içe aktarma",
+    "signInSubtitle": "Kitaplığınızın hesabınıza kaydedilmesi için önce giriş yapın.",
+    "later": "Daha sonra yap",
+    "laterNote": "Daha sonra {{settings}} → {{integrations}} bölümünden de içe aktarabilirsiniz.",
+    "continueWithout": "İçe aktarmadan devam et",
+    "continueSyncing": "Eşitlenirken devam et",
+    "syncingNote": "Uygulamayı kapatsanız bile eşitleme sürer.",
+    "openApp": "ShowSeek'i aç"
+  },
   "errors": {
     "generic": "Bir şeyler ters gitti",
     "networkError": "Ağ hatası. Lütfen bağlantınızı kontrol edin.",

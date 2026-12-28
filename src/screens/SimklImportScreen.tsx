@@ -5,7 +5,7 @@ import {
 } from '@/src/components/ui/CollapsibleCategory';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
-import { SIMKL_BACKUP_URL, SIMKL_IMPORT_PROGRESS_ROUTE } from '@/src/constants/simklImportRoutes';
+import { SIMKL_BACKUP_URL, SIMKL_IMPORT_ROUTES } from '@/src/constants/simklImportRoutes';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -17,6 +17,7 @@ import {
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes } from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useSimklImportFlow } from '@/src/context/SimklImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
@@ -64,6 +65,7 @@ interface LimitState {
 export default function SimklImportScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(SIMKL_IMPORT_ROUTES);
   const { user } = useAuth();
   const requireAccount = useAccountRequired();
   const { isLoading: isPremiumLoading, isPremium } = usePremium();
@@ -170,7 +172,7 @@ export default function SimklImportScreen() {
 
   const handleStartImport = () => {
     if (!preparedImport || !canStart) return;
-    router.push(SIMKL_IMPORT_PROGRESS_ROUTE);
+    router.push(routes.progress);
   };
 
   const handleOpenSimkl = async () => {

@@ -5,7 +5,7 @@ import {
 } from '@/src/components/ui/CollapsibleCategory';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
-import { SHOWLY_IMPORT_PROGRESS_ROUTE } from '@/src/constants/showlyImportRoutes';
+import { SHOWLY_IMPORT_ROUTES } from '@/src/constants/showlyImportRoutes';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -17,6 +17,7 @@ import {
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes } from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useShowlyImportFlow } from '@/src/context/ShowlyImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
@@ -62,6 +63,7 @@ interface LimitState {
 export default function ShowlyImportScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(SHOWLY_IMPORT_ROUTES);
   const { user } = useAuth();
   const requireAccount = useAccountRequired();
   const { isLoading: isPremiumLoading, isPremium } = usePremium();
@@ -173,7 +175,7 @@ export default function ShowlyImportScreen() {
 
   const handleStartImport = () => {
     if (!preparedImport || !canStart) return;
-    router.push(SHOWLY_IMPORT_PROGRESS_ROUTE);
+    router.push(routes.progress);
   };
 
   return (

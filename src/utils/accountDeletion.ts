@@ -3,6 +3,7 @@ import { TRAKT_STORAGE_KEYS } from '@/src/config/trakt';
 import { clearUserDocumentCache } from '@/src/services/UserDocumentCache';
 import { writeToSharedPreferences } from '@/src/services/sharedPreferencesService';
 import { clearClaimedOnboardingDraft } from '@/src/utils/onboardingDraft';
+import { clearOnboardingImport } from '@/src/utils/onboardingImport';
 import { getPersonalOnboardingCacheKey } from '@/src/utils/personalOnboardingCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -23,6 +24,7 @@ export async function clearLocalAccountData(userId?: string): Promise<void> {
   clearUserDocumentCache(userId);
   if (userId) {
     await clearClaimedOnboardingDraft(userId);
+    await clearOnboardingImport(userId);
   }
 
   const asyncStorageKeysToRemove = new Set<string>([

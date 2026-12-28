@@ -26,6 +26,7 @@ import {
   readOnboardingDraft,
   saveOnboardingDraft,
 } from '@/src/utils/onboardingDraft';
+import { readOnboardingImport, type OnboardingImportSource } from '@/src/utils/onboardingImport';
 import { cancelOnboardingReminder } from '@/src/utils/onboardingReminder';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,6 +51,7 @@ import TVShowsStep from './TVShowsStep';
 import MoviesStep from './MoviesStep';
 import ActorsStep from './ActorsStep';
 import AccentColorStep from './AccentColorStep';
+import ImportSourceStep from './ImportSourceStep';
 import NotificationPermissionStep from './NotificationPermissionStep';
 import WelcomeIntroScreen from './WelcomeIntroScreen';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -60,11 +62,23 @@ import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
  * answers wait on the phone (src/utils/onboardingDraft.ts) and go to the account the user
  * creates next (src/services/onboardingSetup.ts). Region, language and accent color also apply
  * to the app as they are picked.
+ *
+ * Someone who imports their library from another app skips the questions. When nothing was
+ * imported they get them after all, signed in, and the answers go to that account.
  */
 export default function OnboardingContainer() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { completeOnboarding } = useAuth();
+  const {
+    user,
+    completeOnboarding,
+    onboardingImport,
+    chooseOnboardingImport,
+    discardOnboardingImport,
+    finishOnboardingQuestions,
+  } = useAuth();
+  // Back from an import without anything imported: the account already exists.
+  const isSignedIn = !!user && onboardingImport?.stage === 'questions';
   const { language, setLanguage } = useLanguage();
   const { setRegion } = useRegion();
   const { setAccentColor } = useAccentColor();
@@ -76,7 +90,8 @@ export default function OnboardingContainer() {
   }));
   const [selectedViaOther, setSelectedViaOther] = useState(false);
   const [hasInteractedWithNotifications, setHasInteractedWithNotifications] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [intro, setIntro] = useState<'welcome' | 'import' | null>(isSignedIn ? null : 'welcome');
+  const isInIntro = intro !== null;
   // Until the saved answers are read, nothing is shown or saved over them.
   const [isRestored, setIsRestored] = useState(false);
   const isFinishingRef = useRef(false);
@@ -115,9 +130,13 @@ export default function OnboardingContainer() {
         setHasInteractedWithNotifications(draft.hasAnsweredNotifications === true);
         setCurrentStepIndex(stepIndex);
         updateProgress(stepIndex);
-        setShowWelcome(false);
+        setIntro(null);
       } else {
         updateProgress(0);
+        // Back from the sign-in screen: show the apps again.
+        const chosenImport = isSignedIn ? null : await readOnboardingImport();
+        if (isCancelled) return;
+        if (chosenImport?.stage === 'sign-in') setIntro('import');
         const deviceRegion = resolveDeviceRegion(readDeviceLocale(), isSupportedRegionCode);
         if (deviceRegion) {
           setRegion(deviceRegion).catch((error) => {
@@ -137,7 +156,7 @@ export default function OnboardingContainer() {
 
   // Keep every answer as it is given, so closing the app at any point loses nothing.
   useEffect(() => {
-    if (!isRestored || showWelcome || !currentStep || isFinishingRef.current) return;
+    if (!isRestored || isInIntro || !currentStep || isFinishingRef.current) return;
 
     saveOnboardingDraft({
       status: 'in-progress',
@@ -152,10 +171,10 @@ export default function OnboardingContainer() {
   }, [
     currentStep,
     hasInteractedWithNotifications,
+    isInIntro,
     isRestored,
     selectedViaOther,
     selections,
-    showWelcome,
   ]);
 
   // Determine accent color for UI (use selected or default)
@@ -165,13 +184,13 @@ export default function OnboardingContainer() {
   // the hardware back button navigates to the previous step instead.
   const { isExitModalVisible, onContinue, onExit } = useOnboardingExitGuard({
     screenName: 'personalized-onboarding',
-    enabled: isFirstStep && !showWelcome,
+    enabled: isFirstStep && !isInIntro,
   });
 
   // Hardware back button: navigate between steps on non-first steps . The first
   // step has the exit guard above.
   useEffect(() => {
-    if (Platform.OS !== 'android' || isFirstStep || showWelcome) {
+    if (Platform.OS !== 'android' || isFirstStep || isInIntro) {
       return;
     }
 
@@ -184,7 +203,18 @@ export default function OnboardingContainer() {
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
     return () => subscription.remove();
-  }, [currentStepIndex, isFirstStep, showWelcome, updateProgress]);
+  }, [currentStepIndex, isFirstStep, isInIntro, updateProgress]);
+
+  // From the list of apps, back goes to the welcome screen.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || intro !== 'import') return;
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setIntro('welcome');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [intro]);
 
   // Animated progress bar style
   const progressAnimStyle = useAnimatedStyle(() => ({
@@ -267,7 +297,12 @@ export default function OnboardingContainer() {
         hasAnsweredNotifications: hasInteractedWithNotifications,
         hasPicks: hasOnboardingPicks(selections),
       });
-      await completeOnboarding();
+      if (isSignedIn) {
+        // The root layout goes on to the screen that saves the answers.
+        await finishOnboardingQuestions();
+      } else {
+        await completeOnboarding();
+      }
     } catch (error) {
       console.error('[OnboardingContainer] Could not finish onboarding:', error);
       isFinishingRef.current = false;
@@ -283,11 +318,13 @@ export default function OnboardingContainer() {
       favoriteTVGenreCount: selections.selectedTVGenreIds.length,
       favoriteShowCount: selections.selectedTVShows.length,
     });
-    router.replace('/(auth)/sign-in');
+    if (!isSignedIn) router.replace('/(auth)/sign-in');
   }, [
     completeOnboarding,
     currentStep,
+    finishOnboardingQuestions,
     hasInteractedWithNotifications,
+    isSignedIn,
     router,
     selectedViaOther,
     selections,
@@ -300,6 +337,7 @@ export default function OnboardingContainer() {
 
     try {
       await discardUnclaimedOnboardingDraft();
+      await discardOnboardingImport();
       await completeOnboarding();
     } catch (error) {
       console.error('[OnboardingContainer] Could not skip onboarding:', error);
@@ -311,7 +349,29 @@ export default function OnboardingContainer() {
     void cancelOnboardingReminder();
     void trackOnboardingAccount({ action: 'existing_account' });
     router.replace('/(auth)/sign-in');
-  }, [completeOnboarding, router, t]);
+  }, [completeOnboarding, discardOnboardingImport, router, t]);
+
+  const handleImport = useCallback(
+    async (source: OnboardingImportSource) => {
+      try {
+        await chooseOnboardingImport(source);
+      } catch (error) {
+        console.error('[OnboardingContainer] Could not keep the chosen import:', error);
+        Alert.alert(t('common.error'), t('errors.generic'));
+        return;
+      }
+
+      void cancelOnboardingReminder();
+      void trackOnboardingAccount({ action: 'import_chosen' });
+      router.replace('/(auth)/sign-in');
+    },
+    [chooseOnboardingImport, router, t]
+  );
+
+  const handleStartFresh = useCallback(async () => {
+    await discardOnboardingImport();
+    setIntro(null);
+  }, [discardOnboardingImport]);
 
   const handleNext = useCallback(() => {
     if (currentStep?.id === 'accent-color' && selections.accentColor) {
@@ -367,7 +427,7 @@ export default function OnboardingContainer() {
   // Track initial step view once welcome intro is dismissed / on initial entry
   const hasTrackedInitialStepRef = useRef(false);
   useEffect(() => {
-    if (isRestored && !showWelcome && !hasTrackedInitialStepRef.current) {
+    if (isRestored && !isInIntro && !hasTrackedInitialStepRef.current) {
       hasTrackedInitialStepRef.current = true;
       const initialStep = ONBOARDING_STEPS[currentStepIndex];
       if (initialStep) {
@@ -377,7 +437,7 @@ export default function OnboardingContainer() {
         });
       }
     }
-  }, [currentStepIndex, isRestored, showWelcome]);
+  }, [currentStepIndex, isInIntro, isRestored]);
 
   // Check if there's a meaningful selection for the current step
   const hasSelection = useMemo(() => {
@@ -415,11 +475,21 @@ export default function OnboardingContainer() {
     return <View style={styles.container} />;
   }
 
-  if (showWelcome) {
+  if (intro === 'welcome') {
     return (
       <WelcomeIntroScreen
-        onComplete={() => setShowWelcome(false)}
+        onComplete={() => setIntro('import')}
         onExistingAccount={handleExistingAccount}
+      />
+    );
+  }
+
+  if (intro === 'import') {
+    return (
+      <ImportSourceStep
+        onSelect={handleImport}
+        onBack={() => setIntro('welcome')}
+        onStartFresh={handleStartFresh}
       />
     );
   }

@@ -25,6 +25,10 @@ import {
   SPACING,
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import {
+  ONBOARDING_IMPORT_TRAKT_ZIP_ROUTE,
+  useOnboardingImportHost,
+} from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useTrakt } from '@/src/context/TraktContext';
 import { TraktRequestError } from '@/src/services/TraktService';
@@ -66,6 +70,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function TraktSettingsScreen() {
   const router = useRouter();
+  // Opened in onboarding, where back goes to the list of apps instead of Settings.
+  const onboardingHost = useOnboardingImportHost();
+  const goBack = onboardingHost?.goToSourceList ?? router.back;
   const { t, i18n } = useTranslation();
   const { accentColor } = useAccentColor();
   const {
@@ -206,8 +213,10 @@ export default function TraktSettingsScreen() {
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push('/(tabs)/profile/trakt-zip-import');
-  }, [isPremium, isPremiumLoading, router]);
+    router.push(
+      onboardingHost ? ONBOARDING_IMPORT_TRAKT_ZIP_ROUTE : '/(tabs)/profile/trakt-zip-import'
+    );
+  }, [isPremium, isPremiumLoading, onboardingHost, router]);
 
   const handleSync = useCallback(async () => {
     if (isZipImporting) {
@@ -438,7 +447,7 @@ export default function TraktSettingsScreen() {
     return (
       <SafeAreaView style={screenStyles.container} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={ACTIVE_OPACITY}>
+          <TouchableOpacity onPress={() => goBack()} activeOpacity={ACTIVE_OPACITY}>
             <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
@@ -478,7 +487,7 @@ export default function TraktSettingsScreen() {
     return (
       <SafeAreaView style={screenStyles.container} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={ACTIVE_OPACITY}>
+          <TouchableOpacity onPress={() => goBack()} activeOpacity={ACTIVE_OPACITY}>
             <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('trakt.enrichingHeader')}</Text>
@@ -504,7 +513,7 @@ export default function TraktSettingsScreen() {
     return (
       <SafeAreaView style={screenStyles.container} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={ACTIVE_OPACITY}>
+          <TouchableOpacity onPress={() => goBack()} activeOpacity={ACTIVE_OPACITY}>
             <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('trakt.connectHeader')}</Text>
@@ -626,7 +635,7 @@ export default function TraktSettingsScreen() {
     return (
       <SafeAreaView style={screenStyles.container} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={ACTIVE_OPACITY}>
+          <TouchableOpacity onPress={() => goBack()} activeOpacity={ACTIVE_OPACITY}>
             <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('trakt.connectedHeader')}</Text>
@@ -744,7 +753,7 @@ export default function TraktSettingsScreen() {
   return (
     <SafeAreaView style={screenStyles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} activeOpacity={ACTIVE_OPACITY}>
+        <TouchableOpacity onPress={() => goBack()} activeOpacity={ACTIVE_OPACITY}>
           <AppIcon icon={ArrowLeft01Icon} size={24} color={COLORS.white} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('trakt.connectedScreenHeader')}</Text>
@@ -844,7 +853,7 @@ export default function TraktSettingsScreen() {
         </TouchableOpacity>
 
         {/* Enrichment Section - show if synced but not enriched yet, or always in dev mode */}
-        {lastSyncedAt && (
+        {lastSyncedAt && !onboardingHost && (
           <View style={styles.enrichmentSection}>
             <View style={styles.enrichmentHeader}>
               <AppIcon icon={UserAiIcon} size={24} color={COLORS.warning} />

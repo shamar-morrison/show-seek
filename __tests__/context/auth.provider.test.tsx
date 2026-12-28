@@ -901,5 +901,98 @@ describe('AuthProvider', () => {
       await waitFor(() => expect(result.current.loading).toBe(false));
       expect(result.current.needsOnboardingSetup).toBe(true);
     });
+
+    describe('or an import chosen instead', () => {
+      const seedImport = (changes: Record<string, unknown> = {}) =>
+        storage.set(
+          'onboardingImport',
+          JSON.stringify({ source: 'showly', stage: 'sign-in', ...changes })
+        );
+      const readImport = () => JSON.parse(storage.get('onboardingImport') ?? 'null');
+      const claimedByNewAccount = { stage: 'import', userId: 'user-1', isNewAccount: true };
+
+      beforeEach(() => {
+        storage.clear();
+        seedImport();
+      });
+
+      it('opens for a new account, which gets the questions when nothing was imported', async () => {
+        (getDoc as jest.Mock).mockResolvedValue({ data: () => undefined });
+        const { result } = await signIn();
+        expect(result.current.onboardingImport).toEqual(
+          expect.objectContaining(claimedByNewAccount)
+        );
+        expect(storage.get('hasCompletedOnboarding')).toBe('true');
+
+        await act(async () => result.current.finishOnboardingImport());
+        expect(result.current.onboardingImport?.stage).toBe('questions');
+        expect(readImport().stage).toBe('questions');
+
+        // The answers then go to this account, through the setup screen.
+        seedDraft();
+        await act(async () => result.current.finishOnboardingQuestions());
+        expect(readDraft().claimedBy).toBe('user-1');
+        expect(result.current.needsOnboardingSetup).toBe(true);
+        expect(result.current.onboardingImport).toBeNull();
+        expect(readImport()).toBeNull();
+      });
+
+      it('skips the questions once something was imported', async () => {
+        seedImport(claimedByNewAccount);
+        const { result } = await signIn();
+        await act(async () => result.current.markOnboardingImported());
+        expect(readImport().hasImported).toBe(true);
+
+        await act(async () => result.current.finishOnboardingImport());
+        expect(result.current.onboardingImport).toBeNull();
+        expect(readImport()).toBeNull();
+      });
+
+      it('skips the questions for a Trakt sync that goes on without the app', async () => {
+        seedImport(claimedByNewAccount);
+        const { result } = await signIn();
+        await act(async () => result.current.finishOnboardingImport({ hasImported: true }));
+        expect(result.current.onboardingImport).toBeNull();
+      });
+
+      it('never gives the questions to an existing account', async () => {
+        const { result } = await signIn();
+        expect(result.current.onboardingImport?.isNewAccount).toBe(false);
+        await act(async () => result.current.finishOnboardingImport());
+        expect(result.current.onboardingImport).toBeNull();
+      });
+
+      it('reopens after the app was closed, unless it was finished', async () => {
+        seedImport(claimedByNewAccount);
+        expect((await signIn()).result.current.onboardingImport?.source).toBe('showly');
+
+        seedImport({ ...claimedByNewAccount, hasImported: true });
+        expect((await signIn()).result.current.onboardingImport).toBeNull();
+        expect(readImport()).toBeNull();
+      });
+
+      it('goes on to the saving when the app was closed after the last question', async () => {
+        seedImport({ ...claimedByNewAccount, stage: 'questions' });
+        seedDraft({ claimedBy: 'user-1' });
+        const { result } = await signIn();
+        expect(result.current.needsOnboardingSetup).toBe(true);
+        expect(result.current.onboardingImport).toBeNull();
+      });
+
+      it('is left alone for someone else', async () => {
+        seedImport({ ...claimedByNewAccount, userId: 'someone-else' });
+        const { result } = await signIn();
+        expect(result.current.onboardingImport).toBeNull();
+        expect(readImport().userId).toBe('someone-else');
+      });
+
+      it('is not opened when the account could not be checked, and waits for next time', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {});
+        (getDoc as jest.Mock).mockRejectedValue(new Error('offline'));
+        const { result } = await signIn();
+        expect(result.current.onboardingImport).toBeNull();
+        expect(readImport().stage).toBe('sign-in');
+      });
+    });
   });
 });

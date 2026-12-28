@@ -16,13 +16,15 @@ import {
   hexToRGBA,
   SPACING,
 } from '@/src/constants/theme';
-import { TVTIME_IMPORT_ROUTE } from '@/src/constants/tvtimeImportRoutes';
+import { TVTIME_IMPORT_ROUTES } from '@/src/constants/tvtimeImportRoutes';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes, useReportImportOutcome } from '@/src/context/OnboardingImportHostContext';
 import { useTvTimeImportFlow } from '@/src/context/TvTimeImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
 import { TvTimeImportRunError, tvTimeImportService } from '@/src/services/TvTimeImportService';
 import { screenStyles } from '@/src/styles/screenStyles';
+import { getFileImportOutcome } from '@/src/utils/importOutcome';
 import { getTvTimeErrorCode, getTvTimeRunErrorKey } from '@/src/utils/tvtimeImportError';
 import {
   AlertCircleIcon,
@@ -88,6 +90,7 @@ const MAX_LISTED_TITLES = 50;
 export default function TvTimeImportProgressScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(TVTIME_IMPORT_ROUTES);
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -111,11 +114,12 @@ export default function TvTimeImportProgressScreen() {
 
   useEffect(() => {
     if (!preparedImport || preparedImport.chunks.length === 0) {
-      router.replace(TVTIME_IMPORT_ROUTE);
+      router.replace(routes.select);
     }
-  }, [preparedImport, router]);
+  }, [preparedImport, router, routes.select]);
 
   const isRunning = status === 'running';
+  useReportImportOutcome(getFileImportOutcome(status, stats));
   const progressPercent =
     totalChunks > 0 ? Math.min(100, Math.round((completedChunks / totalChunks) * 100)) : 0;
   const isPartial = status === 'success' && failedChunkIndexes.length > 0;
@@ -154,7 +158,7 @@ export default function TvTimeImportProgressScreen() {
   const runImport = useCallback(
     async (onlyChunkIndexes?: number[]) => {
       if (!preparedImport || preparedImport.chunks.length === 0 || !user?.uid) {
-        router.replace(TVTIME_IMPORT_ROUTE);
+        router.replace(routes.select);
         return;
       }
 
@@ -203,7 +207,16 @@ export default function TvTimeImportProgressScreen() {
         setStatus('failed');
       }
     },
-    [clearPreparedImport, i18n.language, preparedImport, queryClient, router, t, user?.uid]
+    [
+      clearPreparedImport,
+      i18n.language,
+      preparedImport,
+      queryClient,
+      router,
+      routes.select,
+      t,
+      user?.uid,
+    ]
   );
 
   useEffect(() => {

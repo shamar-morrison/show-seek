@@ -1564,6 +1564,26 @@
       "almostThere": "Almost there..."
     }
   },
+  "onboardingImport": {
+    "title": "Coming from another app?",
+    "subtitle": "Bring your library with you and skip the setup questions.",
+    "startFresh": "I'm starting fresh",
+    "needs": {
+      "trakt": "Connect your account or use your export file",
+      "imdb": "Use your IMDb CSV export files",
+      "tvtime": "Use your TV Time export file",
+      "simkl": "Use your Simkl backup file",
+      "showly": "Use your Showly backup file"
+    },
+    "signInTitle": "Import from {{app}}",
+    "signInSubtitle": "Sign in first, so your library is saved to your account.",
+    "later": "Do this later",
+    "laterNote": "You can also import later in {{settings}} → {{integrations}}.",
+    "continueWithout": "Continue without importing",
+    "continueSyncing": "Continue while it syncs",
+    "syncingNote": "The sync keeps going, even if you close the app.",
+    "openApp": "Open ShowSeek"
+  },
   "errors": {
     "generic": "Something went wrong",
     "networkError": "Network error. Please check your connection.",
