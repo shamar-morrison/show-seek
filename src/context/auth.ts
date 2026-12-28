@@ -16,6 +16,7 @@ import {
   isWaitingForAccount,
   readOnboardingDraft,
 } from '@/src/utils/onboardingDraft';
+import { clearDeviceDefaultsFlag } from '@/src/utils/newAccountDeviceDefaults';
 import {
   claimOnboardingImport,
   clearOnboardingImport,
@@ -471,6 +472,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     if (!userId) return;
     // Claimed first, so closing the app in between never loses the answers.
     await claimOnboardingDraft(userId);
+    // The answers replace the phone's region and language, if those are still waiting to be saved.
+    await clearDeviceDefaultsFlag(userId);
     await clearOnboardingImport(userId);
     setNeedsOnboardingSetup(true);
     setOnboardingImport(null);

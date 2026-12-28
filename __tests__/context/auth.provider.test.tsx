@@ -6,6 +6,7 @@ import { getDoc, setDoc } from 'firebase/firestore';
 import React from 'react';
 import { signOutGoogle } from '@/src/firebase/auth';
 import { READ_OPTIMIZATION_FLAGS } from '@/src/config/readOptimization';
+import { newAccountDeviceDefaultsKey } from '@/src/utils/reverseTrialStorageKeys';
 
 // Capture the auth state callback so we can trigger it in tests
 let capturedAuthCallback: ((user: any) => void) | null = null;
@@ -928,9 +929,13 @@ describe('AuthProvider', () => {
         expect(result.current.onboardingImport?.stage).toBe('questions');
         expect(readImport().stage).toBe('questions');
 
-        // The answers then go to this account, through the setup screen.
+        // The answers then go to this account, through the setup screen, and replace the
+        // phone's region and language even when those are still waiting to be saved.
+        const deviceDefaultsFlag = newAccountDeviceDefaultsKey('user-1');
+        storage.set(deviceDefaultsFlag, 'true');
         seedDraft();
         await act(async () => result.current.finishOnboardingQuestions());
+        expect(storage.has(deviceDefaultsFlag)).toBe(false);
         expect(readDraft().claimedBy).toBe('user-1');
         expect(result.current.needsOnboardingSetup).toBe(true);
         expect(result.current.onboardingImport).toBeNull();

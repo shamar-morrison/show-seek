@@ -85,10 +85,8 @@ export default function OnboardingImportLayout() {
   // Trakt keeps going when another app is picked meanwhile. An older account may have synced
   // long ago, which says nothing about the import it is here for.
   const countsTrakt = isNewAccount || onboardingImport?.source === 'trakt';
-  const outcome = getLeadingOutcome([
-    fileOutcome,
-    countsTrakt ? getTraktImportOutcome(trakt) : 'idle',
-  ]);
+  const traktOutcome = countsTrakt ? getTraktImportOutcome(trakt) : 'idle';
+  const outcome = getLeadingOutcome([fileOutcome, traktOutcome]);
 
   useEffect(() => {
     if (outcome === 'imported') void markOnboardingImported();
@@ -105,7 +103,8 @@ export default function OnboardingImportLayout() {
   );
 
   const hasImported = onboardingImport?.hasImported === true || outcome === 'imported';
-  const isStillSyncing = outcome === 'syncing';
+  // Also next to a finished file import: the lists on the server aren't complete yet.
+  const isStillSyncing = traktOutcome === 'syncing';
   const { dismissZipImport, zipImportUiState } = trakt;
 
   const handleLeave = useCallback(async () => {
