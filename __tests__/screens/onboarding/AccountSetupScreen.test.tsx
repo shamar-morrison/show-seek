@@ -7,6 +7,7 @@ const mockFinishSetup = jest.fn();
 const mockCompletePersonalOnboarding = jest.fn();
 const mockRefreshProfile = jest.fn();
 const mockSaveAnswers = jest.fn();
+const mockFinishImport = jest.fn();
 const mockAuth = {
   user: { uid: 'user-1', displayName: 'Jordan', email: 'j@example.com' },
   needsOnboardingSetup: true,
@@ -14,6 +15,8 @@ const mockAuth = {
   finishOnboardingSetup: mockFinishSetup,
   completePersonalOnboarding: mockCompletePersonalOnboarding,
   refreshProfile: mockRefreshProfile,
+  onboardingImport: null as { userId: string } | null,
+  finishOnboardingImport: mockFinishImport,
 };
 const mockPremium = { isPremium: false, isLoading: false };
 
@@ -52,7 +55,9 @@ describe('AccountSetupScreen', () => {
     jest.clearAllMocks();
     mockAuth.needsOnboardingSetup = true;
     mockAuth.hasCompletedPersonalOnboarding = true;
+    mockAuth.onboardingImport = null;
     mockPremium.isPremium = false;
+    mockFinishImport.mockResolvedValue(undefined);
     mockSaveAnswers.mockResolvedValue(undefined);
     mockRefreshProfile.mockResolvedValue(undefined);
     mockCompletePersonalOnboarding.mockResolvedValue(undefined);
@@ -129,6 +134,20 @@ describe('AccountSetupScreen', () => {
       mockPremium.isPremium = true;
       render(<AccountSetupScreen />);
       await waitFor(() => expect(mockCompletePersonalOnboarding).toHaveBeenCalledTimes(1));
+      // Premium covers the import they chose, so it stays.
+      expect(mockFinishImport).not.toHaveBeenCalled();
+    });
+
+    it('drops a chosen import without Premium, and leaves the next screen to the root', async () => {
+      mockAuth.onboardingImport = { userId: 'user-1' };
+      const screen = render(<AccountSetupScreen />);
+      fireEvent.press(screen.getByText('Paywall for Jordan'));
+      await waitFor(() => expect(mockCompletePersonalOnboarding).toHaveBeenCalledTimes(1));
+      expect(mockFinishImport).toHaveBeenCalledTimes(1);
+
+      mockAuth.hasCompletedPersonalOnboarding = true;
+      screen.rerender(<AccountSetupScreen />);
+      expect(mockReplace).not.toHaveBeenCalled();
     });
 
     it('stays on the paywall and can be retried when completing fails', async () => {

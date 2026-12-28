@@ -2,7 +2,7 @@ import {
   createEmptyFileImportStats,
   type FileImportStats,
 } from '@/functions/src/shared/fileImport';
-import { SHOWLY_IMPORT_ROUTE } from '@/src/constants/showlyImportRoutes';
+import { SHOWLY_IMPORT_ROUTES } from '@/src/constants/showlyImportRoutes';
 import { ShowlyImportFlowProvider } from '@/src/context/ShowlyImportFlowContext';
 import ShowlyImportProgressScreen, { mergeRetry } from '@/src/screens/ShowlyImportProgressScreen';
 import type { PreparedShowlyImport } from '@/src/utils/showlyImport/prepare';
@@ -110,7 +110,7 @@ describe('ShowlyImportProgressScreen', () => {
         <ShowlyImportProgressScreen />
       </ShowlyImportFlowProvider>
     );
-    expect(mockReplace).toHaveBeenCalledWith(SHOWLY_IMPORT_ROUTE);
+    expect(mockReplace).toHaveBeenCalledWith(SHOWLY_IMPORT_ROUTES.select);
     expect(mockRunPreparedImport).not.toHaveBeenCalled();
   });
 

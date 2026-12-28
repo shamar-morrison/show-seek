@@ -14,9 +14,10 @@ import {
   hexToRGBA,
   SPACING,
 } from '@/src/constants/theme';
-import { TVTIME_IMPORT_PROGRESS_ROUTE } from '@/src/constants/tvtimeImportRoutes';
+import { TVTIME_IMPORT_ROUTES } from '@/src/constants/tvtimeImportRoutes';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes } from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useTvTimeImportFlow } from '@/src/context/TvTimeImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
@@ -67,6 +68,7 @@ interface LimitState {
 export default function TvTimeImportScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(TVTIME_IMPORT_ROUTES);
   const { user } = useAuth();
   const requireAccount = useAccountRequired();
   const { isLoading: isPremiumLoading, isPremium } = usePremium();
@@ -173,7 +175,7 @@ export default function TvTimeImportScreen() {
 
   const handleStartImport = () => {
     if (!preparedImport || !canStart) return;
-    router.push(TVTIME_IMPORT_PROGRESS_ROUTE);
+    router.push(routes.progress);
   };
 
   return (

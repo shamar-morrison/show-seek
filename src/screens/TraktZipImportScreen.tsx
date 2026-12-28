@@ -14,6 +14,7 @@ import {
   SPACING,
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
+import { useOnboardingImportHost } from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useTrakt } from '@/src/context/TraktContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
@@ -86,6 +87,8 @@ function StatTile({ icon, label, value }: StatTileProps) {
 
 export default function TraktZipImportScreen() {
   const router = useRouter();
+  // In onboarding the bar at the bottom leads on, and there is no library or Settings to open yet.
+  const isInOnboarding = useOnboardingImportHost() !== null;
   const { t, i18n } = useTranslation();
   const requireAccount = useAccountRequired();
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
@@ -539,29 +542,36 @@ export default function TraktZipImportScreen() {
         </View>
 
         {/* Navigation Buttons */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.primaryButton,
-            { backgroundColor: accentColor },
-            pressed && { opacity: ACTIVE_OPACITY },
-          ]}
-          onPress={() => {
-            dismissZipImport();
-            router.push('/(tabs)/library');
-          }}
-        >
-          <Text style={styles.primaryButtonText}>{t('trakt.zipImport.viewLibrary')}</Text>
-        </Pressable>
+        {!isInOnboarding && (
+          <>
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { backgroundColor: accentColor },
+                pressed && { opacity: ACTIVE_OPACITY },
+              ]}
+              onPress={() => {
+                dismissZipImport();
+                router.push('/(tabs)/library');
+              }}
+            >
+              <Text style={styles.primaryButtonText}>{t('trakt.zipImport.viewLibrary')}</Text>
+            </Pressable>
 
-        <Pressable
-          style={({ pressed }) => [styles.secondaryButton, pressed && { opacity: ACTIVE_OPACITY }]}
-          onPress={() => {
-            dismissZipImport();
-            router.back();
-          }}
-        >
-          <Text style={styles.secondaryButtonText}>{t('trakt.zipImport.done')}</Text>
-        </Pressable>
+            <Pressable
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                pressed && { opacity: ACTIVE_OPACITY },
+              ]}
+              onPress={() => {
+                dismissZipImport();
+                router.back();
+              }}
+            >
+              <Text style={styles.secondaryButtonText}>{t('trakt.zipImport.done')}</Text>
+            </Pressable>
+          </>
+        )}
       </View>
     );
   };
@@ -591,19 +601,21 @@ export default function TraktZipImportScreen() {
         <Text style={styles.primaryButtonText}>{t('trakt.zipImport.tryAgain')}</Text>
       </Pressable>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.secondaryButton,
-          { width: '100%' },
-          pressed && { opacity: ACTIVE_OPACITY },
-        ]}
-        onPress={() => {
-          dismissZipImport();
-          router.back();
-        }}
-      >
-        <Text style={styles.secondaryButtonText}>{t('trakt.zipImport.backToSettings')}</Text>
-      </Pressable>
+      {!isInOnboarding && (
+        <Pressable
+          style={({ pressed }) => [
+            styles.secondaryButton,
+            { width: '100%' },
+            pressed && { opacity: ACTIVE_OPACITY },
+          ]}
+          onPress={() => {
+            dismissZipImport();
+            router.back();
+          }}
+        >
+          <Text style={styles.secondaryButtonText}>{t('trakt.zipImport.backToSettings')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 

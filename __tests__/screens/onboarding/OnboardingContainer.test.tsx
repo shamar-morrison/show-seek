@@ -12,6 +12,11 @@ const mockTrackStepView = jest.fn();
 const mockTrackComplete = jest.fn();
 const mockTrackAccount = jest.fn();
 const mockCancelReminder = jest.fn();
+const mockChooseImport = jest.fn();
+const mockDiscardImport = jest.fn();
+const mockFinishQuestions = jest.fn();
+const signedOut = { user: null, onboardingImport: null };
+let mockAuthState: Record<string, unknown> = signedOut;
 let mockDeviceRegion: string | null = 'GB';
 
 jest.mock('react-native-reanimated', () => {
@@ -55,7 +60,13 @@ jest.mock('@/src/utils/newAccountDeviceDefaults', () => ({
 }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 jest.mock('@/src/context/auth', () => ({
-  useAuth: () => ({ user: null, completeOnboarding: mockCompleteOnboarding }),
+  useAuth: () => ({
+    completeOnboarding: mockCompleteOnboarding,
+    chooseOnboardingImport: mockChooseImport,
+    discardOnboardingImport: mockDiscardImport,
+    finishOnboardingQuestions: mockFinishQuestions,
+    ...mockAuthState,
+  }),
 }));
 jest.mock('@/src/context/RegionProvider', () => ({
   isSupportedRegionCode: () => true,
@@ -91,6 +102,25 @@ jest.mock('@/src/screens/onboarding/WelcomeIntroScreen', () => ({
     return [
       React.createElement(Text, { key: 'begin', onPress: onComplete }, 'Begin onboarding'),
       React.createElement(Text, { key: 'existing', onPress: onExistingAccount }, 'Have account'),
+    ];
+  },
+}));
+
+jest.mock('@/src/screens/onboarding/ImportSourceStep', () => ({
+  __esModule: true,
+  default: ({
+    onSelect,
+    onStartFresh,
+  }: {
+    onSelect: (source: string) => void;
+    onStartFresh: () => void;
+  }) => {
+    const React = require('react');
+    const { Text } = require('react-native');
+
+    return [
+      React.createElement(Text, { key: 'import', onPress: () => onSelect('showly') }, 'Showly'),
+      React.createElement(Text, { key: 'fresh', onPress: onStartFresh }, 'Start fresh'),
     ];
   },
 }));
@@ -268,7 +298,13 @@ const renderReady = async () => {
   return screen;
 };
 
-/** From the welcome screen to the end, skipping everything that can be skipped. */
+/** Past the welcome screen and the list of apps, to the first question. */
+const startQuestions = async (screen: ReturnType<typeof render>) => {
+  fireEvent.press(screen.getByText('Begin onboarding'));
+  await act(async () => fireEvent.press(screen.getByText('Start fresh')));
+};
+
+/** From the first question to the end, skipping everything that can be skipped. */
 const skipToEnd = (screen: ReturnType<typeof render>) => {
   for (let step = 0; step < 12; step += 1) {
     const notifications = screen.queryByTestId('notifications-step');
@@ -281,6 +317,10 @@ describe('OnboardingContainer', () => {
     jest.clearAllMocks();
     storage.clear();
     mockDeviceRegion = 'GB';
+    mockAuthState = signedOut;
+    mockChooseImport.mockResolvedValue(undefined);
+    mockDiscardImport.mockResolvedValue(undefined);
+    mockFinishQuestions.mockResolvedValue(undefined);
     mockSetRegion.mockResolvedValue(undefined);
     mockSetLanguage.mockResolvedValue(undefined);
     mockCompleteOnboarding.mockResolvedValue(undefined);
@@ -300,7 +340,7 @@ describe('OnboardingContainer', () => {
 
   it('asks the 12 questions in order, with the notifications one not skippable', async () => {
     const screen = await renderReady();
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
 
     expect(screen.getByText('1/12')).toBeTruthy();
     const seen: string[] = [];
@@ -333,7 +373,7 @@ describe('OnboardingContainer', () => {
 
   it('keeps the answers on the phone and sends the user to sign in at the end', async () => {
     const screen = await renderReady();
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
     fireEvent.press(screen.getByText('Region step'));
     fireEvent.press(screen.getByText('Continue'));
     fireEvent.changeText(screen.getByTestId('display-name-input'), 'Jordan');
@@ -365,7 +405,7 @@ describe('OnboardingContainer', () => {
   it('starts from the phone region and has nothing personal when everything is skipped', async () => {
     const screen = await renderReady();
     expect(mockSetRegion).toHaveBeenCalledWith('GB');
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
     skipToEnd(screen);
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
@@ -394,7 +434,7 @@ describe('OnboardingContainer', () => {
     await act(async () => {});
     expect(storage.has(ONBOARDING_DRAFT_KEY)).toBe(false);
 
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
     fireEvent.press(screen.getByText('Region step'));
 
     await waitFor(async () => {
@@ -419,7 +459,7 @@ describe('OnboardingContainer', () => {
 
   it('gives the streaming picks to the movies step, and drops them when the region changes', async () => {
     const screen = await renderReady();
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
     fireEvent.press(screen.getByText('Skip'));
     fireEvent.press(screen.getByText('Continue'));
     fireEvent.press(screen.getByText('Streaming step'));
@@ -454,6 +494,31 @@ describe('OnboardingContainer', () => {
     expect(mockTrackComplete).not.toHaveBeenCalled();
   });
 
+  it('takes someone who picks an app to import from to sign-in, without the questions', async () => {
+    const screen = await renderReady();
+    fireEvent.press(screen.getByText('Begin onboarding'));
+    fireEvent.press(screen.getByText('Showly'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in'));
+    expect(mockChooseImport).toHaveBeenCalledWith('showly');
+    expect(await readOnboardingDraft()).toBeNull();
+    // Not signed in yet, so a closed app still starts here.
+    expect(mockCompleteOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('gives the answers to the signed-in account when its import brought nothing', async () => {
+    mockAuthState = { user: { uid: 'user-1' }, onboardingImport: { stage: 'questions' } };
+    const screen = await renderReady();
+    expect(screen.queryByText('Begin onboarding')).toBeNull();
+    await screen.findByText('Region step');
+    skipToEnd(screen);
+
+    await waitFor(() => expect(mockFinishQuestions).toHaveBeenCalledTimes(1));
+    expect(await readOnboardingDraft()).toEqual(expect.objectContaining({ status: 'completed' }));
+    expect(mockCompleteOnboarding).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   it('stays put and can be retried when finishing fails', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     mockCompleteOnboarding.mockRejectedValueOnce(new Error('storage full'));
@@ -471,7 +536,7 @@ describe('OnboardingContainer', () => {
   it('tracks the first question once the welcome screen is left, then each next one', async () => {
     const screen = await renderReady();
     expect(mockTrackStepView).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByText('Begin onboarding'));
+    await startQuestions(screen);
     expect(mockTrackStepView).toHaveBeenLastCalledWith({ stepIndex: 0, stepId: 'region' });
     fireEvent.press(screen.getByText('Skip'));
     expect(mockTrackStepView).toHaveBeenLastCalledWith({ stepIndex: 1, stepId: 'display-name' });

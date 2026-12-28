@@ -13,9 +13,10 @@ import {
   hexToRGBA,
   SPACING,
 } from '@/src/constants/theme';
-import { IMDB_IMPORT_PROGRESS_ROUTE } from '@/src/constants/imdbImportRoutes';
+import { IMDB_IMPORT_ROUTES } from '@/src/constants/imdbImportRoutes';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useImdbImportFlow } from '@/src/context/ImdbImportFlowContext';
+import { useImportRoutes } from '@/src/context/OnboardingImportHostContext';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
 import { imdbImportService } from '@/src/services/ImdbImportService';
@@ -61,6 +62,7 @@ const FILE_KIND_LABEL_KEYS: Record<ImdbImportFileKind, string> = {
 export default function ImdbImportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(IMDB_IMPORT_ROUTES);
   const requireAccount = useAccountRequired();
   const { isLoading: isPremiumLoading, isPremium } = usePremium();
   const { accentColor } = useAccentColor();
@@ -117,7 +119,7 @@ export default function ImdbImportScreen() {
       return;
     }
 
-    router.push(IMDB_IMPORT_PROGRESS_ROUTE);
+    router.push(routes.progress);
   };
 
   return (

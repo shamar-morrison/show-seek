@@ -1,5 +1,5 @@
 import { createEmptyFileImportStats } from '@/functions/src/shared/fileImport';
-import { SHOWLY_IMPORT_PROGRESS_ROUTE } from '@/src/constants/showlyImportRoutes';
+import { SHOWLY_IMPORT_ROUTES } from '@/src/constants/showlyImportRoutes';
 import { ShowlyImportFlowProvider } from '@/src/context/ShowlyImportFlowContext';
 import ShowlyImportScreen from '@/src/screens/ShowlyImportScreen';
 import { ShowlyImportError } from '@/src/utils/showlyImport/files';
@@ -157,7 +157,7 @@ describe('ShowlyImportScreen', () => {
     expect(getByText("1 empty list won't be created.")).toBeTruthy();
 
     fireEvent.press(getByTestId('showly-import-start'));
-    expect(mockPush).toHaveBeenCalledWith(SHOWLY_IMPORT_PROGRESS_ROUTE);
+    expect(mockPush).toHaveBeenCalledWith(SHOWLY_IMPORT_ROUTES.progress);
   });
 
   it('explains a file it cannot read', async () => {

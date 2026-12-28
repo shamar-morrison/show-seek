@@ -64,6 +64,17 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  useRouter: () => ({ replace: mockReplace }),
+}));
+
+let mockOnboardingImport: { source: string } | null = null;
+jest.mock('@/src/context/auth', () => ({
+  useAuth: () => ({ onboardingImport: mockOnboardingImport }),
+}));
+
 let mockBackPressHandler: (() => boolean) | null = null;
 const mockBackHandlerRemove = jest.fn();
 const mockBackHandlerAddEventListener = jest.fn((event: string, handler: () => boolean) => {
@@ -111,6 +122,7 @@ describe('SignIn', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockDraft = null;
+    mockOnboardingImport = null;
   });
 
   afterEach(() => {
@@ -140,6 +152,23 @@ describe('SignIn', () => {
     await act(async () => {});
     expect(getByText('auth.welcomeBack')).toBeTruthy();
     expect(getByText('auth.signInToContinue')).toBeTruthy();
+  });
+
+  it('has no guest option for an import, and back returns to the list of apps', () => {
+    const { Platform } = require('react-native');
+    const originalPlatform = Platform.OS;
+    Platform.OS = 'android';
+    mockOnboardingImport = { source: 'showly' };
+
+    try {
+      const { queryByText } = render(<SignIn />);
+      expect(queryByText('auth.google')).toBeTruthy();
+      expect(queryByText('auth.continueAsGuest')).toBeNull();
+      expect(mockBackPressHandler?.()).toBe(true);
+      expect(mockReplace).toHaveBeenCalledWith('/onboarding');
+    } finally {
+      Platform.OS = originalPlatform;
+    }
   });
 
   it('tracks Google login after a successful sign-in', async () => {

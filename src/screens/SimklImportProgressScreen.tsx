@@ -8,7 +8,7 @@ import type {
 } from '@/functions/src/shared/fileImport';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { LIST_MEMBERSHIP_INDEX_QUERY_KEY } from '@/src/constants/queryKeys';
-import { SIMKL_IMPORT_ROUTE } from '@/src/constants/simklImportRoutes';
+import { SIMKL_IMPORT_ROUTES } from '@/src/constants/simklImportRoutes';
 import {
   ACTIVE_OPACITY,
   BORDER_RADIUS,
@@ -20,10 +20,12 @@ import {
 } from '@/src/constants/theme';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes, useReportImportOutcome } from '@/src/context/OnboardingImportHostContext';
 import { useSimklImportFlow } from '@/src/context/SimklImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
 import { SimklImportRunError, simklImportService } from '@/src/services/SimklImportService';
 import { screenStyles } from '@/src/styles/screenStyles';
+import { getFileImportOutcome } from '@/src/utils/importOutcome';
 import { getSimklErrorCode, getSimklRunErrorKey } from '@/src/utils/simklImportError';
 import {
   AlertCircleIcon,
@@ -96,6 +98,7 @@ const MAX_LISTED_TITLES = 50;
 export default function SimklImportProgressScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(SIMKL_IMPORT_ROUTES);
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -119,11 +122,12 @@ export default function SimklImportProgressScreen() {
 
   useEffect(() => {
     if (!preparedImport || preparedImport.chunks.length === 0) {
-      router.replace(SIMKL_IMPORT_ROUTE);
+      router.replace(routes.select);
     }
-  }, [preparedImport, router]);
+  }, [preparedImport, router, routes.select]);
 
   const isRunning = status === 'running';
+  useReportImportOutcome(getFileImportOutcome(status, stats));
   const progressPercent =
     totalChunks > 0 ? Math.min(100, Math.round((completedChunks / totalChunks) * 100)) : 0;
   const isPartial = status === 'success' && failedChunkIndexes.length > 0;
@@ -162,7 +166,7 @@ export default function SimklImportProgressScreen() {
   const runImport = useCallback(
     async (onlyChunkIndexes?: number[]) => {
       if (!preparedImport || preparedImport.chunks.length === 0 || !user?.uid) {
-        router.replace(SIMKL_IMPORT_ROUTE);
+        router.replace(routes.select);
         return;
       }
 
@@ -211,7 +215,16 @@ export default function SimklImportProgressScreen() {
         setStatus('failed');
       }
     },
-    [clearPreparedImport, i18n.language, preparedImport, queryClient, router, t, user?.uid]
+    [
+      clearPreparedImport,
+      i18n.language,
+      preparedImport,
+      queryClient,
+      router,
+      routes.select,
+      t,
+      user?.uid,
+    ]
   );
 
   useEffect(() => {

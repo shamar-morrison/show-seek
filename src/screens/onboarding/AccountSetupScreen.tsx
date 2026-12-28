@@ -31,6 +31,8 @@ export default function AccountSetupScreen() {
     hasCompletedPersonalOnboarding,
     completePersonalOnboarding,
     refreshProfile,
+    onboardingImport,
+    finishOnboardingImport,
   } = useAuth();
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
   const isCompletingRef = useRef(false);
@@ -38,6 +40,8 @@ export default function AccountSetupScreen() {
   const userId = user?.uid;
   const needsPaywall = !needsOnboardingSetup && hasCompletedPersonalOnboarding === false;
   const isDone = !needsOnboardingSetup && hasCompletedPersonalOnboarding !== false;
+  // The root layout opens the import chosen in onboarding, or the questions, instead of Home.
+  const goesToImport = !!userId && onboardingImport?.userId === userId;
 
   const isSavingRef = useRef(false);
   const [progress, setProgress] = useState(0);
@@ -69,12 +73,14 @@ export default function AccountSetupScreen() {
     if (isCompletingRef.current) return;
     isCompletingRef.current = true;
     try {
+      // Imports need Premium, so without it the questions come next.
+      if (!isPremium) await finishOnboardingImport();
       await completePersonalOnboarding();
     } catch {
       isCompletingRef.current = false;
       Alert.alert(t('common.error'), t('errors.generic'));
     }
-  }, [completePersonalOnboarding, t]);
+  }, [completePersonalOnboarding, finishOnboardingImport, isPremium, t]);
 
   // Nothing to sell to someone who has Premium.
   useEffect(() => {
@@ -84,10 +90,10 @@ export default function AccountSetupScreen() {
   }, [completePaywall, isPremium, isPremiumLoading, needsPaywall]);
 
   useEffect(() => {
-    if (userId && isDone) {
+    if (userId && isDone && !goesToImport) {
       router.replace('/(tabs)/home');
     }
-  }, [isDone, router, userId]);
+  }, [goesToImport, isDone, router, userId]);
 
   if (needsPaywall) {
     return (

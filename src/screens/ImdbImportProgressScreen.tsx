@@ -13,13 +13,15 @@ import {
   hexToRGBA,
   SPACING,
 } from '@/src/constants/theme';
-import { IMDB_IMPORT_ROUTE } from '@/src/constants/imdbImportRoutes';
+import { IMDB_IMPORT_ROUTES } from '@/src/constants/imdbImportRoutes';
 import { useAccentColor } from '@/src/context/AccentColorProvider';
 import { useAuth } from '@/src/context/auth';
+import { useImportRoutes, useReportImportOutcome } from '@/src/context/OnboardingImportHostContext';
 import { useImdbImportFlow } from '@/src/context/ImdbImportFlowContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
 import { imdbImportService } from '@/src/services/ImdbImportService';
 import { screenStyles } from '@/src/styles/screenStyles';
+import { getFileImportOutcome } from '@/src/utils/importOutcome';
 import { getTechnicalErrorMessage } from '@/src/utils/errorPresentation';
 import { getImdbImportErrorCode, getImdbImportErrorMessageKey } from '@/src/utils/imdbImportError';
 import { useQueryClient } from '@tanstack/react-query';
@@ -78,6 +80,7 @@ const IGNORED_METADATA_LABEL_KEYS: Record<ImdbImportIgnoredMetadataKey, string> 
 export default function ImdbImportProgressScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const routes = useImportRoutes(IMDB_IMPORT_ROUTES);
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -103,12 +106,13 @@ export default function ImdbImportProgressScreen() {
 
   useEffect(() => {
     if (!preparedImport || preparedImport.chunks.length === 0) {
-      router.replace(IMDB_IMPORT_ROUTE);
+      router.replace(routes.select);
     }
-  }, [preparedImport, router]);
+  }, [preparedImport, router, routes.select]);
 
   const isRunning = status === 'running';
   const runtimeStats = finalStats ?? progressStats;
+  useReportImportOutcome(getFileImportOutcome(status, runtimeStats));
   const progressPercent =
     totalChunks > 0 ? Math.min(100, Math.round((completedChunks / totalChunks) * 100)) : 0;
   const finalSummaryDescriptionKey =
@@ -160,7 +164,7 @@ export default function ImdbImportProgressScreen() {
 
   const runImport = useCallback(async () => {
     if (!preparedImport || preparedImport.chunks.length === 0) {
-      router.replace(IMDB_IMPORT_ROUTE);
+      router.replace(routes.select);
       return;
     }
 
@@ -205,7 +209,7 @@ export default function ImdbImportProgressScreen() {
       setErrorMessageKey(getImdbImportErrorMessageKey(error));
       setStatus('failed');
     }
-  }, [clearPreparedImport, preparedImport, queryClient, router, user?.uid]);
+  }, [clearPreparedImport, preparedImport, queryClient, router, routes.select, user?.uid]);
 
   useEffect(() => {
     if (!preparedImport || hasStartedRef.current) {
