@@ -37,7 +37,8 @@ export async function clearDeviceDefaultsFlag(userId: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(flagKey(userId));
   } catch {
-    // A leftover flag only re-applies the same defaults.
+    // A leftover flag applies the phone's settings once more on the next launch, over a choice
+    // made since. Not worth guarding: phone storage has to fail, and Settings can change it back.
   }
 }
 
