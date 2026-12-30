@@ -55,7 +55,8 @@ Switching it on also marks anyone who hasn't passed the paywall as past it (with
   during the trial). The Premium screen's subtitle says how long is left, or that the trial
   ended, with the call to subscribe on its own line.
 - When it ends: a one-time "Your free trial has ended" screen (held for a later launch if What's
-  New shows), and the usual upgrade prompt.
+  New shows), and the usual upgrade prompt. From then on the account can get the
+  [comeback paywall](comeback-paywall.md).
 - Over-limit data from the trial stays visible and usable. The free limits only block adding
   more. Spoiler protection and Hide watched content stop applying until the user subscribes;
   the saved choice is kept.

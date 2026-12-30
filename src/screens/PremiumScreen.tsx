@@ -12,7 +12,8 @@ import { useAuth } from '@/src/context/auth';
 import { isPremiumAuthRequiredError, resolvePremiumSavingsPercent, type PremiumPlan } from '@/src/context/premiumBilling';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useAccountRequired } from '@/src/hooks/useAccountRequired';
-import { trackPremiumPaywallView } from '@/src/services/analytics';
+import { trackComebackPaywall, trackPremiumPaywallView } from '@/src/services/analytics';
+import { notePaywallShown } from '@/src/services/comebackPaywallService';
 import { screenStyles } from '@/src/styles/screenStyles';
 import { resolvePreferredDisplayName } from '@/src/utils/userUtils';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -23,7 +24,12 @@ import { useTranslation } from 'react-i18next';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function PremiumScreen() {
+interface PremiumScreenProps {
+  /** Opened by the app after days away, not by the user (docs/comeback-paywall.md). */
+  isComeback?: boolean;
+}
+
+export default function PremiumScreen({ isComeback = false }: PremiumScreenProps) {
   const {
     isPaidPremium,
     reverseTrial,
@@ -43,6 +49,8 @@ export default function PremiumScreen() {
   const [selectedPlan, setSelectedPlan] = React.useState<PremiumPlan>('monthly');
   const wasPremiumRef = React.useRef(isPaidPremium);
   const isGuestBlocked = !user || user.isAnonymous;
+  const userId = user?.uid;
+  const hasPaidRef = React.useRef(isPaidPremium);
 
   React.useEffect(() => {
     if (isAuthLoading || !isGuestBlocked) {
@@ -57,8 +65,29 @@ export default function PremiumScreen() {
   React.useEffect(() => {
     if (!isAuthLoading && !isGuestBlocked && !isLoading && !isPaidPremium) {
       void trackPremiumPaywallView();
+      if (userId) {
+        void notePaywallShown(userId);
+      }
     }
-  }, [isAuthLoading, isGuestBlocked, isLoading, isPaidPremium]);
+  }, [isAuthLoading, isGuestBlocked, isLoading, isPaidPremium, userId]);
+
+  React.useEffect(() => {
+    if (isPaidPremium) {
+      hasPaidRef.current = true;
+    }
+  }, [isPaidPremium]);
+
+  // On leaving, so the close button, Android's back button and a swipe all count.
+  React.useEffect(() => {
+    if (!isComeback) {
+      return;
+    }
+    return () => {
+      if (!hasPaidRef.current) {
+        void trackComebackPaywall({ action: 'dismissed' });
+      }
+    };
+  }, [isComeback]);
 
   const monthlyPrice = prices.monthly || t('premium.monthlyPriceFallback');
   const yearlyPrice = prices.yearly || t('premium.yearlyPriceFallback');
@@ -91,7 +120,13 @@ export default function PremiumScreen() {
 
   const handlePurchase = async () => {
     try {
-      await purchasePremium(selectedPlan);
+      const purchased = await purchasePremium(selectedPlan);
+      if (purchased) {
+        hasPaidRef.current = true;
+        if (isComeback) {
+          void trackComebackPaywall({ action: 'purchased' });
+        }
+      }
     } catch (error: any) {
       if (isPremiumAuthRequiredError(error)) {
         requireAccount();

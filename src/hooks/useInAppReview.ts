@@ -1,3 +1,4 @@
+import { isReviewHeld } from '@/src/services/comebackPaywallService';
 import { forceRequestReview, requestReviewIfEligible } from '@/src/services/reviewPromptService';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
@@ -11,6 +12,7 @@ const REVIEW_PROMPT_DELAY_MS = 2500;
  * - Clears the timeout on blur or unmount.
  * - If `__DEV__` AND `EXPO_PUBLIC_FORCE_REVIEW_PROMPT === 'true'`, bypasses all
  *   eligibility checks and force-triggers the prompt.
+ * - Skipped while a paywall is being decided or was shown on this launch.
  * - Fire-and-forget: no return value, no UI.
  *
  * @param enabled Waits while false, for when something else is using this launch.
@@ -26,6 +28,9 @@ export function useInAppReview(enabled = true): void {
       }
 
       const timer = setTimeout(async () => {
+        if (isReviewHeld()) {
+          return;
+        }
         hasAttemptedRef.current = true;
 
         try {

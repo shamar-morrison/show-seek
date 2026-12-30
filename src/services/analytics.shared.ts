@@ -208,6 +208,16 @@ export interface TrackReverseTrialParams {
   action: ReverseTrialAction;
 }
 
+/**
+ * The paywall shown after days away (docs/comeback-paywall.md). `dismissed`: left without
+ * paying, however it was closed.
+ */
+export type ComebackPaywallAction = 'shown' | 'dismissed' | 'purchased';
+
+export interface TrackComebackPaywallParams {
+  action: ComebackPaywallAction;
+}
+
 export const normalizeListKind = (listId: string): AnalyticsListKind => {
   return DEFAULT_LIST_KINDS.includes(listId as (typeof DEFAULT_LIST_KINDS)[number])
     ? (listId as (typeof DEFAULT_LIST_KINDS)[number])

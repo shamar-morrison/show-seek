@@ -1,3 +1,4 @@
+import { comebackPaywallKey } from '@/src/utils/comebackPaywall';
 import { getReverseTrialStorageKeys } from '@/src/utils/reverseTrialStorageKeys';
 import { TRAKT_STORAGE_KEYS } from '@/src/config/trakt';
 import { clearUserDocumentCache } from '@/src/services/UserDocumentCache';
@@ -40,6 +41,7 @@ export async function clearLocalAccountData(userId?: string): Promise<void> {
   if (userId) {
     asyncStorageKeysToRemove.add(`isPremium_${userId}`);
     asyncStorageKeysToRemove.add(getPersonalOnboardingCacheKey(userId));
+    asyncStorageKeysToRemove.add(comebackPaywallKey(userId));
     getReverseTrialStorageKeys(userId).forEach((key) => asyncStorageKeysToRemove.add(key));
   }
 

@@ -23,6 +23,7 @@ import type {
   TrackOnboardingAccountParams,
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
+  TrackComebackPaywallParams,
   TrackReverseTrialParams,
 } from './analytics.shared';
 
@@ -63,6 +64,7 @@ export type {
   TrackOnboardingStepViewParams,
   TrackPaywallInteractionParams,
   ReverseTrialAction,
+  TrackComebackPaywallParams,
   TrackReverseTrialParams,
 } from './analytics.shared';
 
@@ -153,6 +155,10 @@ export const trackPaywallInteraction = async (
 ): Promise<void> => {};
 
 export const trackReverseTrial = async (_params: TrackReverseTrialParams): Promise<void> => {};
+
+export const trackComebackPaywall = async (
+  _params: TrackComebackPaywallParams
+): Promise<void> => {};
 
 export const trackOnboardingAccount = async (
   _params: TrackOnboardingAccountParams

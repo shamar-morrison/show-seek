@@ -11,6 +11,7 @@ import { useAuth } from '@/src/context/auth';
 import { usePremium } from '@/src/context/PremiumContext';
 import { useWhatsNew } from '@/src/hooks/useWhatsNew';
 import { trackReverseTrial } from '@/src/services/analytics';
+import { notePaywallShown, setReviewHold } from '@/src/services/comebackPaywallService';
 import { modalLayoutStyles } from '@/src/styles/modalStyles';
 import { reverseTrialEndedSeenKey } from '@/src/utils/reverseTrialStorageKeys';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,6 +55,9 @@ export function ReverseTrialEndedOnLaunch() {
         if (isActive && seen !== 'true') {
           setIsVisible(true);
           void trackReverseTrial({ action: 'ended_prompt_shown' });
+          // Counts as a paywall: the comeback paywall and the rating request leave this launch.
+          void notePaywallShown(userId);
+          setReviewHold('shown');
         }
       })
       .catch(() => {

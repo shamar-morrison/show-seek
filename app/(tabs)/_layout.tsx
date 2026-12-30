@@ -4,6 +4,7 @@ import { useAuth } from '@/src/context/auth';
 import { usePreferences } from '@/src/hooks/usePreferences';
 import { Redirect, Tabs } from 'expo-router';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { ComebackPaywallOnLaunch } from '@/src/components/ComebackPaywallOnLaunch';
 import { ReverseTrialEndedOnLaunch } from '@/src/components/ReverseTrialEndedOnLaunch';
 import { WhatsNewOnLaunch } from '@/src/components/WhatsNewOnLaunch';
 import {
@@ -130,6 +131,7 @@ export default function TabLayout() {
       {/* Over whichever tab opens first, not only Home. */}
       <WhatsNewOnLaunch />
       <ReverseTrialEndedOnLaunch />
+      <ComebackPaywallOnLaunch />
     </>
   );
 }

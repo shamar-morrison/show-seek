@@ -57,6 +57,7 @@ describe('clearLocalAccountData', () => {
         'reverseTrialCreatedAt_user-1',
         'reverseTrialEndedSeen_user-1',
         'newAccountDeviceDefaults_user-1',
+        'comebackPaywall_user-1',
         'widget_data_watchlist_user-1_watchlist',
         'widget_data_upcoming_movies',
       ])

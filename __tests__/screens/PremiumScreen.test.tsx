@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 const mockPurchasePremium = jest.fn();
 const mockRestorePurchases = jest.fn();
 const mockTrackPremiumPaywallView = jest.fn();
+const mockNotePaywallShown = jest.fn();
 const mockRouterBack = jest.fn();
 const mockRequireAccount = jest.fn(() => false);
 
@@ -13,7 +14,12 @@ const mockAuthState = {
     displayName: 'Taylor',
     email: 'taylor@example.com',
     isAnonymous: false,
-  } as { displayName: string | null; email?: string | null; isAnonymous?: boolean } | null,
+  } as {
+    uid?: string;
+    displayName: string | null;
+    email?: string | null;
+    isAnonymous?: boolean;
+  } | null,
   loading: false,
 };
 
@@ -108,6 +114,10 @@ jest.mock('@/src/services/analytics', () => ({
   trackPremiumPaywallView: (...args: unknown[]) => mockTrackPremiumPaywallView(...args),
 }));
 
+jest.mock('@/src/services/comebackPaywallService', () => ({
+  notePaywallShown: (...args: unknown[]) => mockNotePaywallShown(...args),
+}));
+
 import PremiumScreen from '@/src/screens/PremiumScreen';
 
 describe('PremiumScreen', () => {
@@ -148,6 +158,19 @@ describe('PremiumScreen', () => {
     await waitFor(() => {
       expect(mockTrackPremiumPaywallView).toHaveBeenCalled();
     });
+  });
+
+  it('restarts the wait for the comeback paywall, but not for a paying user', () => {
+    mockAuthState.user = { uid: 'user-1', displayName: 'Taylor', isAnonymous: false };
+    mockNotePaywallShown.mockReset();
+
+    mockPremiumState.isPaidPremium = true;
+    render(<PremiumScreen />);
+    expect(mockNotePaywallShown).not.toHaveBeenCalled();
+
+    mockPremiumState.isPaidPremium = false;
+    render(<PremiumScreen />);
+    expect(mockNotePaywallShown).toHaveBeenCalledWith('user-1');
   });
 
   it('does not track a paywall view for premium users', () => {
